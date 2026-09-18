@@ -12,7 +12,11 @@ RUN go mod download
 COPY . .
 
 # Build binary statis
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o api main.go
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w" \
+    -o api \
+    ./cmd/api
+
 
 # Stage 2: Runtime
 FROM alpine:3.19

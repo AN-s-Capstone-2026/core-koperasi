@@ -1,0 +1,87 @@
+package handlers
+
+import (
+	"errors"
+
+	"github.com/gofiber/fiber/v3"
+
+	"koperasi-api/internal/services"
+	"koperasi-api/pkg/response"
+)
+
+// AuthHandler — HTTP handler untuk endpoint auth.
+type AuthHandler struct {
+	svc *services.AuthService
+}
+
+func NewAuthHandler(svc *services.AuthService) *AuthHandler {
+	return &AuthHandler{svc: svc}
+}
+
+// RegisterRequest — bentuk JSON yang dikirim client.
+type RegisterRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// Register — POST /auth/register
+func (h *AuthHandler) Register(c fiber.Ctx) error {
+	// 1. Parse body
+	var req RegisterRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+
+	// 2. Validasi minimal
+	if req.Email == "" || req.Password == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "email dan password wajib diisi")
+	}
+	if len(req.Password) < 8 {
+		return response.Fail(c, 400, "WEAK_PASSWORD", "password minimal 8 karakter")
+	}
+
+	// 3. Panggil service
+	user, err := h.svc.Register(c.Context(), services.RegisterInput{
+		Email:    req.Email,
+		Password: req.Password,
+	})
+	if err != nil {
+		// Mapping error service ke HTTP status
+		if errors.Is(err, services.ErrEmailTaken) {
+			return response.Fail(c, 409, "EMAIL_TAKEN", "email sudah terdaftar")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	// 4. Response (jangan kirim password!)
+	return response.Created(c, fiber.Map{
+		"id_user": user.ID,
+		"email":   user.Email,
+		"status":  user.Status,
+	})
+}
+
+// VerifyEmailRequest — body untuk verify email.
+type VerifyEmailRequest struct {
+	Token string `json:"token"`
+}
+
+// VerifyEmail — POST /auth/verify-email
+func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
+	var req VerifyEmailRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.Token == "" {
+		return response.Fail(c, 400, "MISSING_TOKEN", "token wajib diisi")
+	}
+
+	if err := h.svc.VerifyEmail(c.Context(), req.Token); err != nil {
+		if errors.Is(err, services.ErrInvalidToken) {
+			return response.Fail(c, 400, "INVALID_TOKEN", "token tidak valid atau kadaluarsa")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	return response.Message(c, 200, "email berhasil diverifikasi")
+}

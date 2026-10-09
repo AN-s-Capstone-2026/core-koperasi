@@ -20,7 +20,12 @@ func Register(
 	auth.Post("/verify-email", authHandler.VerifyEmail)
 	auth.Post("/login", authHandler.Login)
 
+	// Auth (butuh login)
+	authProtected := app.Group("/auth", middleware.AuthRequired(authSvc))
+	authProtected.Post("/logout", authHandler.Logout)
+
 	// User (butuh login)
 	me := app.Group("/me", middleware.AuthRequired(authSvc))
 	me.Get("/", userHandler.Me)
+	me.Post("/individu", userHandler.CreateIndividu)
 }

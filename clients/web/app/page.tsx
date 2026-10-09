@@ -72,67 +72,7 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-
-          {/* Ringkasan Modul Berdasarkan ERD Terbaru */}
-          <div className="lg:col-span-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-              <div className="border-b border-slate-100 pb-3">
-                <h2 className="text-sm font-semibold text-slate-900">
-                  Alur Akun &amp; Entitas (ERD v0.1)
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Struktur relasi pengguna dan koperasi saat ini:
-                </p>
-              </div>
-
-              <ul className="space-y-3 text-xs text-slate-600">
-                <li className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-100 font-semibold text-slate-800">
-                    1
-                  </span>
-                  <div>
-                    <span className="font-semibold text-slate-900">
-                      Registrasi Akun (User):
-                    </span>{" "}
-                    Cukup menggunakan Gmail, Username, dan Password untuk
-                    membuat akun login.
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-100 font-semibold text-slate-800">
-                    2
-                  </span>
-                  <div>
-                    <span className="font-semibold text-slate-900">
-                      Profil Individu &amp; Afiliasi Koperasi:
-                    </span>{" "}
-                    Setelah login, User melengkapi data{" "}
-                    <span className="font-medium">Individu</span> yang berelasi
-                    dengan <span className="font-medium">Anggota</span>{" "}
-                    (beserta <span className="font-medium">Jenis Anggota</span>)
-                    maupun <span className="font-medium">Pengelola</span>.
-                  </div>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-100 font-semibold text-slate-800">
-                    3
-                  </span>
-                  <div>
-                    <span className="font-semibold text-slate-900">
-                      Otorisasi &amp; Hak Akses:
-                    </span>{" "}
-                    Pengaturan izin melalui{" "}
-                    <span className="font-medium">Hak Jabatan</span>,{" "}
-                    <span className="font-medium">
-                      Hak Akses Anggota Khusus
-                    </span>
-                    , dan{" "}
-                    <span className="font-medium">Hak User Istimewa</span>.
-                  </div>
-                </li>
-              </ul>
-            </div>
-          </div>
+          =
         </div>
       </main>
     </div>

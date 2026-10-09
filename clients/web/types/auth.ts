@@ -1,17 +1,43 @@
 export interface RegisterUserFormData {
-  email: string; // Gmail / Email (atribut tambahan pada tabel Users)
-  username: string; // Unique (ERD: User.Username)
-  password: string; // ERD: User.Password
-  confirmPassword: string;
+  email: string; // Required by POST /auth/register
+  password: string; // Required by POST /auth/register (min 8 chars)
+  confirmPassword: string; // Client-side confirmation
 }
 
+export interface RegisterResponseData {
+  id_user: number;
+  email: string;
+  status: string;
+}
+
+export interface ApiSuccessResponse<T = undefined> {
+  success: true;
+  data?: T;
+  message?: string;
+}
+
+export interface ApiErrorResponse {
+  success: false;
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export type RegisterApiResponse =
+  | (ApiSuccessResponse<RegisterResponseData> & { data: RegisterResponseData })
+  | ApiErrorResponse;
+
+export type VerifyEmailApiResponse = ApiSuccessResponse | ApiErrorResponse;
+
 export interface LoginFormData {
-  identifier: string; // Username atau Gmail
-  password: string; // ERD: User.Password
+  identifier: string; // Username atau Email
+  password: string;
   rememberMe: boolean;
 }
 
-// Tipe untuk pengisian tabel "Individu" setelah User selesai membuat akun (Relasi: User Memiliki Individu)
+// Tipe untuk pengisian tabel "Individu" setelah User selesai membuat akun
 export interface AlamatIndividu {
   kota: string;
   kecamatan: string;
@@ -34,4 +60,12 @@ export interface IndividuProfileData {
   statusHidup: "Hidup" | "Meninggal";
   noTelepon: string[];
   alamat: AlamatIndividu[];
+}
+
+export interface MeResponseData {
+  id_user: number;
+  email: string | null;
+  username: string | null;
+  status: "Aktif" | "Nonaktif" | "Locked" | "Pending";
+  email_terverifikasi: boolean;
 }

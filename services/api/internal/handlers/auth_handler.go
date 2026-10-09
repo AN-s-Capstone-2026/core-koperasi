@@ -18,6 +18,10 @@ func NewAuthHandler(svc *services.AuthService) *AuthHandler {
 	return &AuthHandler{svc: svc}
 }
 
+
+//
+//REGISTER REGISTER
+
 // RegisterRequest — bentuk JSON yang dikirim client.
 type RegisterRequest struct {
 	Email    string `json:"email"`
@@ -61,6 +65,10 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 	})
 }
 
+
+//
+//VERIF VERIF
+
 // VerifyEmailRequest — body untuk verify email.
 type VerifyEmailRequest struct {
 	Token string `json:"token"`
@@ -84,4 +92,51 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 	}
 
 	return response.Message(c, 200, "email berhasil diverifikasi")
+}
+
+//
+// LOGIN LOGIN
+
+// LoginRequest — body untuk login.
+type LoginRequest struct {
+	Identity string `json:"identity"` // email atau username
+	Password string `json:"password"`
+}
+
+// Login — POST /auth/login
+func (h *AuthHandler) Login(c fiber.Ctx) error {
+	var req LoginRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.Identity == "" || req.Password == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "identity dan password wajib diisi")
+	}
+
+	out, err := h.svc.Login(c.Context(), services.LoginInput{
+		Identity: req.Identity,
+		Password: req.Password,
+	})
+	if err != nil {
+		if errors.Is(err, services.ErrInvalidCredentials) {
+			return response.Fail(c, 401, "INVALID_CREDENTIALS", "email/username atau password salah")
+		}
+		if errors.Is(err, services.ErrEmailNotVerified) {
+			return response.Fail(c, 403, "EMAIL_NOT_VERIFIED", "email belum diverifikasi")
+		}
+		if errors.Is(err, services.ErrUserInactive) {
+			return response.Fail(c, 403, "USER_INACTIVE", "akun tidak aktif")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	return response.OK(c, fiber.Map{
+		"access_token":  out.AccessToken,
+		"refresh_token": out.RefreshToken,
+		"user": fiber.Map{
+			"id_user": out.User.ID,
+			"email":   out.User.Email,
+			"status":  out.User.Status,
+		},
+	})
 }

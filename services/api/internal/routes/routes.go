@@ -4,12 +4,23 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"koperasi-api/internal/handlers"
+	"koperasi-api/internal/middleware"
+	"koperasi-api/internal/services"
 )
 
-// Register — daftarkan semua route ke Fiber app.
-func Register(app *fiber.App, authHandler *handlers.AuthHandler) {
-	// Group /auth
+func Register(
+	app *fiber.App,
+	authHandler *handlers.AuthHandler,
+	userHandler *handlers.UserHandler,
+	authSvc *services.AuthService,
+) {
+	// Auth (publik)
 	auth := app.Group("/auth")
 	auth.Post("/register", authHandler.Register)
 	auth.Post("/verify-email", authHandler.VerifyEmail)
+	auth.Post("/login", authHandler.Login)
+
+	// User (butuh login)
+	me := app.Group("/me", middleware.AuthRequired(authSvc))
+	me.Get("/", userHandler.Me)
 }

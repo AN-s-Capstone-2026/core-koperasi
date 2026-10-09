@@ -13,6 +13,9 @@ import (
 	"koperasi-api/internal/repositories"
 	"koperasi-api/pkg/hash"
 	"koperasi-api/pkg/mail"
+	"koperasi-api/pkg/jwt"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // Error yang bisa dikembalikan service.
@@ -20,13 +23,18 @@ import (
 var (
 	ErrEmailTaken = errors.New("email already taken")
 	ErrInvalidToken = errors.New("invalid or expired token")
+	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrEmailNotVerified   = errors.New("email not verified")
+	ErrUserInactive       = errors.New("user is not active")
 )
 
 // AuthService — pusat logika autentikasi.
 type AuthService struct {
 	userRepo  *repositories.UserRepository
 	tokenRepo *repositories.TokenRepository
+	rdb       *redis.Client
 	cfg       *config.Config
+	jwtMgr    *jwt.Manager
 	mailer    *mail.Sender
 }
 
@@ -34,16 +42,16 @@ type AuthService struct {
 func NewAuthService(
 	userRepo *repositories.UserRepository,
 	tokenRepo *repositories.TokenRepository,
+	rdb *redis.Client,
 	cfg *config.Config,
 ) *AuthService {
 	return &AuthService{
 		userRepo:  userRepo,
 		tokenRepo: tokenRepo,
+		rdb:       rdb,
 		cfg:       cfg,
-		mailer: mail.NewSender(
-			cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser,
-			cfg.SMTPPassword, cfg.SMTPFrom,
-		),
+		jwtMgr:    jwt.NewManager(cfg.JWTSecret, cfg.JWTAccessTTL, cfg.JWTRefreshTTL),
+		mailer:    mail.NewSender(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPassword, cfg.SMTPFrom),
 	}
 }
 
@@ -54,14 +62,6 @@ type RegisterInput struct {
 }
 
 // Register — daftar user baru.
-//
-// Alur:
-//  1. Cek email sudah dipakai atau belum
-//  2. Hash password
-//  3. Insert user (status Pending)
-//  4. Generate token verifikasi
-//  5. Simpan hash token di DB
-//  6. Kirim email berisi token mentah
 func (s *AuthService) Register(ctx context.Context, in RegisterInput) (*models.User, error) {
 	// 1. Cek email duplikat
 	exists, err := s.userRepo.ExistsByEmail(ctx, in.Email)
@@ -132,6 +132,99 @@ func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) error {
 
 	// Tandai token sudah dipakai (biar tidak bisa dipakai 2x)
 	return s.tokenRepo.MarkUsed(ctx, t.ID, "")
+}
+
+// LoginInput — data untuk login.
+type LoginInput struct {
+	Identity string // email atau username
+	Password string
+}
+
+// LoginOutput — hasil login.
+type LoginOutput struct {
+	AccessToken  string       `json:"access_token"`
+	RefreshToken string       `json:"refresh_token"`
+	User         *models.User `json:"user"`
+}
+// Login — verifikasi kredensial & generate JWT.
+func (s *AuthService) Login(ctx context.Context, in LoginInput) (*LoginOutput, error) {
+	// 1. Cari user by email/username
+	u, err := s.userRepo.FindByIdentity(ctx, in.Identity)
+	if err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			return nil, ErrInvalidCredentials
+		}
+		return nil, err
+	}
+
+	// 2. Cek password
+	if u.Password == nil {
+		return nil, ErrInvalidCredentials
+	}
+	ok, err := hash.VerifyPassword(in.Password, *u.Password)
+	if err != nil || !ok {
+		return nil, ErrInvalidCredentials
+	}
+
+	// 3. Cek email sudah diverifikasi
+	if !u.EmailTerverifikasi {
+		return nil, ErrEmailNotVerified
+	}
+
+	// 4. Cek status aktif
+	if u.Status != "Aktif" {
+		return nil, ErrUserInactive
+	}
+
+	// 5. Generate JWT
+	accessToken, accessJTI, err := s.jwtMgr.GenerateAccessToken(u.ID)
+	if err != nil {
+		return nil, err
+	}
+	refreshToken, refreshJTI, err := s.jwtMgr.GenerateRefreshToken(u.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	// 6. Simpan jti di Redis (untuk bisa revoke)
+	pipe := s.rdb.Pipeline()
+	pipe.Set(ctx, "active_jti:"+accessJTI, u.ID, s.cfg.JWTAccessTTL)
+	pipe.Set(ctx, "refresh_jti:"+refreshJTI, u.ID, s.cfg.JWTRefreshTTL)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return nil, err
+	}
+
+	return &LoginOutput{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		User:         u,
+	}, nil
+}
+
+// ValidateAccessToken — cek token valid & ada di Redis.
+// Dipakai middleware.
+func (s *AuthService) ValidateAccessToken(ctx context.Context, token string) (*jwt.Claims, error) {
+	claims, err := s.jwtMgr.Verify(token)
+	if err != nil {
+		return nil, err
+	}
+	if claims.Type != jwt.AccessToken {
+		return nil, ErrInvalidToken
+	}
+
+	// Cek ada di Redis (whitelist)
+	exists, err := s.rdb.Exists(ctx, "active_jti:"+claims.ID).Result()
+	if err != nil || exists == 0 {
+		return nil, ErrInvalidToken
+	}
+
+	// Cek tidak di-revoke
+	revoked, _ := s.rdb.Exists(ctx, "revoked_jti:"+claims.ID).Result()
+	if revoked > 0 {
+		return nil, ErrInvalidToken
+	}
+
+	return claims, nil
 }
 
 // generateRawToken — bikin token random 32 byte (64 karakter hex).

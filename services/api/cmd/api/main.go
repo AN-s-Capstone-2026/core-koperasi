@@ -45,9 +45,15 @@ func main() {
     app.Use(cors.New())
 
     app.Get("/health", func(c fiber.Ctx) error {
+        smtpStatus := "stub"
+        if cfg.SMTPHost != "" {
+            smtpStatus = "configured"
+        }
+
         return c.JSON(fiber.Map{
-        	"status": "ok",
-         	"app": cfg.AppEnv,
+            "status": "ok",
+            "app":    cfg.AppEnv,
+            "smtp":   smtpStatus,
         })
     })
 

@@ -15,6 +15,10 @@ import (
 
     "koperasi-api/internal/config"
     "koperasi-api/internal/database"
+    "koperasi-api/internal/repositories"
+    "koperasi-api/internal/handlers"
+    "koperasi-api/internal/routes"
+    "koperasi-api/internal/services"
 )
 
 func main() {
@@ -32,8 +36,19 @@ func main() {
     if err != nil {
     	log.Fatalf("redis: %v", err)
     }
+    // Repository
+    // Repository
+    userRepo := repositories.NewUserRepository(pool)
+    individuRepo := repositories.NewIndividuRepository(pool)
+    tokenRepo := repositories.NewTokenRepository(pool)
 
-    _ = rdb //placeholder
+    _ = individuRepo // belum dipakai
+    _ = rdb
+    // Service
+    authSvc := services.NewAuthService(userRepo, tokenRepo, cfg)
+
+    // Handler
+    authHandler := handlers.NewAuthHandler(authSvc)
 
     app := fiber.New(fiber.Config{
     	AppName: "koperasi-api",
@@ -43,6 +58,8 @@ func main() {
     app.Use(recover.New())
     app.Use(logger.New())
     app.Use(cors.New())
+
+    routes.Register(app, authHandler)
 
     app.Get("/health", func(c fiber.Ctx) error {
         smtpStatus := "stub"

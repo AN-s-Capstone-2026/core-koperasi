@@ -1,0 +1,194 @@
+"use client";
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import type { LoginFormData } from "@/types/auth";
+
+export default function LoginPage() {
+  const [formData, setFormData] = useState<LoginFormData>({
+    identifier: "",
+    password: "",
+    rememberMe: false,
+  });
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loginSuccess, setLoginSuccess] = useState(false);
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!formData.identifier.trim()) {
+      setError("Silakan masukkan Username atau Gmail Anda.");
+      return;
+    }
+
+    if (!formData.password) {
+      setError("Silakan masukkan Password Anda.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setLoginSuccess(true);
+    }, 600);
+  };
+
+  return (
+    <div className="w-full max-w-md">
+      <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 sm:p-8">
+        {/* Header Form */}
+        <div className="mb-6">
+          <h2 className="text-xl font-semibold tracking-tight text-slate-900">
+            Masuk ke Akun Koperasi
+          </h2>
+          <p className="mt-1.5 text-sm text-slate-500">
+            Gunakan <span className="font-medium text-slate-700">Username</span>{" "}
+            atau <span className="font-medium text-slate-700">Gmail</span> yang
+            terdaftar pada akun User Anda.
+          </p>
+        </div>
+
+        {/* Alert Error */}
+        {error && (
+          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+
+        {/* Alert Simulasi Berhasil */}
+        {loginSuccess && (
+          <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 space-y-1.5">
+            <p className="font-semibold text-emerald-900">
+              Autentikasi Berhasil (Simulasi Frontend)
+            </p>
+            <p>
+              Username / Gmail:{" "}
+              <span className="font-mono font-medium">
+                {formData.identifier}
+              </span>
+            </p>
+            <p>
+              Status User:{" "}
+              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+                Aktif
+              </span>
+            </p>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {/* Username / Gmail */}
+          <div>
+            <label
+              htmlFor="identifier"
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Username atau Gmail <span className="text-red-500">*</span>
+            </label>
+            <input
+              id="identifier"
+              name="identifier"
+              type="text"
+              autoComplete="username"
+              placeholder="Contoh: budi_santoso atau nama@gmail.com"
+              value={formData.identifier}
+              onChange={(e) => {
+                setFormData({ ...formData, identifier: e.target.value });
+                if (error) setError(null);
+              }}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 transition"
+            />
+          </div>
+
+          {/* Password */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="password"
+                className="block text-xs font-medium text-slate-700"
+              >
+                Password <span className="text-red-500">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  alert(
+                    "Fitur reset password akan mengirimkan tautan pemulihan ke alamat Gmail terdaftar."
+                  )
+                }
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+              >
+                Lupa password?
+              </button>
+            </div>
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Masukkan password"
+                value={formData.password}
+                onChange={(e) => {
+                  setFormData({ ...formData, password: e.target.value });
+                  if (error) setError(null);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-16 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 transition"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+              >
+                {showPassword ? "Sembunyi" : "Lihat"}
+              </button>
+            </div>
+          </div>
+
+          {/* Remember Me */}
+          <div className="flex items-center justify-between pt-1">
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={formData.rememberMe}
+                onChange={(e) =>
+                  setFormData({ ...formData, rememberMe: e.target.checked })
+                }
+                className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+              />
+              <span className="text-xs text-slate-600">
+                Ingat sesi saya di perangkat ini
+              </span>
+            </label>
+          </div>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full mt-2 inline-flex items-center justify-center rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:opacity-60 transition cursor-pointer"
+          >
+            {isSubmitting ? "Memverifikasi..." : "Masuk"}
+          </button>
+        </form>
+
+        {/* Footer Link ke Register */}
+        <div className="mt-6 pt-6 border-t border-slate-100 text-center">
+          <p className="text-xs text-slate-600">
+            Belum memiliki akun koperasi?{" "}
+            <Link
+              href="/register"
+              className="font-semibold text-slate-900 hover:underline"
+            >
+              Daftar Sekarang
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

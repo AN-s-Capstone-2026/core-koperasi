@@ -10,6 +10,22 @@ export interface RegisterResponseData {
   status: string;
 }
 
+export interface LoginFormData {
+  identifier: string;
+  password: string;
+  rememberMe: boolean;
+}
+
+export interface LoginResponseData {
+  access_token: string;
+  refresh_token: string;
+  user: {
+    id_user: string;
+    email: string;
+    status: string;
+  };
+}
+
 export interface ApiSuccessResponse<T = undefined> {
   success: true;
   data?: T;
@@ -27,6 +43,10 @@ export interface ApiErrorResponse {
 
 export type RegisterApiResponse =
   | (ApiSuccessResponse<RegisterResponseData> & { data: RegisterResponseData })
+  | ApiErrorResponse;
+
+export type LoginApiResponse =
+  | (ApiSuccessResponse<LoginResponseData> & { data: LoginResponseData })
   | ApiErrorResponse;
 
 export type VerifyEmailApiResponse = ApiSuccessResponse | ApiErrorResponse;

@@ -2,6 +2,7 @@ import type {
   ApiSuccessResponse,
   MeResponseData,
   RegisterApiResponse,
+  LoginApiResponse,
   VerifyEmailApiResponse,
 } from "@/types/auth";
 
@@ -44,6 +45,19 @@ export async function registerUser(payload: {
   });
 
   return (await response.json()) as RegisterApiResponse;
+}
+
+export async function loginUser(payload: {
+  identity: string;
+  password: string;
+}): Promise<LoginApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  return (await response.json()) as LoginApiResponse;
 }
 
 export async function verifyUserEmail(

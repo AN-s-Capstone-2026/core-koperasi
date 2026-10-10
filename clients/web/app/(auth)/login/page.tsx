@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { loginUser } from "@/lib/auth";
 import type { LoginFormData } from "@/types/auth";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [formData, setFormData] = useState<LoginFormData>({
     identifier: "",
     password: "",
@@ -16,7 +19,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
 
@@ -31,10 +34,37 @@ export default function LoginPage() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const result = await loginUser({
+        identity: formData.identifier.trim(),
+        password: formData.password,
+      });
+
+      if (!result.success) {
+        if (result.error.code === "EMAIL_NOT_VERIFIED") {
+          setError(
+            "Email belum diverifikasi. Silakan cek inbox/spam email Anda dan klik link verifikasi terlebih dahulu.",
+          );
+        } else if (result.error.code === "INVALID_CREDENTIALS") {
+          setError("Username/Email atau Password salah");
+        } else {
+          setError(
+            result.error.message ||
+              "Gagal masuk. Silakan periksa kembali kredensial Anda.",
+          );
+        }
+        setIsSubmitting(false);
+        return;
+      }
+      localStorage.setItem("access_token", result.data.access_token);
+      localStorage.setItem("refresh_token", result.data.refresh_token);
+
       setLoginSuccess(true);
-    }, 600);
+      router.push("/dashboard");
+    } catch (err) {
+      setError("Tidak dapat terhubung ke server");
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -51,35 +81,18 @@ export default function LoginPage() {
             terdaftar pada akun User Anda.
           </p>
         </div>
-
         {/* Alert Error */}
         {error && (
-          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+          <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 leading-relaxed">
             {error}
           </div>
         )}
-
-        {/* Alert Simulasi Berhasil */}
+        {/* Alert Sukses */}
         {loginSuccess && (
-          <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800 space-y-1.5">
-            <p className="font-semibold text-emerald-900">
-              Autentikasi Berhasil (Simulasi Frontend)
-            </p>
-            <p>
-              Username / Gmail:{" "}
-              <span className="font-mono font-medium">
-                {formData.identifier}
-              </span>
-            </p>
-            <p>
-              Status User:{" "}
-              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
-                Aktif
-              </span>
-            </p>
+          <div className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800 font-medium">
+            Login berhasil! Mengalihkan ke dashboard...
           </div>
         )}
-
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/* Username / Gmail */}
           <div>
@@ -94,16 +107,16 @@ export default function LoginPage() {
               name="identifier"
               type="text"
               autoComplete="username"
+              disabled={isSubmitting}
               placeholder="Contoh: budi_santoso atau nama@gmail.com"
               value={formData.identifier}
               onChange={(e) => {
                 setFormData({ ...formData, identifier: e.target.value });
                 if (error) setError(null);
               }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 transition"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
             />
           </div>
-
           {/* Password */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -117,7 +130,7 @@ export default function LoginPage() {
                 type="button"
                 onClick={() =>
                   alert(
-                    "Fitur reset password akan mengirimkan tautan pemulihan ke alamat Gmail terdaftar."
+                    "Fitur reset password akan mengirimkan tautan pemulihan ke alamat Gmail terdaftar.",
                   )
                 }
                 className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
@@ -131,13 +144,14 @@ export default function LoginPage() {
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
+                disabled={isSubmitting}
                 placeholder="Masukkan password"
                 value={formData.password}
                 onChange={(e) => {
                   setFormData({ ...formData, password: e.target.value });
                   if (error) setError(null);
                 }}
-                className="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-16 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 transition"
+                className="w-full rounded-lg border border-slate-300 bg-white pl-3.5 pr-16 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
               />
               <button
                 type="button"
@@ -148,8 +162,7 @@ export default function LoginPage() {
               </button>
             </div>
           </div>
-
-          {/* Remember Me */}
+          {/* Ingat sesi */}
           <div className="flex items-center justify-between pt-1">
             <label className="inline-flex items-center gap-2 cursor-pointer select-none">
               <input
@@ -165,8 +178,7 @@ export default function LoginPage() {
               </span>
             </label>
           </div>
-
-          {/* Submit Button */}
+          {/* Tombol Masuk */}
           <button
             type="submit"
             disabled={isSubmitting}
@@ -175,8 +187,7 @@ export default function LoginPage() {
             {isSubmitting ? "Memverifikasi..." : "Masuk"}
           </button>
         </form>
-
-        {/* Footer Link ke Register */}
+        {/* Link ke Register */}
         <div className="mt-6 pt-6 border-t border-slate-100 text-center">
           <p className="text-xs text-slate-600">
             Belum memiliki akun koperasi?{" "}

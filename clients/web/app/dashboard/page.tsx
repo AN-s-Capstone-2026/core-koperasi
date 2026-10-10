@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchCurrentUser } from "@/lib/auth";
 import { MeResponseData } from "@/types/auth";
+import { useRouter } from "next/navigation";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Ringkasan", badge: "Utama" },
@@ -14,29 +15,47 @@ const NAV_ITEMS = [
 ];
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [activeNav, setActiveNav] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<MeResponseData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const handleLogout = () => {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
+    router.push("/login");
+  };
 
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (!token) {
-      setLoadingUser(false);
+      router.replace("/login");
       return;
     }
 
     fetchCurrentUser(token)
       .then((data) => {
         setUser(data);
+        setLoadingUser(false);
       })
       .catch((err) => {
         console.error("Failed to fetch /me", err);
-      })
-      .finally(() => {
-        setLoadingUser(false);
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+        router.replace("/login");
       });
   }, []);
+
+  if (loadingUser) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center space-y-2">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent mx-auto" />
+          <p className="text-xs text-slate-500">Memeriksa sesi login...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
@@ -96,20 +115,13 @@ export default function DashboardPage() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-200 space-y-3">
-          <div className="rounded-lg bg-slate-50 border border-slate-200/80 p-3">
-            <p className="text-xs font-semibold text-slate-800">
-              Kerangka Dashboard
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 leading-relaxed">
-              Modul dan fitur akan ditambahkan secara bertahap.
-            </p>
-          </div>
-          <Link
-            href="/login"
+          <button
+            type="button"
+            onClick={handleLogout}
             className="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
           >
-            Keluar / Ke Halaman Login
-          </Link>
+            Logout
+          </button>
         </div>
       </aside>
 
@@ -293,6 +305,7 @@ export default function DashboardPage() {
               </div>
 
               <ol className="space-y-3 text-xs">
+                {/* Langkah 1: Registrasi Akun User */}
                 <li className="flex items-start gap-3 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200/70">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold">
                     ✓
@@ -307,28 +320,49 @@ export default function DashboardPage() {
                   </div>
                 </li>
 
-                <li className="flex items-start gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white text-[10px] font-bold">
-                    2
+                {/* Langkah 2: Verifikasi Email (Otomatis hijau jika email_terverifikasi == true) */}
+                <li
+                  className={`flex items-start gap-3 p-2.5 rounded-lg border transition ${
+                    user?.email_terverifikasi
+                      ? "bg-emerald-50/70 border-emerald-200/70"
+                      : "bg-slate-50 border-slate-200/80"
+                  }`}
+                >
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                      user?.email_terverifikasi
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-900 text-white"
+                    }`}
+                  >
+                    {user?.email_terverifikasi ? "✓" : "2"}
                   </span>
                   <div>
                     <p className="font-semibold text-slate-900">
-                      Verifikasi Email
+                      2. Verifikasi Email
                     </p>
                     <p className="text-slate-500 mt-0.5">
-                      Konfirmasi tautan verifikasi untuk mengaktifkan status
-                      akun.
+                      {user?.email_terverifikasi
+                        ? "Email telah berhasil diverifikasi."
+                        : "Konfirmasi tautan verifikasi untuk mengaktifkan status akun."}
                     </p>
                   </div>
                 </li>
 
+                {/* Langkah 3: Isi Biodata Individu */}
                 <li className="flex items-start gap-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                      user?.email_terverifikasi
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
                     3
                   </span>
                   <div>
                     <p className="font-semibold text-slate-900">
-                      Isi Biodata Individu
+                      3. Isi Biodata Individu
                     </p>
                     <p className="text-slate-500 mt-0.5">
                       Lengkapi NIK, Nama, TTL, No. Telepon, dan Alamat.

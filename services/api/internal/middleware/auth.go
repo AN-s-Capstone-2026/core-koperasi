@@ -29,8 +29,11 @@ func AuthRequired(svc *services.AuthService) fiber.Handler {
 			return response.Fail(c, 401, "INVALID_TOKEN", "token tidak valid atau kadaluarsa")
 		}
 
-		// Simpan user_id di context, biar handler bisa akses
+		// Simpan info dari token, biar handler bisa akses
 		c.Locals("user_id", claims.UserID)
+		c.Locals("jti", claims.ID)
+		c.Locals("expires_at", claims.ExpiresAt.Time)  // ← tambah ini
+
 		return c.Next()
 	}
 }

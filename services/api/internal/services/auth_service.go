@@ -201,6 +201,23 @@ func (s *AuthService) Login(ctx context.Context, in LoginInput) (*LoginOutput, e
 	}, nil
 }
 
+// Logout — cabut token (blacklist jti).
+func (s *AuthService) Logout(ctx context.Context, jti string, expiresAt time.Time) error {
+	// Hitung sisa umur token
+	ttl := time.Until(expiresAt)
+	if ttl <= 0 {
+		// Token sudah expired, tidak perlu diapa-apakan
+		return nil
+	}
+
+	// Hapus dari whitelist + tambah ke blacklist
+	pipe := s.rdb.Pipeline()
+	pipe.Del(ctx, "active_jti:"+jti)
+	pipe.Set(ctx, "revoked_jti:"+jti, 1, ttl)
+	_, err := pipe.Exec(ctx)
+	return err
+}
+
 // ValidateAccessToken — cek token valid & ada di Redis.
 // Dipakai middleware.
 func (s *AuthService) ValidateAccessToken(ctx context.Context, token string) (*jwt.Claims, error) {
@@ -238,8 +255,6 @@ func generateRawToken() (string, error) {
 }
 
 // hashToken — hash token mentah pakai SHA-256.
-// Kenapa SHA-256, bukan Argon2id? Karena token random 32 byte,
-// tidak perlu lambat — cukup untuk cegah DB leak.
 func hashToken(raw string) string {
 	h := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(h[:])

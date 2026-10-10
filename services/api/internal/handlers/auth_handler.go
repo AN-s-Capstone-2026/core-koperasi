@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -139,4 +140,24 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 			"status":  out.User.Status,
 		},
 	})
+}
+
+// Logout — POST /auth/logout (butuh login)
+func (h *AuthHandler) Logout(c fiber.Ctx) error {
+	// Ambil jti & expires_at dari middleware
+	jti, ok := c.Locals("jti").(string)
+	if !ok || jti == "" {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "jti tidak ditemukan di context")
+	}
+
+	expiresAt, ok := c.Locals("expires_at").(time.Time)
+	if !ok {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "expires_at tidak ditemukan di context")
+	}
+
+	if err := h.svc.Logout(c.Context(), jti, expiresAt); err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal logout")
+	}
+
+	return response.Message(c, 200, "berhasil logout")
 }

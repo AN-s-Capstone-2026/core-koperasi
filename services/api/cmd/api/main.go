@@ -42,14 +42,13 @@ func main() {
 	individuRepo := repositories.NewIndividuRepository(pool)
 	tokenRepo := repositories.NewTokenRepository(pool)
 
-	_ = individuRepo // belum dipakai
-
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
+	userSvc := services.NewUserService(userRepo, individuRepo)
 
 	// Handler
 	authHandler := handlers.NewAuthHandler(authSvc)
-	userHandler := handlers.NewUserHandler(userRepo)
+	userHandler := handlers.NewUserHandler(userRepo, userSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -74,9 +73,8 @@ func main() {
 		})
 	})
 
-	// Routes (SEKALI SAJA!)
-	routes.Register(app, authHandler, userHandler, authSvc)
-
+	// Routes
+	routes.Register(app, authHandler, userHandler, authSvc, rdb)
 	// Signal & listen
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

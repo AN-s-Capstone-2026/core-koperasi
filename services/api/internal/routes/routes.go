@@ -1,7 +1,10 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/redis/go-redis/v9"
 
 	"koperasi-api/internal/handlers"
 	"koperasi-api/internal/middleware"
@@ -13,14 +16,49 @@ func Register(
 	authHandler *handlers.AuthHandler,
 	userHandler *handlers.UserHandler,
 	authSvc *services.AuthService,
+	rdb *redis.Client,
 ) {
-	// Auth (publik)
+	// ===== Auth (publik) =====
 	auth := app.Group("/auth")
-	auth.Post("/register", authHandler.Register)
-	auth.Post("/verify-email", authHandler.VerifyEmail)
-	auth.Post("/login", authHandler.Login)
 
-	// User (butuh login)
+	// Register: max 3x/jam per IP
+	auth.Post("/register",
+		middleware.RateLimit(rdb, middleware.RateLimitConfig{
+			Prefix: "ratelimit:register",
+			Max:    10,
+			Window: 1 * time.Hour,
+			KeyFn: func(c fiber.Ctx) string {
+				return c.IP()
+			},
+		}),
+		authHandler.Register,
+	)
+
+	// Verify email: max 10x/jam per IP
+	auth.Post("/verify-email",
+		middleware.RateLimit(rdb, middleware.RateLimitConfig{
+			Prefix: "ratelimit:verify",
+			Max:    10,
+			Window: 1 * time.Hour,
+			KeyFn: func(c fiber.Ctx) string {
+				return c.IP()
+			},
+		}),
+		authHandler.VerifyEmail,
+	)
+
+	// Login: max 5x/15 menit per IP + identity
+	auth.Post("/login",
+		middleware.RateLimitLogin(rdb, 5, 15*time.Minute),
+		authHandler.Login,
+	)
+
+	// ===== Auth (butuh login) =====
+	authProtected := app.Group("/auth", middleware.AuthRequired(authSvc))
+	authProtected.Post("/logout", authHandler.Logout)
+
+	// ===== User (butuh login) =====
 	me := app.Group("/me", middleware.AuthRequired(authSvc))
 	me.Get("/", userHandler.Me)
+	me.Post("/individu", userHandler.CreateIndividu)
 }

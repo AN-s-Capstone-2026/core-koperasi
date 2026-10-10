@@ -23,8 +23,15 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
 
-    if (!formData.identifier.trim()) {
-      setError("Silakan masukkan Username atau Gmail Anda.");
+    const email = formData.identifier.trim();
+
+    if (!email) {
+      setError("Silakan masukkan Email Anda.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Format alamat email tidak valid.");
       return;
     }
 
@@ -36,7 +43,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       const result = await loginUser({
-        identity: formData.identifier.trim(),
+        identity: email.toLowerCase(),
         password: formData.password,
       });
 
@@ -46,7 +53,7 @@ export default function LoginPage() {
             "Email belum diverifikasi. Silakan cek inbox/spam email Anda dan klik link verifikasi terlebih dahulu.",
           );
         } else if (result.error.code === "INVALID_CREDENTIALS") {
-          setError("Username/Email atau Password salah");
+          setError("Email atau Password salah");
         } else {
           setError(
             result.error.message ||
@@ -75,10 +82,9 @@ export default function LoginPage() {
           <h2 className="text-xl font-semibold tracking-tight text-slate-900">
             Masuk ke Akun Koperasi
           </h2>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Gunakan <span className="font-medium text-slate-700">Username</span>{" "}
-            atau <span className="font-medium text-slate-700">Gmail</span> yang
-            terdaftar pada akun User Anda.
+              <p className="mt-1.5 text-sm text-slate-500">
+            Gunakan <span className="font-medium text-slate-700">Gmail</span>{" "}
+            yang terdaftar pada akun User Anda.
           </p>
         </div>
         {/* Alert Error */}
@@ -94,21 +100,21 @@ export default function LoginPage() {
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {/* Username / Gmail */}
+          {/*  Gmail */}
           <div>
-            <label
+             <label
               htmlFor="identifier"
               className="block text-xs font-medium text-slate-700 mb-1.5"
             >
-              Username atau Gmail <span className="text-red-500">*</span>
+              Email <span className="text-red-500">*</span>
             </label>
             <input
               id="identifier"
               name="identifier"
-              type="text"
-              autoComplete="username"
+              type="email"
+              autoComplete="email"
               disabled={isSubmitting}
-              placeholder="Contoh: budi_santoso atau nama@gmail.com"
+              placeholder="nama@gmail.com"
               value={formData.identifier}
               onChange={(e) => {
                 setFormData({ ...formData, identifier: e.target.value });

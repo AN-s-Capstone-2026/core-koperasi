@@ -53,6 +53,33 @@ func Register(
 		authHandler.Login,
 	)
 
+	// Forgot password: max 3x/jam per email
+	auth.Post("/forgot-password",
+		middleware.RateLimit(rdb, middleware.RateLimitConfig{
+			Prefix: "ratelimit:forgot",
+			Max:    3,
+			Window: 1 * time.Hour,
+			KeyFn: func(c fiber.Ctx) string {
+				return c.IP()
+			},
+		}),
+		authHandler.ForgotPassword,
+	)
+
+	// Reset password: max 10x/jam per IP
+	auth.Post("/reset-password",
+		middleware.RateLimit(rdb, middleware.RateLimitConfig{
+			Prefix: "ratelimit:reset",
+			Max:    10,
+			Window: 1 * time.Hour,
+			KeyFn: func(c fiber.Ctx) string {
+				return c.IP()
+			},
+		}),
+		authHandler.ResetPassword,
+	)
+
+
 	// ===== Auth (butuh login) =====
 	authProtected := app.Group("/auth", middleware.AuthRequired(authSvc))
 	authProtected.Post("/logout", authHandler.Logout)
@@ -61,4 +88,5 @@ func Register(
 	me := app.Group("/me", middleware.AuthRequired(authSvc))
 	me.Get("/", userHandler.Me)
 	me.Post("/individu", userHandler.CreateIndividu)
+	me.Patch("/individu", userHandler.UpdateIndividu)
 }

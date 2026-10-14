@@ -11,15 +11,20 @@ import (
 )
 
 type IndividuRepository struct {
-	db *pgxpool.Pool
+	db Querier
 }
 
 func NewIndividuRepository(db *pgxpool.Pool) *IndividuRepository {
 	return &IndividuRepository{db: db}
 }
 
+func (r *IndividuRepository) WithTx(tx pgx.Tx) *IndividuRepository {
+	return &IndividuRepository{db: tx}
+}
+
 const individuCols = `id_individu, nama_depan, nama_belakang, kota, kecamatan, desa, rt_rw,
 	nik, tempat_lahir, tanggal_lahir, jenis_kelamin, status_hidup, created_at, updated_at`
+
 
 func scanIndividu(row pgx.Row) (*models.Individu, error) {
 	var i models.Individu
@@ -73,4 +78,45 @@ func (r *IndividuRepository) Update(ctx context.Context, i *models.Individu) err
 		i.NamaDepan, i.NamaBelakang, i.Kota, i.Kecamatan, i.Desa, i.RTRW,
 		i.TempatLahir, i.TanggalLahir, i.JenisKelamin, i.StatusHidup, i.ID)
 	return err
+}
+
+// FindTelepon — ambil semua nomor telepon individu.
+func (r *IndividuRepository) FindTelepon(ctx context.Context, idIndividu int) ([]string, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT no_telepon FROM individu_telepon
+		 WHERE id_individu = $1
+		 ORDER BY no_telepon`, idIndividu)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var result []string
+	for rows.Next() {
+		var no string
+		if err := rows.Scan(&no); err != nil {
+			return nil, err
+		}
+		result = append(result, no)
+	}
+	return result, rows.Err()
+}
+
+// ReplaceTelepon — hapus semua no telepon lama, ganti dengan yang baru.
+func (r *IndividuRepository) ReplaceTelepon(ctx context.Context, idIndividu int, telepons []string) error {
+	// 1. Hapus semua no telepon lama
+	if _, err := r.db.Exec(ctx,
+		`DELETE FROM individu_telepon WHERE id_individu = $1`, idIndividu); err != nil {
+		return err
+	}
+
+	// 2. Insert no telepon baru
+	for _, no := range telepons {
+		if _, err := r.db.Exec(ctx,
+			`INSERT INTO individu_telepon (id_individu, no_telepon) VALUES ($1, $2)`,
+			idIndividu, no); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -57,10 +57,9 @@ func (s *Sender) Send(to, subject, htmlBody string) error {
 	return nil
 }
 
-// SendVerificationEmail kirim link verifikasi email.
 func (s *Sender) SendVerificationEmail(to, token, frontendURL string) error {
+	// Link ke API GET endpoint (sementara, sampai frontend jadi)
 	link := fmt.Sprintf("%s/verify-email?token=%s", frontendURL, token)
-
 	body := fmt.Sprintf(`
 		<h2>Verifikasi Email</h2>
 		<p>Halo,</p>
@@ -70,9 +69,9 @@ func (s *Sender) SendVerificationEmail(to, token, frontendURL string) error {
 		<p>Link berlaku 24 jam.</p>
 		<p>Kalau Anda tidak mendaftar, abaikan email ini.</p>
 	`, link, link)
-
 	return s.Send(to, "Verifikasi Email Koperasi", body)
 }
+
 
 // SendResetPasswordEmail kirim link reset password.
 func (s *Sender) SendResetPasswordEmail(to, token, frontendURL string) error {

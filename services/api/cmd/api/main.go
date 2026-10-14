@@ -73,9 +73,8 @@ func main() {
 		})
 	})
 
-	// Routes (SEKALI SAJA!)
-	routes.Register(app, authHandler, userHandler, authSvc)
-
+	// Routes
+	routes.Register(app, authHandler, userHandler, authSvc, rdb)
 	// Signal & listen
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

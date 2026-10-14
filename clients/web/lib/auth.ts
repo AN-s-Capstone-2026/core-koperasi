@@ -4,6 +4,8 @@ import type {
   RegisterApiResponse,
   LoginApiResponse,
   VerifyEmailApiResponse,
+  CreateIndividuPayload,
+  CreateIndividuApiResponse,
 } from "@/types/auth";
 
 export const API_BASE_URL =
@@ -71,3 +73,34 @@ export async function verifyUserEmail(
 
   return (await response.json()) as VerifyEmailApiResponse;
 }
+
+export async function createIndividu(
+  payload: CreateIndividuPayload,
+  accessToken: string,
+): Promise<CreateIndividuApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/me/individu`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return (await response.json()) as CreateIndividuApiResponse;
+}
+
+export async function logoutUser(accessToken: string): Promise<void> {
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+  } catch (err) {
+    console.error("Gagal logout ke backend:", err);
+  }
+}
+
+

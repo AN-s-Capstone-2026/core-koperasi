@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { fetchCurrentUser } from "@/lib/auth";
+import { fetchCurrentUser, logoutUser } from "@/lib/auth";
 import { MeResponseData } from "@/types/auth";
 import { useRouter } from "next/navigation";
 
@@ -20,10 +20,17 @@ export default function DashboardPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<MeResponseData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
-  const handleLogout = () => {
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    const token = localStorage.getItem("access_token");
+    if (token) {
+      await logoutUser(token);
+    }
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
-    router.push("/login");
+    router.replace("/login");
   };
 
   useEffect(() => {
@@ -118,9 +125,10 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+            disabled={isLoggingOut}
+            className="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition cursor-pointer"
           >
-            Logout
+            {isLoggingOut ? "Mengeluarkan Akun..." : "Logout"}
           </button>
         </div>
       </aside>
@@ -213,13 +221,12 @@ export default function DashboardPage() {
               </p>
             </div>
             <div className="shrink-0">
-              <button
-                type="button"
-                onClick={() => setActiveNav("individu")}
-                className="rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition cursor-pointer"
+              <Link
+                href="/dashboard/individu"
+                className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition cursor-pointer"
               >
                 Lengkapi Data Individu
-              </button>
+              </Link>
             </div>
           </section>
 

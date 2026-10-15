@@ -95,6 +95,64 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 	return response.Message(c, 200, "email berhasil diverifikasi")
 }
 
+// ForgotPasswordRequest — body untuk minta reset password.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+// ForgotPassword — POST /auth/forgot-password
+func (h *AuthHandler) ForgotPassword(c fiber.Ctx) error {
+	var req ForgotPasswordRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.Email == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "email wajib diisi")
+	}
+
+	// Panggil service (selalu sukses, kecuali error internal)
+	if err := h.svc.ForgotPassword(c.Context(), services.ForgotPasswordInput{
+		Email: req.Email,
+	}); err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	// Response SELALU sama, baik email terdaftar maupun tidak
+	return response.Message(c, 200, "Jika email terdaftar, link reset telah dikirim")
+}
+
+// ResetPasswordRequest — body untuk set password baru.
+type ResetPasswordRequest struct {
+	Token       string `json:"token"`
+	NewPassword string `json:"new_password"`
+}
+
+// ResetPassword — POST /auth/reset-password
+func (h *AuthHandler) ResetPassword(c fiber.Ctx) error {
+	var req ResetPasswordRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.Token == "" || req.NewPassword == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "token dan new_password wajib diisi")
+	}
+	if len(req.NewPassword) < 8 {
+		return response.Fail(c, 400, "WEAK_PASSWORD", "password minimal 8 karakter")
+	}
+
+	if err := h.svc.ResetPassword(c.Context(), services.ResetPasswordInput{
+		Token:       req.Token,
+		NewPassword: req.NewPassword,
+	}); err != nil {
+		if errors.Is(err, services.ErrInvalidToken) {
+			return response.Fail(c, 400, "INVALID_TOKEN", "token tidak valid atau kadaluarsa")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	return response.Message(c, 200, "password berhasil direset, silakan login")
+}
+
 //
 // LOGIN LOGIN
 

@@ -259,3 +259,87 @@ func hashToken(raw string) string {
 	h := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(h[:])
 }
+
+// ForgotPasswordInput — input untuk minta reset password.
+type ForgotPasswordInput struct {
+	Email string
+}
+
+// ForgotPassword — kirim link reset password ke email user.
+// PENTING: response SELALU sukses, baik email terdaftar maupun tidak.
+func (s *AuthService) ForgotPassword(ctx context.Context, in ForgotPasswordInput) error {
+	// Cari user by email
+	u, err := s.userRepo.FindByIdentity(ctx, in.Email)
+	if err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			// Email tidak terdaftar — JANGAN kasih tahu
+			// Return nil (sukses) supaya response sama
+			return nil
+		}
+		return err
+	}
+
+	// Kalau email NULL (bot), skip
+	if u.Email == nil {
+		return nil
+	}
+
+	// 1. Cabut semua token reset_password lama user ini
+	//    Biar cuma token terbaru yang valid
+	_ = s.tokenRepo.RevokeAllByUser(ctx, u.ID, "reset_password")
+
+	// 2. Generate token random 64 karakter
+	rawToken, err := generateRawToken()
+	if err != nil {
+		return err
+	}
+
+	// 3. Simpan HASH token (bukan token mentah)
+	t := &models.Token{
+		IDUser:            u.ID,
+		Jenis:             "reset_password",
+		TokenHash:         hashToken(rawToken),
+		TanggalKadaluarsa: time.Now().Add(30 * time.Minute),
+		Status:            "Aktif",
+	}
+	if err := s.tokenRepo.Create(ctx, t); err != nil {
+		return err
+	}
+
+	// 4. Kirim email (kalau error, tetap return nil biar response konsisten)
+	_ = s.mailer.SendResetPasswordEmail(*u.Email, rawToken, s.cfg.FrontendURL)
+
+	return nil
+}
+
+// ResetPasswordInput — input untuk set password baru.
+type ResetPasswordInput struct {
+	Token       string
+	NewPassword string
+}
+
+// ResetPassword — set password baru pakai token dari email.
+func (s *AuthService) ResetPassword(ctx context.Context, in ResetPasswordInput) error {
+	// 1. Cari token yang valid
+	t, err := s.tokenRepo.FindValid(ctx, "reset_password", hashToken(in.Token))
+	if err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			return ErrInvalidToken
+		}
+		return err
+	}
+
+	// 2. Hash password baru
+	hashed, err := hash.HashPassword(in.NewPassword)
+	if err != nil {
+		return err
+	}
+
+	// 3. Update password user
+	if err := s.userRepo.UpdatePassword(ctx, t.IDUser, hashed); err != nil {
+		return err
+	}
+
+	// 4. Mark token 'Dipakai'
+	return s.tokenRepo.MarkUsed(ctx, t.ID, "")
+}

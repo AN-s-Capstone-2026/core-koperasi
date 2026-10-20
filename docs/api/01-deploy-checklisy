@@ -7,8 +7,8 @@
 - [ ] `POSTGRES_PASSWORD` — password kuat, bukan default
 - [ ] `REDIS_PASSWORD` — password kuat
 - [ ] `MINIO_ROOT_PASSWORD`, `MINIO_SECRET_KEY` — password kuat
-- [ ] `SMTP_HOST` — isi dengan SMTP provider (SendGrid/Mailgun/Gmail)
-- [ ] `SMTP_USER`, `SMTP_PASSWORD` — kredensial SMTP
-- [ ] `SMTP_FROM` — pakai domain asli (`noreply@koperasi.id`)
+- [semi] `SMTP_HOST` — isi dengan SMTP provider (SendGrid/Mailgun/Gmail)
+- [semi] `SMTP_USER`, `SMTP_PASSWORD` — kredensial SMTP
+- [semi] `SMTP_FROM` — pakai domain asli (`noreply@koperasi.id`)
 - [ ] `FRONTEND_URL` — URL frontend production
 - [ ] `DATABASE_URL` — host bukan `localhost`

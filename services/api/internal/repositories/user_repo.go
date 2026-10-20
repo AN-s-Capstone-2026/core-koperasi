@@ -12,12 +12,17 @@ import (
 
 // UserRepository — akses data tabel `users`.
 type UserRepository struct {
-	db *pgxpool.Pool
+	db Querier
 }
 
 // NewUserRepository — constructor.
 func NewUserRepository(db *pgxpool.Pool) *UserRepository {
 	return &UserRepository{db: db}
+}
+
+// WithTx — return repository baru yang terikat ke transaction.
+func (r *UserRepository) WithTx(tx pgx.Tx) *UserRepository {
+	return &UserRepository{db: tx}
 }
 
 // userCols — daftar kolom yang di-SELECT. Dipakai berulang biar konsisten.

@@ -11,11 +11,15 @@ import (
 )
 
 type TokenRepository struct {
-	db *pgxpool.Pool
+	db Querier
 }
 
 func NewTokenRepository(db *pgxpool.Pool) *TokenRepository {
 	return &TokenRepository{db: db}
+}
+
+func (r *TokenRepository) WithTx(tx pgx.Tx) *TokenRepository {
+	return &TokenRepository{db: tx}
 }
 
 // Create — simpan token baru (hash, bukan token mentah).

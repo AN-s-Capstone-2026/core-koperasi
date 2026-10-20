@@ -44,7 +44,7 @@ func main() {
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
-	userSvc := services.NewUserService(userRepo, individuRepo)
+	userSvc := services.NewUserService(pool, userRepo, individuRepo)
 
 	// Handler
 	authHandler := handlers.NewAuthHandler(authSvc)
@@ -75,6 +75,7 @@ func main() {
 
 	// Routes
 	routes.Register(app, authHandler, userHandler, authSvc, rdb)
+
 	// Signal & listen
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

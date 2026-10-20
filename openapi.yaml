@@ -1,0 +1,869 @@
+openapi: 3.0.3
+
+info:
+  title: Koperasi API
+  version: 1.0.0
+  description: |
+    API untuk sistem manajemen koperasi.
+
+    ## Base URL
+    - Development: `http://localhost/api`
+    - Production: `https://api.koperasi.id`
+
+    ## Autentikasi
+    Sebagian besar endpoint butuh JWT access token.
+    Kirim di header: `Authorization: Bearer <access_token>`
+
+    ## Response Format
+    Semua response punya format konsisten:
+
+    **Success:**
+    ```json
+    {
+      "success": true,
+      "data": { ... }
+    }
+    ```
+
+    **Error:**
+    ```json
+    {
+      "success": false,
+      "error": {
+        "code": "ERROR_CODE",
+        "message": "Pesan error"
+      }
+    }
+    ```
+  contact:
+    name: Tim Koperasi
+    email: dev@koperasi.id
+
+servers:
+  - url: http://localhost/api
+    description: Development (lokal)
+  - url: https://api.koperasi.id
+    description: Production
+
+tags:
+  - name: Health
+    description: Cek status API
+  - name: Auth
+    description: Registrasi, login, verifikasi, reset password
+  - name: User
+    description: Profil user & individu (butuh login)
+
+# =====================================================================
+# PATHS
+# =====================================================================
+paths:
+
+  # ===================================================================
+  # HEALTH
+  # ===================================================================
+  /health:
+    get:
+      tags: [Health]
+      summary: Cek status API
+      description: Return status API, environment, dan status SMTP.
+      operationId: getHealth
+      security: []
+      responses:
+        '200':
+          description: API sehat
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  app:
+                    type: string
+                    example: development
+                  smtp:
+                    type: string
+                    enum: [stub, configured]
+                    example: configured
+
+  # ===================================================================
+  # AUTH — REGISTER
+  # ===================================================================
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Daftar akun baru
+      description: |
+        Membuat akun baru dengan email + password.
+
+        Setelah register, user berstatus `Pending` dan **belum bisa login**.
+        User harus verifikasi email dulu lewat link yang dikirim ke email.
+
+        **Rate limit:** 10x/jam per IP.
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Registrasi berhasil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Email sudah terdaftar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: EMAIL_TAKEN
+                  message: email sudah terdaftar
+        '429':
+          $ref: '#/components/responses/RateLimit'
+
+  # ===================================================================
+  # AUTH — VERIFY EMAIL
+  # ===================================================================
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Verifikasi email
+      description: |
+        Verifikasi email pakai token dari link yang dikirim ke email.
+
+        **Rate limit:** 10x/jam per IP.
+      operationId: verifyEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  description: Token verifikasi dari email (64 karakter hex)
+                  example: "a1b2c3d4e5f6..."
+      responses:
+        '200':
+          description: Email berhasil diverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Token tidak valid atau kadaluarsa
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INVALID_TOKEN
+                  message: token tidak valid atau kadaluarsa
+
+  # ===================================================================
+  # AUTH — LOGIN
+  # ===================================================================
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login
+      description: |
+        Login pakai email/username + password.
+
+        Return access token (15 menit) + refresh token (7 hari).
+
+        **Rate limit:** 5x/15 menit per IP + identity.
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Email/username atau password salah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: email/username atau password salah
+        '403':
+          description: Email belum diverifikasi atau akun tidak aktif
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                emailNotVerified:
+                  value:
+                    success: false
+                    error:
+                      code: EMAIL_NOT_VERIFIED
+                      message: email belum diverifikasi
+                userInactive:
+                  value:
+                    success: false
+                    error:
+                      code: USER_INACTIVE
+                      message: akun tidak aktif
+        '429':
+          $ref: '#/components/responses/RateLimit'
+
+  # ===================================================================
+  # AUTH — LOGOUT
+  # ===================================================================
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout
+      description: |
+        Revoke access token yang sedang dipakai.
+        Setelah logout, token tidak bisa dipakai lagi (masuk blacklist Redis).
+      operationId: logout
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ===================================================================
+  # AUTH — FORGOT PASSWORD
+  # ===================================================================
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Minta reset password
+      description: |
+        Kirim link reset password ke email (kalau email terdaftar).
+
+        **PENTING:** Response SELALU sukses, baik email terdaftar maupun tidak.
+        Ini untuk cegah email enumeration.
+
+        **Rate limit:** 3x/jam per IP.
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: budi@example.com
+      responses:
+        '200':
+          description: Link reset telah dikirim (kalau email terdaftar)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                success: true
+                message: Jika email terdaftar, link reset telah dikirim
+        '429':
+          $ref: '#/components/responses/RateLimit'
+
+  # ===================================================================
+  # AUTH — RESET PASSWORD
+  # ===================================================================
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Reset password dengan token
+      description: |
+        Set password baru pakai token dari email.
+
+        Token sekali pakai — setelah dipakai, token tidak valid lagi.
+
+        **Rate limit:** 10x/jam per IP.
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token:
+                  type: string
+                  description: Token reset dari email
+                  example: "a1b2c3d4e5f6..."
+                new_password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  example: passwordbaru123
+      responses:
+        '200':
+          description: Password berhasil direset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Token tidak valid atau password terlalu lemah
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidToken:
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_TOKEN
+                      message: token tidak valid atau kadaluarsa
+                weakPassword:
+                  value:
+                    success: false
+                    error:
+                      code: WEAK_PASSWORD
+                      message: password minimal 8 karakter
+        '429':
+          $ref: '#/components/responses/RateLimit'
+
+  # ===================================================================
+  # USER — GET ME
+  # ===================================================================
+  /me:
+    get:
+      tags: [User]
+      summary: Lihat profil sendiri
+      description: |
+        Ambil data user + data individu (kalau sudah diisi).
+      operationId: getMe
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Data profil user
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ===================================================================
+  # USER — INDIVIDU
+  # ===================================================================
+  /me/individu:
+    post:
+      tags: [User]
+      summary: Isi profil individu (pertama kali)
+      description: |
+        Buat data individu & link ke user.
+
+        **Setelah ini, gunakan PATCH** untuk update.
+        Kalau sudah punya individu, endpoint ini return 409.
+
+        Field yang tidak boleh diubah setelah dibuat:
+        - `nik`, `nama_depan`, `nama_belakang`, `tempat_lahir`,
+          `tanggal_lahir`, `jenis_kelamin` (data KTP)
+      operationId: createIndividu
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIndividuRequest'
+      responses:
+        '201':
+          description: Individu berhasil dibuat
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/IndividuResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Profil sudah ada atau NIK duplikat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                individuExists:
+                  value:
+                    success: false
+                    error:
+                      code: INDIVIDU_EXISTS
+                      message: profil sudah ada, gunakan PATCH untuk mengubah
+                nikTaken:
+                  value:
+                    success: false
+                    error:
+                      code: NIK_TAKEN
+                      message: NIK sudah terdaftar
+
+    patch:
+      tags: [User]
+      summary: Update profil individu
+      description: |
+        Update sebagian field individu. Semua field **opsional** —
+        hanya field yang dikirim yang diubah.
+
+        Field yang boleh diubah: `kota`, `kecamatan`, `desa`, `rt_rw`, `no_telepon`.
+
+        Untuk `no_telepon`, kirim **array lengkap** (replace all).
+        Minimal 1 nomor, maksimal 5.
+      operationId: updateIndividu
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateIndividuRequest'
+      responses:
+        '200':
+          description: Profil berhasil diupdate
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/IndividuResponse'
+        '400':
+          description: Tidak ada field yang diubah / field kosong / no telepon invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                noField:
+                  value:
+                    success: false
+                    error:
+                      code: NO_FIELD
+                      message: tidak ada field yang diubah
+                invalidTelepon:
+                  value:
+                    success: false
+                    error:
+                      code: INVALID_TELEPON
+                      message: minimal 1 nomor telepon
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Profil belum ada (gunakan POST dulu)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                error:
+                  code: INDIVIDU_NOT_FOUND
+                  message: profil belum ada, gunakan POST untuk membuat
+
+# =====================================================================
+# COMPONENTS
+# =====================================================================
+components:
+
+  # ===================================================================
+  # SECURITY SCHEMES
+  # ===================================================================
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Kirim access token di header:
+        ```
+        Authorization: Bearer <access_token>
+        ```
+
+  # ===================================================================
+  # SCHEMAS
+  # ===================================================================
+  schemas:
+
+    # ----- REQUEST SCHEMAS -----
+
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: budi@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: rahasia123
+
+    LoginRequest:
+      type: object
+      required: [identity, password]
+      properties:
+        identity:
+          type: string
+          description: Email atau username
+          example: budi@example.com
+        password:
+          type: string
+          format: password
+          example: rahasia123
+
+    CreateIndividuRequest:
+      type: object
+      required: [nama_depan, nik, jenis_kelamin, tanggal_lahir, kota]
+      properties:
+        nama_depan:
+          type: string
+          maxLength: 50
+          example: Budi
+        nama_belakang:
+          type: string
+          maxLength: 50
+          nullable: true
+          example: Santoso
+        nik:
+          type: string
+          minLength: 16
+          maxLength: 16
+          pattern: '^[0-9]{16}$'
+          example: "3201234567890123"
+          description: NIK 16 digit sesuai KTP
+        tempat_lahir:
+          type: string
+          maxLength: 50
+          example: Jakarta
+        tanggal_lahir:
+          type: string
+          format: date
+          example: "1990-05-15"
+        jenis_kelamin:
+          type: string
+          enum: [L, P]
+          example: L
+        kota:
+          type: string
+          maxLength: 50
+          example: Jakarta Selatan
+        kecamatan:
+          type: string
+          maxLength: 50
+          example: Kebayoran Baru
+        desa:
+          type: string
+          maxLength: 50
+          example: Senayan
+        rt_rw:
+          type: string
+          maxLength: 50
+          example: "001/002"
+        no_telepon:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 5
+          example: ["081234567890", "08999888777"]
+          description: Minimal 1, maksimal 5. Duplikat & spasi otomatis dibuang.
+
+    UpdateIndividuRequest:
+      type: object
+      description: Semua field opsional. Hanya yang dikirim yang diubah.
+      properties:
+        kota:
+          type: string
+          maxLength: 50
+          example: Bandung
+        kecamatan:
+          type: string
+          maxLength: 50
+        desa:
+          type: string
+          maxLength: 50
+        rt_rw:
+          type: string
+          maxLength: 50
+        no_telepon:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 5
+          example: ["08555000000", "08555000001"]
+          description: |
+            Array lengkap no telepon (replace all).
+            Kirim `[]` → ditolak. Kirim `["08123"]` → ganti semua.
+
+    # ----- RESPONSE SCHEMAS -----
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+
+    MessageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: berhasil logout
+
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: INVALID_CREDENTIALS
+            message:
+              type: string
+              example: email/username atau password salah
+
+    RegisterResponse:
+      type: object
+      properties:
+        id_user:
+          type: integer
+          example: 1
+        email:
+          type: string
+          example: budi@example.com
+        status:
+          type: string
+          enum: [Pending, Aktif, Nonaktif, Locked]
+          example: Pending
+
+    LoginResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIs..."
+        refresh_token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIs..."
+        user:
+          $ref: '#/components/schemas/UserSimple'
+
+    UserSimple:
+      type: object
+      properties:
+        id_user:
+          type: integer
+          example: 1
+        email:
+          type: string
+          nullable: true
+          example: budi@example.com
+        username:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [Pending, Aktif, Nonaktif, Locked]
+          example: Aktif
+
+    MeResponse:
+      type: object
+      properties:
+        id_user:
+          type: integer
+          example: 1
+        email:
+          type: string
+          nullable: true
+        username:
+          type: string
+          nullable: true
+        status:
+          type: string
+          example: Aktif
+        email_terverifikasi:
+          type: boolean
+          example: true
+        individu:
+          allOf:
+            - $ref: '#/components/schemas/IndividuResponse'
+          description: Ada kalau user sudah isi profil
+
+    IndividuResponse:
+      type: object
+      properties:
+        id_individu:
+          type: integer
+          example: 1
+        nama_depan:
+          type: string
+          example: Budi
+        nama_belakang:
+          type: string
+          nullable: true
+          example: Santoso
+        nik:
+          type: string
+          example: "3201234567890123"
+        kota:
+          type: string
+          example: Jakarta
+        kecamatan:
+          type: string
+          example: Kebayoran Baru
+        desa:
+          type: string
+          example: Senayan
+        rt_rw:
+          type: string
+          example: "001/002"
+        no_telepon:
+          type: array
+          items:
+            type: string
+          example: ["081234567890"]
+
+  # ===================================================================
+  # RESPONSES (reusable)
+  # ===================================================================
+  responses:
+
+    BadRequest:
+      description: Request tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            invalidBody:
+              value:
+                success: false
+                error:
+                  code: INVALID_BODY
+                  message: format request tidak valid
+            missingField:
+              value:
+                success: false
+                error:
+                  code: MISSING_FIELD
+                  message: email dan password wajib diisi
+
+    Unauthorized:
+      description: Belum login atau token tidak valid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            noHeader:
+              value:
+                success: false
+                error:
+                  code: UNAUTHORIZED
+                  message: header Authorization wajib diisi
+            invalidToken:
+              value:
+                success: false
+                error:
+                  code: INVALID_TOKEN
+                  message: token tidak valid atau kadaluarsa
+
+    RateLimit:
+      description: Terlalu banyak percobaan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              code: RATE_LIMIT_EXCEEDED
+              message: terlalu banyak percobaan. Coba lagi dalam 899 detik

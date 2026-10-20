@@ -132,17 +132,12 @@ export default function LoginPage() {
               >
                 Password <span className="text-red-500">*</span>
               </label>
-              <button
-                type="button"
-                onClick={() =>
-                  alert(
-                    "Fitur reset password akan mengirimkan tautan pemulihan ke alamat Gmail terdaftar.",
-                  )
-                }
-                className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                Lupa password?
-              </button>
+              <Link
+  href="/forgot-password"
+  className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+>
+  Lupa password?
+</Link>
             </div>
             <div className="relative">
               <input

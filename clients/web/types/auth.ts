@@ -51,6 +51,10 @@ export type LoginApiResponse =
 
 export type VerifyEmailApiResponse = ApiSuccessResponse | ApiErrorResponse;
 
+export type ForgotPasswordApiResponse = ApiSuccessResponse | ApiErrorResponse;
+
+export type ResetPasswordApiResponse = ApiSuccessResponse | ApiErrorResponse;
+
 export interface LoginFormData {
   identifier: string; // Username atau Email
   password: string;

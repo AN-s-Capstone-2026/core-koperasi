@@ -41,11 +41,6 @@ export default function HomePage() {
       <main className="flex-1 flex items-center">
         <div className="mx-auto max-w-6xl px-6 py-16 grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Modul User Management &amp; Keanggotaan (ERD v0.1 Terbaru)
-            </div>
-
             <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 leading-tight">
               Portal Layanan Anggota, Pengelola, dan Organisasi Koperasi.
             </h1>

@@ -89,3 +89,31 @@ export interface MeResponseData {
   status: "Aktif" | "Nonaktif" | "Locked" | "Pending";
   email_terverifikasi: boolean;
 }
+
+export interface CreateIndividuPayload {
+  nama_depan: string;
+  nama_belakang?: string;
+  kota: string;
+  kecamatan?: string;
+  desa?: string;
+  rt_rw?: string;
+  nik: string;
+  tempat_lahir?: string;
+  tanggal_lahir: string;
+  jenis_kelamin: "L" | "P" | "";
+}
+
+export interface CreateIndividuResponseData {
+  id_individu: number;
+  nama_depan: string;
+  nama_belakang?: string | null;
+  nik: string;
+  kota: string;
+}
+
+export type CreateIndividuApiResponse =
+  | (ApiSuccessResponse<CreateIndividuResponseData> & {
+      data: CreateIndividuResponseData;
+    })
+  | ApiErrorResponse;
+

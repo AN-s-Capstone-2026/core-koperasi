@@ -4,6 +4,8 @@ import type {
   RegisterApiResponse,
   LoginApiResponse,
   VerifyEmailApiResponse,
+  ForgotPasswordApiResponse,
+  ResetPasswordApiResponse,
   CreateIndividuPayload,
   CreateIndividuApiResponse,
 } from "@/types/auth";
@@ -72,6 +74,31 @@ export async function verifyUserEmail(
   });
 
   return (await response.json()) as VerifyEmailApiResponse;
+}
+
+export async function forgotPassword(
+  email: string,
+): Promise<ForgotPasswordApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+
+  return (await response.json()) as ForgotPasswordApiResponse;
+}
+
+export async function resetPassword(payload: {
+  token: string;
+  new_password: string;
+}): Promise<ResetPasswordApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  return (await response.json()) as ResetPasswordApiResponse;
 }
 
 export async function createIndividu(

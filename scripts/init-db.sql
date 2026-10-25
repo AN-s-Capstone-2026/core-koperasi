@@ -1,51 +1,108 @@
 -- =====================================================================
--- KOPERASI — User Management Tables (PostgreSQL)
+-- KOPERASI — INIT DATABASE (PostgreSQL)
+-- =====================================================================
+-- Urutan: dependency-safe, bisa langsung eksekusi.
+-- Jalankan: psql -U koperasi -d koperasi -f scripts/init-db.sql
 -- =====================================================================
 
--- KOPERASI
+
+-- =====================================================================
+-- RUMPUN 1: KOPERASI & UNIT USAHA
+-- =====================================================================
+
 CREATE TABLE koperasi (
     id_koperasi SERIAL PRIMARY KEY,
     nama_koperasi VARCHAR(100) NOT NULL,
     bentuk VARCHAR(50) NOT NULL,
+    jenis VARCHAR(50) NOT NULL,
     nomor_induk_koperasi VARCHAR(50) NOT NULL UNIQUE,
-    tanggal_pendirian DATE NOT NULL,
-    kecamatan VARCHAR(50) NOT NULL,
-    kota VARCHAR(50) NOT NULL,
-    rt_rw VARCHAR(50) NOT NULL,
-    desa VARCHAR(50) NOT NULL,
     no_badan_hukum VARCHAR(50) NOT NULL UNIQUE,
-    koordinat_x NUMERIC(10, 8) NOT NULL,
-    koordinat_y NUMERIC(11, 8) NOT NULL,
     npwp VARCHAR(20) NOT NULL UNIQUE,
+    tanggal_pendirian DATE NOT NULL,
+    kota VARCHAR(50) NOT NULL,
+    kecamatan VARCHAR(50) NOT NULL,
+    desa VARCHAR(50) NOT NULL,
+    rt_rw VARCHAR(50) NOT NULL,
+    koordinat_x NUMERIC(10, 8),
+    koordinat_y NUMERIC(11, 8),
     nomor_telpon VARCHAR(20) NOT NULL,
     email VARCHAR(100) NOT NULL,
-    nomor_rekening VARCHAR(30) NOT NULL,
-    nama_bank VARCHAR(50) NOT NULL,
-    status VARCHAR(20) NOT NULL,
-    tanggal_berlaku_sertifikat_nik DATE NOT NULL,
+    nomor_rekening VARCHAR(30),
+    nama_bank VARCHAR(50),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Tidak Aktif', 'Dibubarkan')),
+    tanggal_berlaku_sertifikat_nik DATE,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- INDIVIDU
+CREATE TABLE unit_kerja (
+    id_unit_kerja SERIAL PRIMARY KEY,
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    nama_unit VARCHAR(100) NOT NULL,
+    jenis VARCHAR(50) NOT NULL,
+    deskripsi TEXT,
+    alamat VARCHAR(255),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Nonaktif')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_koperasi, nama_unit)
+);
+
+
+-- =====================================================================
+-- RUMPUN 2: KATALOG GLOBAL
+-- =====================================================================
+
+CREATE TABLE permission (
+    kode_permission VARCHAR(50) PRIMARY KEY,
+    modul VARCHAR(50) NOT NULL,
+    aksi VARCHAR(50) NOT NULL,
+    deskripsi VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE jabatan (
+    id_jabatan SERIAL PRIMARY KEY,
+    nama_jabatan VARCHAR(50) NOT NULL UNIQUE,
+    deskripsi VARCHAR(255),
+    tingkat INT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE role (
+    id_role SERIAL PRIMARY KEY,
+    nama VARCHAR(50) NOT NULL UNIQUE,
+    deskripsi VARCHAR(255),
+    scope VARCHAR(20) NOT NULL CHECK (scope IN ('koperasi', 'unit')),
+    id_jabatan INT REFERENCES jabatan(id_jabatan) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =====================================================================
+-- RUMPUN 3: IDENTITAS
+-- =====================================================================
+
 CREATE TABLE individu (
     id_individu SERIAL PRIMARY KEY,
     nama_depan VARCHAR(50) NOT NULL,
     nama_belakang VARCHAR(50),
-    kota VARCHAR(50) NOT NULL,
-    kecamatan VARCHAR(50) NOT NULL,
-    desa VARCHAR(50) NOT NULL,
-    rt_rw VARCHAR(50) NOT NULL,
     nik VARCHAR(16) NOT NULL UNIQUE,
-    tempat_lahir VARCHAR(50) NOT NULL,
-    tanggal_lahir DATE NOT NULL,
-    jenis_kelamin CHAR(1) NOT NULL CHECK (jenis_kelamin IN ('L', 'P')),
-    status_hidup VARCHAR(20) NOT NULL CHECK (status_hidup IN ('Hidup', 'Meninggal')),
+    tempat_lahir VARCHAR(50),
+    tanggal_lahir DATE,
+    jenis_kelamin CHAR(1) CHECK (jenis_kelamin IN ('L', 'P')),
+    status_hidup VARCHAR(20) NOT NULL DEFAULT 'Hidup'
+        CHECK (status_hidup IN ('Hidup', 'Meninggal')),
+    kota VARCHAR(50),
+    kecamatan VARCHAR(50),
+    desa VARCHAR(50),
+    rt_rw VARCHAR(50),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- USERS
 CREATE TABLE users (
     id_user SERIAL PRIMARY KEY,
     id_individu INT UNIQUE REFERENCES individu(id_individu) ON DELETE RESTRICT,
@@ -58,7 +115,6 @@ CREATE TABLE users (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
--- INDIVIDU_TELEPON
 CREATE TABLE individu_telepon (
     id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE CASCADE,
     no_telepon VARCHAR(20) NOT NULL,
@@ -66,7 +122,256 @@ CREATE TABLE individu_telepon (
     PRIMARY KEY (id_individu, no_telepon)
 );
 
--- TOKEN
+
+-- =====================================================================
+-- RUMPUN 4: KEANGGOTAAN
+-- =====================================================================
+
+CREATE TABLE jenis_anggota (
+    id_jenis_anggota SERIAL PRIMARY KEY,
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    nama_jenis VARCHAR(50) NOT NULL,
+    deskripsi VARCHAR(255),
+    urutan INT NOT NULL DEFAULT 1,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Nonaktif')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_koperasi, nama_jenis)
+);
+
+CREATE TABLE anggota (
+    id_anggota SERIAL PRIMARY KEY,
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE RESTRICT,
+    id_jenis_anggota INT NOT NULL REFERENCES jenis_anggota(id_jenis_anggota) ON DELETE RESTRICT,
+    no_anggota VARCHAR(50) NOT NULL,
+    tanggal_masuk DATE NOT NULL,
+    tanggal_keluar DATE,
+    status_keanggotaan VARCHAR(20) NOT NULL
+        CHECK (status_keanggotaan IN ('Aktif', 'Tidak Aktif', 'Calon', 'Keluar')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_koperasi, no_anggota),
+    UNIQUE (id_individu, id_koperasi)
+);
+
+CREATE TABLE pendaftaran_anggota (
+    id_pendaftaran SERIAL PRIMARY KEY,
+    id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE RESTRICT,
+    id_jenis_anggota INT NOT NULL REFERENCES jenis_anggota(id_jenis_anggota) ON DELETE RESTRICT,
+    no_pendaftaran VARCHAR(50) NOT NULL UNIQUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'Draft'
+        CHECK (status IN ('Draft', 'Submitted', 'In_Review', 'Approved', 'Rejected', 'Revision')),
+    catatan_pengurus VARCHAR(500),
+    diverifikasi_oleh INT REFERENCES users(id_user) ON DELETE SET NULL,
+    tanggal_submit TIMESTAMPTZ,
+    tanggal_verifikasi TIMESTAMPTZ,
+    id_anggota INT UNIQUE REFERENCES anggota(id_anggota) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_individu)
+);
+
+
+-- =====================================================================
+-- RUMPUN 5: KEPEGAWAIAN
+-- =====================================================================
+
+CREATE TABLE pengelola (
+    id_karyawan SERIAL PRIMARY KEY,
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE RESTRICT,
+    id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE SET NULL,
+    nip VARCHAR(30) NOT NULL,
+    posisi_fungsional VARCHAR(50) NOT NULL,
+    tanggal_masuk_kerja DATE NOT NULL,
+    tanggal_keluar_kerja DATE,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Nonaktif', 'Cuti', 'Resign')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_koperasi, nip),
+    UNIQUE (id_individu, id_koperasi)
+);
+
+
+-- =====================================================================
+-- RUMPUN 6: JABATAN STRUKTURAL
+-- =====================================================================
+
+CREATE TABLE struktural (
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE CASCADE,
+    id_jabatan INT NOT NULL REFERENCES jabatan(id_jabatan) ON DELETE RESTRICT,
+    urutan INT,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Nonaktif')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_koperasi, id_jabatan)
+);
+
+CREATE TABLE jabatan_anggota (
+    id_anggota INT NOT NULL REFERENCES anggota(id_anggota) ON DELETE RESTRICT,
+    id_jabatan INT NOT NULL REFERENCES jabatan(id_jabatan) ON DELETE RESTRICT,
+    periode_mulai DATE NOT NULL,
+    periode_selesai DATE,
+    no_sk VARCHAR(50) NOT NULL,
+    tanggal_sk DATE NOT NULL,
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN ('Aktif', 'Selesai', 'Dibatalkan')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_anggota, id_jabatan)
+);
+
+
+-- =====================================================================
+-- RUMPUN 7: HAK AKSES
+-- =====================================================================
+
+CREATE TABLE hak_akses_jabatan (
+    id_koperasi INT NOT NULL,
+    id_jabatan INT NOT NULL,
+    kode_permission VARCHAR(50) NOT NULL REFERENCES permission(kode_permission) ON DELETE RESTRICT,
+    id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE CASCADE,
+    ditetapkan_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    tanggal_ditetapkan DATE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_koperasi, id_jabatan, kode_permission, id_unit_kerja),
+    FOREIGN KEY (id_koperasi, id_jabatan)
+        REFERENCES struktural(id_koperasi, id_jabatan) ON DELETE CASCADE
+);
+
+CREATE TABLE jenis_anggota_permission (
+    id_jenis_anggota INT NOT NULL REFERENCES jenis_anggota(id_jenis_anggota) ON DELETE CASCADE,
+    kode_permission VARCHAR(50) NOT NULL REFERENCES permission(kode_permission) ON DELETE RESTRICT,
+    ditetapkan_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    tanggal_ditetapkan DATE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_jenis_anggota, kode_permission)
+);
+
+CREATE TABLE hak_akses_pengelola (
+    id_karyawan INT NOT NULL REFERENCES pengelola(id_karyawan) ON DELETE CASCADE,
+    kode_permission VARCHAR(50) NOT NULL REFERENCES permission(kode_permission) ON DELETE RESTRICT,
+    ditetapkan_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    tanggal_ditetapkan DATE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_karyawan, kode_permission)
+);
+
+CREATE TABLE hak_user_istimewa (
+    id_hak SERIAL PRIMARY KEY,
+    id_user INT NOT NULL REFERENCES users(id_user) ON DELETE CASCADE,
+    kode_permission VARCHAR(50) NOT NULL REFERENCES permission(kode_permission) ON DELETE RESTRICT,
+    id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE CASCADE,
+    tanggal_mulai DATE NOT NULL,
+    tanggal_selesai DATE,
+    jenis VARCHAR(30) NOT NULL CHECK (jenis IN ('delegasi', 'override', 'exception', 'system')),
+    alasan VARCHAR(255) NOT NULL,
+    id_penerima INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    id_pemberi INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Kadaluarsa', 'Dicabut')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_user, kode_permission, id_unit_kerja, tanggal_mulai)
+);
+
+CREATE TABLE user_role_assignment (
+    id_assignment SERIAL PRIMARY KEY,
+    id_user INT NOT NULL REFERENCES users(id_user) ON DELETE CASCADE,
+    id_role INT NOT NULL REFERENCES role(id_role) ON DELETE RESTRICT,
+    id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE CASCADE,
+    aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    periode_mulai DATE,
+    periode_selesai DATE,
+    ditetapkan_oleh INT REFERENCES users(id_user) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_user, id_role, id_unit_kerja)
+);
+
+
+-- =====================================================================
+-- RUMPUN 8: LAYANAN (katalog — disiapkan, endpoint belum)
+-- =====================================================================
+
+CREATE TABLE layanan (
+    id_layanan SERIAL PRIMARY KEY,
+    id_unit_kerja INT NOT NULL REFERENCES unit_kerja(id_unit_kerja) ON DELETE RESTRICT,
+    nama VARCHAR(100) NOT NULL,
+    deskripsi TEXT,
+    kategori VARCHAR(50),
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Nonaktif')),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_unit_kerja, nama)
+);
+
+CREATE TABLE akses_layanan (
+    id_akses SERIAL PRIMARY KEY,
+    id_anggota INT NOT NULL REFERENCES anggota(id_anggota) ON DELETE CASCADE,
+    id_layanan INT NOT NULL REFERENCES layanan(id_layanan) ON DELETE CASCADE,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending'
+        CHECK (status IN ('Pending', 'Aktif', 'Nonaktif', 'Dicabut')),
+    alasan_nonaktif VARCHAR(255),
+    tanggal_aktif TIMESTAMPTZ,
+    tanggal_nonaktif TIMESTAMPTZ,
+    ditetapkan_oleh INT REFERENCES users(id_user) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_anggota, id_layanan)
+);
+
+
+-- =====================================================================
+-- RUMPUN 9: DOKUMEN
+-- =====================================================================
+
+CREATE TABLE dokumen (
+    id_dokumen SERIAL PRIMARY KEY,
+    id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE CASCADE,
+    id_pendaftaran INT REFERENCES pendaftaran_anggota(id_pendaftaran) ON DELETE CASCADE,
+    id_akses_layanan INT REFERENCES akses_layanan(id_akses) ON DELETE CASCADE,
+    jenis VARCHAR(30) NOT NULL,
+    tujuan VARCHAR(30) NOT NULL CHECK (tujuan IN (
+        'pendaftaran', 'akses_layanan', 'profil'
+    )),
+    nama_file VARCHAR(255) NOT NULL,
+    path_minio VARCHAR(500) NOT NULL,
+    ukuran_byte INT NOT NULL,
+    mime_type VARCHAR(100) NOT NULL,
+    hash_file VARCHAR(64) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending'
+        CHECK (status IN ('Pending', 'Diterima', 'Ditolak')),
+    status_aktif BOOLEAN NOT NULL DEFAULT TRUE,
+    catatan_verifikasi VARCHAR(255),
+    diverifikasi_oleh INT REFERENCES users(id_user) ON DELETE SET NULL,
+    tanggal_verifikasi TIMESTAMPTZ,
+    tanggal_kadaluarsa DATE,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =====================================================================
+-- RUMPUN 10: KEPUTUSAN
+-- =====================================================================
+
+CREATE TABLE keputusan (
+    id_keputusan SERIAL PRIMARY KEY,
+    entitas VARCHAR(50) NOT NULL,
+    id_entitas INT NOT NULL,
+    jenis VARCHAR(30) NOT NULL,
+    dasar VARCHAR(30) NOT NULL CHECK (dasar IN ('bootstrap', 'pengurus', 'rapat')),
+    id_pengurus INT REFERENCES users(id_user) ON DELETE SET NULL,
+    id_rapat INT,
+    status VARCHAR(20) NOT NULL DEFAULT 'sementara'
+        CHECK (status IN ('sementara', 'ratified', 'rejected')),
+    catatan TEXT,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =====================================================================
+-- RUMPUN 11: TOKEN & AUDIT
+-- =====================================================================
+
 CREATE TABLE token (
     id_token SERIAL PRIMARY KEY,
     id_user INT NOT NULL REFERENCES users(id_user) ON DELETE CASCADE,
@@ -75,18 +380,15 @@ CREATE TABLE token (
     tanggal_dibuat TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     tanggal_kadaluarsa TIMESTAMPTZ NOT NULL,
     tanggal_dipakai TIMESTAMPTZ,
-    status VARCHAR(20) NOT NULL CHECK (status IN ('Aktif', 'Dipakai', 'Kadaluarsa', 'Dicabut')),
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN ('Aktif', 'Dipakai', 'Kadaluarsa', 'Dicabut')),
     ip_dibuat VARCHAR(45),
     ip_dipakai VARCHAR(45)
 );
 
-CREATE INDEX idx_token_hash ON token(token_hash) WHERE status = 'Aktif';
-
--- AUDIT_LOG
 CREATE TABLE audit_log (
     id_log BIGSERIAL PRIMARY KEY,
     id_user INT REFERENCES users(id_user) ON DELETE SET NULL,
-    id_koperasi INT REFERENCES koperasi(id_koperasi) ON DELETE SET NULL,
     aksi VARCHAR(30) NOT NULL,
     entitas VARCHAR(50) NOT NULL,
     id_entitas VARCHAR(50),
@@ -94,9 +396,37 @@ CREATE TABLE audit_log (
     data_baru JSONB,
     ip_address VARCHAR(45),
     user_agent VARCHAR(255),
-    status VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL CHECK (status IN ('Sukses', 'Gagal')),
     keterangan VARCHAR(255),
     timestamp TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+
+-- =====================================================================
+-- INDEXES (untuk performa query)
+-- =====================================================================
+
+-- Token
+CREATE INDEX idx_token_hash ON token(token_hash) WHERE status = 'Aktif';
+CREATE INDEX idx_token_user_jenis ON token(id_user, jenis);
+
+-- Audit
 CREATE INDEX idx_audit_log_user_time ON audit_log(id_user, timestamp DESC);
+CREATE INDEX idx_audit_log_entitas ON audit_log(entitas, id_entitas);
+
+-- Dokumen
+CREATE INDEX idx_dokumen_individu ON dokumen(id_individu);
+CREATE INDEX idx_dokumen_pendaftaran ON dokumen(id_pendaftaran);
+CREATE INDEX idx_dokumen_tujuan ON dokumen(tujuan, status_aktif);
+
+-- Akses layanan
+CREATE INDEX idx_akses_layanan_status ON akses_layanan(id_layanan, status);
+CREATE INDEX idx_akses_layanan_anggota ON akses_layanan(id_anggota);
+
+-- Role assignment (disiapkan)
+CREATE INDEX idx_user_role_user ON user_role_assignment(id_user, aktif);
+CREATE INDEX idx_user_role_unit ON user_role_assignment(id_unit_kerja, aktif);
+
+-- Keputusan
+CREATE INDEX idx_keputusan_entitas ON keputusan(entitas, id_entitas);
+CREATE INDEX idx_keputusan_status ON keputusan(status);

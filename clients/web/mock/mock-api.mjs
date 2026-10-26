@@ -41,6 +41,28 @@ const state = {
   ],
 };
 
+/**
+ * Skenario peran untuk menguji Switch Role. Jalankan dengan, mis.:
+ *   $env:SKENARIO="anggota"; node mock/mock-api.mjs
+ * - pengurus (default): Ketua aktif  -> Anggota + Pengurus (switcher tampil)
+ * - anggota           : tanpa jabatan -> satu peran (switcher tersembunyi)
+ * - pengawas          : Ketua Pengawas -> Anggota + Pengawas ("Segera")
+ * - konflik           : pengurus + pengawas sekaligus -> Pengawas disembunyikan
+ */
+const SKENARIO = process.env.SKENARIO || "pengurus";
+const jabatanPengawas = (id, nama) => ({
+  id_koperasi: 3, id_jabatan: id, jabatan: nama,
+  periode_mulai: "2026-01-15", periode_selesai: null, status: "Aktif",
+  koperasi: { nama_koperasi: "Koperasi Sejahtera" },
+});
+const dataPengurus = () => {
+  if (SKENARIO === "anggota") return [];
+  if (SKENARIO === "pengawas") return [jabatanPengawas(4, "Ketua Pengawas")];
+  if (SKENARIO === "konflik")
+    return [...state.pengurus, jabatanPengawas(5, "Anggota Pengawas")];
+  return state.pengurus;
+};
+
 /** Cari satu formulir berdasarkan id (path param selalu string). */
 const cariPendaftaran = (id) =>
   state.pendaftaran.find((d) => d.id_pendaftaran === Number(id));
@@ -81,7 +103,7 @@ const server = createServer(async (req, res) => {
     return json(res, { success: true, data: { id_user: 1, email: "ketua@example.com",
       username: "ketua", nama: "Budi Santoso", status: "Aktif", email_terverifikasi: true } });
 
-  if (p === "/me/pengurus") return json(res, { success: true, data: state.pengurus });
+  if (p === "/me/pengurus") return json(res, { success: true, data: dataPengurus() });
 
   let m;
   if ((m = p.match(/^\/koperasi\/(\d+)\/pendaftaran\/konfigurasi$/))) {

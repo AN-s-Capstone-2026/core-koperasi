@@ -17,17 +17,20 @@ import (
 type UserHandler struct {
 	userRepo *repositories.UserRepository
 	userSvc  *services.UserService
+	authSvc  *services.AuthService
 	auditSvc *services.AuditService
 }
 
 func NewUserHandler(
 	userRepo *repositories.UserRepository,
 	userSvc *services.UserService,
+	authSvc *services.AuthService,
 	auditSvc *services.AuditService,
 ) *UserHandler {
 	return &UserHandler{
 		userRepo: userRepo,
 		userSvc:  userSvc,
+		authSvc:  authSvc,
 		auditSvc: auditSvc,
 	}
 }
@@ -288,6 +291,68 @@ func (h *UserHandler) UpdateIndividu(c fiber.Ctx) error {
 		"rt_rw":       ind.RTRW,
 		"no_telepon":  telepons,
 	})
+}
+
+// ChangePasswordRequest — body untuk POST /me/change-password
+type ChangePasswordRequest struct {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
+}
+
+// ChangePassword — POST /me/change-password (butuh login)
+func (h *UserHandler) ChangePassword(c fiber.Ctx) error {
+	userID := c.Locals("user_id").(int)
+
+	var req ChangePasswordRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.OldPassword == "" || req.NewPassword == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "old_password dan new_password wajib diisi")
+	}
+	if len(req.NewPassword) < 8 {
+		return response.Fail(c, 400, "WEAK_PASSWORD", "password baru minimal 8 karakter")
+	}
+	if req.OldPassword == req.NewPassword {
+		return response.Fail(c, 400, "SAME_PASSWORD", "password baru harus beda dari password lama")
+	}
+
+	if err := h.authSvc.ChangePassword(c.Context(), services.ChangePasswordInput{
+		UserID:      userID,
+		OldPassword: req.OldPassword,
+		NewPassword: req.NewPassword,
+	}); err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			UserID:     &userID,
+			Aksi:       "UPDATE",
+			Entitas:    "users",
+			IDEntitas:  fmt.Sprintf("%d", userID),
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("change password failed: %v", err),
+		})
+		if errors.Is(err, services.ErrInvalidOldPassword) {
+			return response.Fail(c, 401, "INVALID_OLD_PASSWORD", "password lama salah")
+		}
+		if errors.Is(err, services.ErrSamePassword) {
+			return response.Fail(c, 400, "SAME_PASSWORD", "password baru harus beda dari password lama")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:     &userID,
+		Aksi:       "UPDATE",
+		Entitas:    "users",
+		IDEntitas:  fmt.Sprintf("%d", userID),
+		IP:         c.IP(),
+		UserAgent:  c.Get("User-Agent"),
+		Status:     "Sukses",
+		Keterangan: "password changed, all sessions revoked",
+	})
+
+	return response.Message(c, 200, "password berhasil diubah, silakan login ulang")
 }
 
 // ============================================================

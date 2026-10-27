@@ -95,5 +95,5 @@ func Register(
 	me.Get("/", userHandler.Me)
 	me.Post("/individu", userHandler.CreateIndividu)
 	me.Patch("/individu", userHandler.UpdateIndividu)
-
+	me.Post("/change-password", userHandler.ChangePassword)
 }

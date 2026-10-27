@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -12,32 +13,29 @@ import (
 
 // AuthHandler — HTTP handler untuk endpoint auth.
 type AuthHandler struct {
-	svc *services.AuthService
+	svc      *services.AuthService
+	auditSvc *services.AuditService
 }
 
-func NewAuthHandler(svc *services.AuthService) *AuthHandler {
-	return &AuthHandler{svc: svc}
+func NewAuthHandler(svc *services.AuthService, auditSvc *services.AuditService) *AuthHandler {
+	return &AuthHandler{svc: svc, auditSvc: auditSvc}
 }
 
+// ============================================================
+// REGISTER
+// ============================================================
 
-//
-//REGISTER REGISTER
-
-// RegisterRequest — bentuk JSON yang dikirim client.
 type RegisterRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
-// Register — POST /auth/register
 func (h *AuthHandler) Register(c fiber.Ctx) error {
-	// 1. Parse body
 	var req RegisterRequest
 	if err := c.Bind().Body(&req); err != nil {
 		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
 	}
 
-	// 2. Validasi minimal
 	if req.Email == "" || req.Password == "" {
 		return response.Fail(c, 400, "MISSING_FIELD", "email dan password wajib diisi")
 	}
@@ -45,20 +43,39 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 		return response.Fail(c, 400, "WEAK_PASSWORD", "password minimal 8 karakter")
 	}
 
-	// 3. Panggil service
 	user, err := h.svc.Register(c.Context(), services.RegisterInput{
 		Email:    req.Email,
 		Password: req.Password,
 	})
 	if err != nil {
-		// Mapping error service ke HTTP status
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			Aksi:       "CREATE",
+			Entitas:    "users",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("register failed for %s: %v", maskEmail(req.Email), err),
+		})
 		if errors.Is(err, services.ErrEmailTaken) {
 			return response.Fail(c, 409, "EMAIL_TAKEN", "email sudah terdaftar")
 		}
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
-	// 4. Response (jangan kirim password!)
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &user.ID,
+		Aksi:      "CREATE",
+		Entitas:   "users",
+		IDEntitas: fmt.Sprintf("%d", user.ID),
+		DataBaru: map[string]any{
+			"email":  user.Email,
+			"status": user.Status,
+		},
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
+
 	return response.Created(c, fiber.Map{
 		"id_user": user.ID,
 		"email":   user.Email,
@@ -66,16 +83,14 @@ func (h *AuthHandler) Register(c fiber.Ctx) error {
 	})
 }
 
+// ============================================================
+// VERIFY EMAIL
+// ============================================================
 
-//
-//VERIF VERIF
-
-// VerifyEmailRequest — body untuk verify email.
 type VerifyEmailRequest struct {
 	Token string `json:"token"`
 }
 
-// VerifyEmail — POST /auth/verify-email
 func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 	var req VerifyEmailRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -85,22 +100,45 @@ func (h *AuthHandler) VerifyEmail(c fiber.Ctx) error {
 		return response.Fail(c, 400, "MISSING_TOKEN", "token wajib diisi")
 	}
 
-	if err := h.svc.VerifyEmail(c.Context(), req.Token); err != nil {
+	userID, err := h.svc.VerifyEmail(c.Context(), req.Token)
+	if err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			Aksi:       "UPDATE",
+			Entitas:    "users",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: "verify email failed: invalid or expired token",
+		})
 		if errors.Is(err, services.ErrInvalidToken) {
 			return response.Fail(c, 400, "INVALID_TOKEN", "token tidak valid atau kadaluarsa")
 		}
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:     &userID,
+		Aksi:       "UPDATE",
+		Entitas:    "users",
+		IDEntitas:  fmt.Sprintf("%d", userID),
+		DataBaru:   map[string]any{"email_terverifikasi": true},
+		IP:         c.IP(),
+		UserAgent:  c.Get("User-Agent"),
+		Status:     "Sukses",
+		Keterangan: "email verified",
+	})
+
 	return response.Message(c, 200, "email berhasil diverifikasi")
 }
 
-// ForgotPasswordRequest — body untuk minta reset password.
+// ============================================================
+// FORGOT PASSWORD
+// ============================================================
+
 type ForgotPasswordRequest struct {
 	Email string `json:"email"`
 }
 
-// ForgotPassword — POST /auth/forgot-password
 func (h *AuthHandler) ForgotPassword(c fiber.Ctx) error {
 	var req ForgotPasswordRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -110,24 +148,41 @@ func (h *AuthHandler) ForgotPassword(c fiber.Ctx) error {
 		return response.Fail(c, 400, "MISSING_FIELD", "email wajib diisi")
 	}
 
-	// Panggil service (selalu sukses, kecuali error internal)
 	if err := h.svc.ForgotPassword(c.Context(), services.ForgotPasswordInput{
 		Email: req.Email,
 	}); err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			Aksi:       "UPDATE",
+			Entitas:    "users",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("forgot password failed for %s", maskEmail(req.Email)),
+		})
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
-	// Response SELALU sama, baik email terdaftar maupun tidak
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		Aksi:       "UPDATE",
+		Entitas:    "users",
+		IP:         c.IP(),
+		UserAgent:  c.Get("User-Agent"),
+		Status:     "Sukses",
+		Keterangan: fmt.Sprintf("forgot password requested for %s", maskEmail(req.Email)),
+	})
+
 	return response.Message(c, 200, "Jika email terdaftar, link reset telah dikirim")
 }
 
-// ResetPasswordRequest — body untuk set password baru.
+// ============================================================
+// RESET PASSWORD
+// ============================================================
+
 type ResetPasswordRequest struct {
 	Token       string `json:"token"`
 	NewPassword string `json:"new_password"`
 }
 
-// ResetPassword — POST /auth/reset-password
 func (h *AuthHandler) ResetPassword(c fiber.Ctx) error {
 	var req ResetPasswordRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -140,29 +195,49 @@ func (h *AuthHandler) ResetPassword(c fiber.Ctx) error {
 		return response.Fail(c, 400, "WEAK_PASSWORD", "password minimal 8 karakter")
 	}
 
-	if err := h.svc.ResetPassword(c.Context(), services.ResetPasswordInput{
+	userID, err := h.svc.ResetPassword(c.Context(), services.ResetPasswordInput{
 		Token:       req.Token,
 		NewPassword: req.NewPassword,
-	}); err != nil {
+	})
+	if err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			Aksi:       "UPDATE",
+			Entitas:    "users",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: "reset password failed: invalid or expired token",
+		})
 		if errors.Is(err, services.ErrInvalidToken) {
 			return response.Fail(c, 400, "INVALID_TOKEN", "token tidak valid atau kadaluarsa")
 		}
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:     &userID,
+		Aksi:       "UPDATE",
+		Entitas:    "users",
+		IDEntitas:  fmt.Sprintf("%d", userID),
+		DataBaru:   map[string]any{"password": "changed"},
+		IP:         c.IP(),
+		UserAgent:  c.Get("User-Agent"),
+		Status:     "Sukses",
+		Keterangan: "password reset successfully",
+	})
+
 	return response.Message(c, 200, "password berhasil direset, silakan login")
 }
 
-//
-// LOGIN LOGIN
+// ============================================================
+// LOGIN
+// ============================================================
 
-// LoginRequest — body untuk login.
 type LoginRequest struct {
-	Identity string `json:"identity"` // email atau username
+	Identity string `json:"identity"`
 	Password string `json:"password"`
 }
 
-// Login — POST /auth/login
 func (h *AuthHandler) Login(c fiber.Ctx) error {
 	var req LoginRequest
 	if err := c.Bind().Body(&req); err != nil {
@@ -177,6 +252,14 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		Password: req.Password,
 	})
 	if err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			Aksi:       "LOGIN",
+			Entitas:    "users",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("login failed for %s: %v", maskEmail(req.Identity), err),
+		})
 		if errors.Is(err, services.ErrInvalidCredentials) {
 			return response.Fail(c, 401, "INVALID_CREDENTIALS", "email/username atau password salah")
 		}
@@ -189,6 +272,16 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &out.User.ID,
+		Aksi:      "LOGIN",
+		Entitas:   "users",
+		IDEntitas: fmt.Sprintf("%d", out.User.ID),
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
+
 	return response.OK(c, fiber.Map{
 		"access_token":  out.AccessToken,
 		"refresh_token": out.RefreshToken,
@@ -200,9 +293,13 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 	})
 }
 
-// Logout — POST /auth/logout (butuh login)
+// ============================================================
+// LOGOUT
+// ============================================================
+
 func (h *AuthHandler) Logout(c fiber.Ctx) error {
-	// Ambil jti & expires_at dari middleware
+	userID := c.Locals("user_id").(int)
+
 	jti, ok := c.Locals("jti").(string)
 	if !ok || jti == "" {
 		return response.Fail(c, 500, "INTERNAL_ERROR", "jti tidak ditemukan di context")
@@ -214,8 +311,28 @@ func (h *AuthHandler) Logout(c fiber.Ctx) error {
 	}
 
 	if err := h.svc.Logout(c.Context(), jti, expiresAt); err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			UserID:     &userID,
+			Aksi:       "LOGOUT",
+			Entitas:    "users",
+			IDEntitas:  fmt.Sprintf("%d", userID),
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("logout failed: %v", err),
+		})
 		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal logout")
 	}
+
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &userID,
+		Aksi:      "LOGOUT",
+		Entitas:   "users",
+		IDEntitas: fmt.Sprintf("%d", userID),
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
 
 	return response.Message(c, 200, "berhasil logout")
 }

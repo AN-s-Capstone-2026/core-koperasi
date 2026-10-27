@@ -39,30 +39,16 @@ func NewUserHandler(
 // GET /me
 // ============================================================
 
+// Me — GET /me (butuh login)
 func (h *UserHandler) Me(c fiber.Ctx) error {
 	userID := c.Locals("user_id").(int)
 
-	u, err := h.userRepo.FindByID(c.Context(), userID)
+	detail, err := h.userSvc.GetMeDetail(c.Context(), userID)
 	if err != nil {
 		return response.Fail(c, 404, "USER_NOT_FOUND", "user tidak ditemukan")
 	}
 
-	resp := fiber.Map{
-		"id_user":            u.ID,
-		"email":              u.Email,
-		"username":           u.Username,
-		"status":             u.Status,
-		"email_terverifikasi": u.EmailTerverifikasi,
-	}
-
-	if u.IDIndividu != nil {
-		ind, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu)
-		if err == nil {
-			resp["individu"] = ind
-		}
-	}
-
-	return response.OK(c, resp)
+	return response.OK(c, detail)
 }
 
 // ============================================================

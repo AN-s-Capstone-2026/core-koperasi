@@ -41,10 +41,12 @@ func main() {
 	userRepo := repositories.NewUserRepository(pool)
 	individuRepo := repositories.NewIndividuRepository(pool)
 	tokenRepo := repositories.NewTokenRepository(pool)
+	permRepo := repositories.NewPermissionRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
 	userSvc := services.NewUserService(pool, userRepo, individuRepo)
+	permSvc := services.NewPermissionService(permRepo, rdb)
 
 	// Handler
 	authHandler := handlers.NewAuthHandler(authSvc)
@@ -74,7 +76,7 @@ func main() {
 	})
 
 	// Routes
-	routes.Register(app, authHandler, userHandler, authSvc, rdb)
+	routes.Register(app, authHandler, userHandler, authSvc, permSvc, rdb)
 
 	// Signal & listen
 	quit := make(chan os.Signal, 1)

@@ -231,13 +231,18 @@ CREATE TABLE hak_akses_jabatan (
     id_jabatan INT NOT NULL,
     kode_permission VARCHAR(50) NOT NULL REFERENCES permission(kode_permission) ON DELETE RESTRICT,
     id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE CASCADE,
+    -- NULL = koperasi-wide; filled = scope unit tertentu
     ditetapkan_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
     tanggal_ditetapkan DATE NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_koperasi, id_jabatan, kode_permission, id_unit_kerja),
+    PRIMARY KEY (id_koperasi, id_jabatan, kode_permission),  -- ← FIX: tanpa id_unit_kerja
     FOREIGN KEY (id_koperasi, id_jabatan)
         REFERENCES struktural(id_koperasi, id_jabatan) ON DELETE CASCADE
 );
+
+-- Unique: kombinasi (koperasi, jabatan, permission, unit) — NULL dianggap 0
+CREATE UNIQUE INDEX uq_hak_akses_jabatan_unit
+ON hak_akses_jabatan (id_koperasi, id_jabatan, kode_permission, COALESCE(id_unit_kerja, 0));
 
 CREATE TABLE jenis_anggota_permission (
     id_jenis_anggota INT NOT NULL REFERENCES jenis_anggota(id_jenis_anggota) ON DELETE CASCADE,

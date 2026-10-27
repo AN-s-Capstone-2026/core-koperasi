@@ -91,15 +91,4 @@ func Register(
 	me.Post("/individu", userHandler.CreateIndividu)
 	me.Patch("/individu", userHandler.UpdateIndividu)
 
-	// Route test T-801 — hapus setelah yakin bekerja
-	test := app.Group("/test", middleware.AuthRequired(authSvc))
-	test.Get("/admin-only",
-		middleware.RequirePermission(permSvc, "struktural.manage"),
-		func(c fiber.Ctx) error {
-			return c.JSON(fiber.Map{"ok": true, "msg": "anda punya permission struktural.manage"})
-		},
-	)
-	test.Get("/any-logged-in", func(c fiber.Ctx) error {
-		return c.JSON(fiber.Map{"ok": true, "msg": "anda login"})
-	})
 }

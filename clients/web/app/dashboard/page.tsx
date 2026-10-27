@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { fetchCurrentUser, logoutUser } from "@/lib/auth";
 import { MeResponseData } from "@/types/auth";
 import { useRouter } from "next/navigation";
+import RoleSwitcher from "./_components/RoleSwitcher";
+import { useRoleTersedia } from "./_hooks/useRoleTersedia";
 
 const NAV_ITEMS = [
   { id: "overview", label: "Ringkasan", badge: "Utama" },
@@ -21,6 +23,7 @@ export default function DashboardPage() {
   const [user, setUser] = useState<MeResponseData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const roles = useRoleTersedia();
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -122,6 +125,22 @@ export default function DashboardPage() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-200 space-y-3">
+          <div className="flex items-center gap-2.5 px-1">
+            <div className="h-8 w-8 shrink-0 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold">
+              {(user?.email ?? "U").charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-slate-900">
+                {user?.username ?? "Pengguna"}
+              </p>
+              <p className="truncate text-[11px] text-slate-500">
+                {user?.email ?? "—"}
+              </p>
+            </div>
+          </div>
+
+          <RoleSwitcher roles={roles} aktif="Anggota" />
+
           <button
             type="button"
             onClick={handleLogout}
@@ -177,6 +196,11 @@ export default function DashboardPage() {
         {/* Mobile Menu Dropdown */}
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1">
+            {roles.length > 1 && (
+              <div className="pb-2 mb-1 border-b border-slate-100">
+                <RoleSwitcher roles={roles} aktif="Anggota" arah="bawah" />
+              </div>
+            )}
             {NAV_ITEMS.map((item) => (
               <button
                 key={item.id}

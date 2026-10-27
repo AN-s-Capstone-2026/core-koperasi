@@ -15,10 +15,15 @@ func Register(
 	app *fiber.App,
 	authHandler *handlers.AuthHandler,
 	userHandler *handlers.UserHandler,
+	koperasiHandler *handlers.KoperasiHandler,   // ← tambah
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
 ) {
+
+	// Koperasi (public)
+	app.Get("/koperasi", koperasiHandler.Get)
+
 	// ===== Auth (publik) =====
 	auth := app.Group("/auth")
 

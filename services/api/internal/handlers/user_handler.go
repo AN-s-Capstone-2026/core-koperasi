@@ -2,8 +2,9 @@ package handlers
 
 import (
 	"errors"
-	"time"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -15,20 +16,26 @@ import (
 // UserHandler — handler untuk endpoint user.
 type UserHandler struct {
 	userRepo *repositories.UserRepository
-	userSvc  *services.UserService    // ← tambah
+	userSvc  *services.UserService
+	auditSvc *services.AuditService
 }
 
 func NewUserHandler(
 	userRepo *repositories.UserRepository,
-	userSvc *services.UserService,     // ← tambah
+	userSvc *services.UserService,
+	auditSvc *services.AuditService,
 ) *UserHandler {
 	return &UserHandler{
 		userRepo: userRepo,
 		userSvc:  userSvc,
+		auditSvc: auditSvc,
 	}
 }
 
-// Me — GET /me (butuh login)
+// ============================================================
+// GET /me
+// ============================================================
+
 func (h *UserHandler) Me(c fiber.Ctx) error {
 	userID := c.Locals("user_id").(int)
 
@@ -45,7 +52,6 @@ func (h *UserHandler) Me(c fiber.Ctx) error {
 		"email_terverifikasi": u.EmailTerverifikasi,
 	}
 
-	// Kalau user punya individu, ambil data + no telepon
 	if u.IDIndividu != nil {
 		ind, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu)
 		if err == nil {
@@ -56,7 +62,10 @@ func (h *UserHandler) Me(c fiber.Ctx) error {
 	return response.OK(c, resp)
 }
 
-// CreateIndividuRequest — body untuk POST /me/individu
+// ============================================================
+// POST /me/individu
+// ============================================================
+
 type CreateIndividuRequest struct {
 	NamaDepan    string   `json:"nama_depan"`
 	NamaBelakang string   `json:"nama_belakang"`
@@ -71,17 +80,14 @@ type CreateIndividuRequest struct {
 	NoTelepon    []string `json:"no_telepon"`
 }
 
-// CreateIndividu — POST /me/individu (butuh login)
 func (h *UserHandler) CreateIndividu(c fiber.Ctx) error {
 	userID := c.Locals("user_id").(int)
 
-	// 1. Parse body
 	var req CreateIndividuRequest
 	if err := c.Bind().Body(&req); err != nil {
 		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
 	}
 
-	// 2. Validasi field wajib
 	if req.NamaDepan == "" || req.NIK == "" || req.Kota == "" {
 		return response.Fail(c, 400, "MISSING_FIELD", "nama_depan, nik, dan kota wajib diisi")
 	}
@@ -92,19 +98,16 @@ func (h *UserHandler) CreateIndividu(c fiber.Ctx) error {
 		return response.Fail(c, 400, "INVALID_GENDER", "jenis_kelamin harus 'L' atau 'P'")
 	}
 
-	// 3. Parse tanggal lahir
 	tglLahir, err := time.Parse("2006-01-02", req.TanggalLahir)
 	if err != nil {
 		return response.Fail(c, 400, "INVALID_DATE", "format tanggal_lahir harus YYYY-MM-DD")
 	}
 
-	// 4. Validasi no telepon
 	telepons, err := validateTelepon(req.NoTelepon)
 	if err != nil {
 		return response.Fail(c, 400, "INVALID_TELEPON", err.Error())
 	}
 
-	// 5. Panggil service
 	var namaBelakang *string
 	if req.NamaBelakang != "" {
 		namaBelakang = &req.NamaBelakang
@@ -124,6 +127,15 @@ func (h *UserHandler) CreateIndividu(c fiber.Ctx) error {
 		NoTelepon:    telepons,
 	})
 	if err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			UserID:     &userID,
+			Aksi:       "CREATE",
+			Entitas:    "individu",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("create individu failed: %v", err),
+		})
 		if errors.Is(err, services.ErrIndividuExists) {
 			return response.Fail(c, 409, "INDIVIDU_EXISTS", "profil sudah ada, gunakan PATCH untuk mengubah")
 		}
@@ -133,7 +145,28 @@ func (h *UserHandler) CreateIndividu(c fiber.Ctx) error {
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
-	// 6. Response
+	// Audit: masking NIK & phone
+	maskedTelepons := make([]string, len(telepons))
+	for i, p := range telepons {
+		maskedTelepons[i] = maskPhone(p)
+	}
+
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &userID,
+		Aksi:      "CREATE",
+		Entitas:   "individu",
+		IDEntitas: fmt.Sprintf("%d", ind.ID),
+		DataBaru: map[string]any{
+			"nik":         maskNIK(ind.NIK),
+			"nama_depan":  ind.NamaDepan,
+			"kota":        ind.Kota,
+			"no_telepon":  maskedTelepons,
+		},
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
+
 	return response.Created(c, fiber.Map{
 		"id_individu":   ind.ID,
 		"nama_depan":    ind.NamaDepan,
@@ -143,33 +176,32 @@ func (h *UserHandler) CreateIndividu(c fiber.Ctx) error {
 		"no_telepon":    telepons,
 	})
 }
-// UpdateIndividuRequest — field yang boleh diubah.
-// Semua pointer = opsional.
+
+// ============================================================
+// PATCH /me/individu
+// ============================================================
+
 type UpdateIndividuRequest struct {
-	Kota      *string `json:"kota"`
-	Kecamatan *string `json:"kecamatan"`
-	Desa      *string `json:"desa"`
-	RTRW      *string `json:"rt_rw"`
+	Kota      *string   `json:"kota"`
+	Kecamatan *string   `json:"kecamatan"`
+	Desa      *string   `json:"desa"`
+	RTRW      *string   `json:"rt_rw"`
 	NoTelepon *[]string `json:"no_telepon"`
 }
 
-// UpdateIndividu — PATCH /me/individu (butuh login)
 func (h *UserHandler) UpdateIndividu(c fiber.Ctx) error {
 	userID := c.Locals("user_id").(int)
 
-	// 1. Parse body
 	var req UpdateIndividuRequest
 	if err := c.Bind().Body(&req); err != nil {
 		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
 	}
 
-	// 2. Cek ada field yang dikirim?
 	if req.Kota == nil && req.Kecamatan == nil && req.Desa == nil &&
 		req.RTRW == nil && req.NoTelepon == nil {
 		return response.Fail(c, 400, "NO_FIELD", "tidak ada field yang diubah")
 	}
 
-	// 3. Validasi: field yang dikirim tidak boleh kosong
 	if req.Kota != nil && *req.Kota == "" {
 		return response.Fail(c, 400, "EMPTY_KOTA", "kota tidak boleh kosong")
 	}
@@ -192,34 +224,76 @@ func (h *UserHandler) UpdateIndividu(c fiber.Ctx) error {
 		}
 	}
 
-	// 4. Panggil service
+	// Ambil data lama (untuk audit) — dari user ID, cek dulu punya individu
+	var oldIndMasked map[string]any
+	if u, err := h.userRepo.FindByID(c.Context(), userID); err == nil && u.IDIndividu != nil {
+    if old, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu); err == nil {
+        oldIndMasked = maskIndividuForAudit(old)
+    }
+	}
+
 	ind, err := h.userSvc.UpdateIndividu(c.Context(), userID, services.UpdateIndividuInput{
 		Kota:      req.Kota,
 		Kecamatan: req.Kecamatan,
 		Desa:      req.Desa,
 		RTRW:      req.RTRW,
-		NoTelepon: telepons,        // ← INI YANG HILANG
+		NoTelepon: telepons,
 	})
 
 	if err != nil {
+		h.auditSvc.Log(c.Context(), services.AuditLogInput{
+			UserID:     &userID,
+			Aksi:       "UPDATE",
+			Entitas:    "individu",
+			IP:         c.IP(),
+			UserAgent:  c.Get("User-Agent"),
+			Status:     "Gagal",
+			Keterangan: fmt.Sprintf("update individu failed: %v", err),
+		})
 		if errors.Is(err, services.ErrIndividuNotFound) {
 			return response.Fail(c, 404, "INDIVIDU_NOT_FOUND", "profil belum ada, gunakan POST untuk membuat")
 		}
 		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
 	}
 
-	// 5. Response
+	// Audit: masking
+	maskedTelepons := make([]string, len(telepons))
+	for i, p := range telepons {
+		maskedTelepons[i] = maskPhone(p)
+	}
+
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &userID,
+		Aksi:      "UPDATE",
+		Entitas:   "individu",
+		IDEntitas: fmt.Sprintf("%d", ind.ID),
+		DataLama:  oldIndMasked,
+		DataBaru: map[string]any{
+			"kota":       ind.Kota,
+			"kecamatan":  ind.Kecamatan,
+			"desa":       ind.Desa,
+			"rt_rw":      ind.RTRW,
+			"no_telepon": maskedTelepons,
+		},
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
+
 	return response.OK(c, fiber.Map{
 		"id_individu": ind.ID,
 		"kota":        ind.Kota,
 		"kecamatan":   ind.Kecamatan,
 		"desa":        ind.Desa,
 		"rt_rw":       ind.RTRW,
-		"no_telepon": telepons,
+		"no_telepon":  telepons,
 	})
 }
 
-// validateTelepon — validasi & normalisasi array no telepon.
+// ============================================================
+// Helpers
+// ============================================================
+
 func validateTelepon(input []string) ([]string, error) {
 	seen := make(map[string]bool)
 	var result []string

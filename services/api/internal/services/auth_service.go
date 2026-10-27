@@ -115,24 +115,27 @@ func (s *AuthService) Register(ctx context.Context, in RegisterInput) (*models.U
 }
 
 // VerifyEmail — verifikasi email pakai token dari link.
-func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) error {
-	// Cari token yang valid
+// Return user ID yang diverifikasi (untuk audit).
+func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) (int, error) {
 	t, err := s.tokenRepo.FindValid(ctx, "verify_email", hashToken(rawToken))
 	if err != nil {
 		if errors.Is(err, repositories.ErrNotFound) {
-			return ErrInvalidToken
+			return 0, ErrInvalidToken
 		}
-		return err
+		return 0, err
 	}
 
-	// Tandai email user terverifikasi
 	if err := s.userRepo.MarkEmailVerified(ctx, t.IDUser); err != nil {
-		return err
+		return 0, err
 	}
 
-	// Tandai token sudah dipakai (biar tidak bisa dipakai 2x)
-	return s.tokenRepo.MarkUsed(ctx, t.ID, "")
+	if err := s.tokenRepo.MarkUsed(ctx, t.ID, ""); err != nil {
+		return 0, err
+	}
+
+	return t.IDUser, nil
 }
+
 
 // LoginInput — data untuk login.
 type LoginInput struct {
@@ -319,27 +322,27 @@ type ResetPasswordInput struct {
 }
 
 // ResetPassword — set password baru pakai token dari email.
-func (s *AuthService) ResetPassword(ctx context.Context, in ResetPasswordInput) error {
-	// 1. Cari token yang valid
+func (s *AuthService) ResetPassword(ctx context.Context, in ResetPasswordInput) (int, error) {
 	t, err := s.tokenRepo.FindValid(ctx, "reset_password", hashToken(in.Token))
 	if err != nil {
 		if errors.Is(err, repositories.ErrNotFound) {
-			return ErrInvalidToken
+			return 0, ErrInvalidToken
 		}
-		return err
+		return 0, err
 	}
 
-	// 2. Hash password baru
 	hashed, err := hash.HashPassword(in.NewPassword)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
-	// 3. Update password user
 	if err := s.userRepo.UpdatePassword(ctx, t.IDUser, hashed); err != nil {
-		return err
+		return 0, err
 	}
 
-	// 4. Mark token 'Dipakai'
-	return s.tokenRepo.MarkUsed(ctx, t.ID, "")
+	if err := s.tokenRepo.MarkUsed(ctx, t.ID, ""); err != nil {
+		return 0, err
+	}
+
+	return t.IDUser, nil
 }

@@ -6,8 +6,8 @@ import DashboardShell, {
 import OverviewView from "./_components/OverviewView";
 import { useDashboardSession } from "./_hooks/useDashboardSession";
 
-export default function DashboardOverviewPage() {
-  const session = useDashboardSession();
+export default function DashboardUmumPage() {
+  const session = useDashboardSession({ area: "umum" });
 
   if (session.loadingUser) {
     return <DashboardSpinner />;
@@ -17,8 +17,8 @@ export default function DashboardOverviewPage() {
     <DashboardShell
       session={session}
       activeId="overview"
-      title="Dashboard"
-      subtitle="Ringkasan akun dan ruang kerja koperasi"
+      title="Dashboard Pengguna"
+      subtitle="Ringkasan akun dan kelengkapan identitas pengguna baru"
     >
       <OverviewView user={session.user} />
     </DashboardShell>

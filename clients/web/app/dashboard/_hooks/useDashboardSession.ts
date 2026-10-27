@@ -15,7 +15,19 @@ export interface DashboardSession {
   handleLogout: () => Promise<void>;
 }
 
-export function useDashboardSession(): DashboardSession {
+interface UseDashboardSessionOptions {
+  /**
+   * Bila `"umum"`, otomatis mengarahkan user ke `/dashboard/anggota`
+   * jika server menyatakan user sudah berstatus anggota koperasi (`is_anggota: true`
+   * atau memiliki peran Anggota dari endpoint pengurus/anggota).
+   */
+  area?: "umum" | "anggota";
+}
+
+export function useDashboardSession(
+  options: UseDashboardSessionOptions = {},
+): DashboardSession {
+  const { area = "umum" } = options;
   const router = useRouter();
   const [user, setUser] = useState<MeResponseData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
@@ -45,6 +57,12 @@ export function useDashboardSession(): DashboardSession {
     fetchCurrentUser(token)
       .then((data) => {
         if (cancelled) return;
+        // Jika berada di Dashboard Umum tetapi backend menyatakan sudah anggota,
+        // otomatis arahkan ke Dashboard Anggota (/dashboard/anggota).
+        if (area === "umum" && data.is_anggota === true) {
+          router.replace("/dashboard/anggota");
+          return;
+        }
         setUser(data);
         setLoadingUser(false);
       })
@@ -59,7 +77,18 @@ export function useDashboardSession(): DashboardSession {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, area]);
+
+  // Jika roles dari endpoint pengurus/anggota membuktikan user adalah Anggota
+  // saat sedang di area umum, otomatis arahkan ke /dashboard/anggota.
+  useEffect(() => {
+    if (
+      area === "umum" &&
+      roles.some((r) => r.role === "Anggota")
+    ) {
+      router.replace("/dashboard/anggota");
+    }
+  }, [area, roles, router]);
 
   return {
     user,
@@ -69,4 +98,3 @@ export function useDashboardSession(): DashboardSession {
     handleLogout,
   };
 }
-

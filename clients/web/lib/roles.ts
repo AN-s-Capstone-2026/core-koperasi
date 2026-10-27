@@ -3,14 +3,14 @@ import type { Role, RoleInfo } from "@/types/role";
 
 /** Halaman tujuan tiap peran. `null` = dashboard belum ada. */
 export const ROLE_HOME: Record<Role, string | null> = {
-  Anggota: "/dashboard",
+  Anggota: "/dashboard/anggota",
   Pengurus: "/dashboard/pengurus",
   Pengelola: null, // belum ada dashboard & endpoint
   Pengawas: null, // belum ada dashboard
 };
 
 export const ROLE_DESKRIPSI: Record<Role, string> = {
-  Anggota: "Portal pengguna",
+  Anggota: "Dashboard anggota koperasi",
   Pengurus: "Verifikasi & buku anggota",
   Pengelola: "Operasional koperasi",
   Pengawas: "Pengawasan (lihat data & laporan)",

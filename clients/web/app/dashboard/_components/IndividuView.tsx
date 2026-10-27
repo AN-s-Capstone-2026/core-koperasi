@@ -5,9 +5,13 @@ import type { MeResponseData } from "@/types/auth";
 
 interface IndividuViewProps {
   user: MeResponseData | null;
+  formHref?: string;
 }
 
-export default function IndividuView({ user }: IndividuViewProps) {
+export default function IndividuView({
+  user,
+  formHref = "/dashboard/individu",
+}: IndividuViewProps) {
   if (user?.individu) {
     return (
       <div className="space-y-6">
@@ -27,7 +31,7 @@ export default function IndividuView({ user }: IndividuViewProps) {
             </div>
 
             <Link
-              href="/dashboard/individu"
+              href={formHref}
               className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
               Perbarui Data
@@ -134,7 +138,7 @@ export default function IndividuView({ user }: IndividuViewProps) {
       </div>
       <div className="pt-2">
         <Link
-          href="/dashboard/individu"
+          href={formHref}
           className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-slate-800 transition cursor-pointer"
         >
           Lengkapi Data Individu Sekarang
@@ -143,4 +147,3 @@ export default function IndividuView({ user }: IndividuViewProps) {
     </div>
   );
 }
-

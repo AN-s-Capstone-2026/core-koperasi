@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { DASHBOARD_NAV } from "../_config/nav";
+import { DASHBOARD_UMUM_NAV, type DashboardNavItem } from "../_config/nav";
 import type { DashboardSession } from "../_hooks/useDashboardSession";
 import RoleSwitcher from "./RoleSwitcher";
 
@@ -11,6 +11,9 @@ interface DashboardShellProps {
   activeId: string;
   title: string;
   subtitle?: string;
+  navItems?: DashboardNavItem[];
+  portalLabel?: string;
+  navHeaderLabel?: string;
   children: ReactNode;
 }
 
@@ -30,6 +33,9 @@ export default function DashboardShell({
   activeId,
   title,
   subtitle,
+  navItems = DASHBOARD_UMUM_NAV,
+  portalLabel = "Portal Pengguna",
+  navHeaderLabel = "Menu Navigasi",
   children,
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -51,7 +57,7 @@ export default function DashboardShell({
                 Core Koperasi
               </span>
               <span className="block text-[11px] text-slate-500 mt-1">
-                Portal Pengguna
+                {portalLabel}
               </span>
             </div>
           </Link>
@@ -60,9 +66,9 @@ export default function DashboardShell({
         {/* Navigation List */}
         <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
           <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Menu Navigasi
+            {navHeaderLabel}
           </div>
-          {DASHBOARD_NAV.map((item) => {
+          {navItems.map((item) => {
             const isActive = activeId === item.id;
             const kelas = `w-full flex items-center justify-between rounded-lg px-3 py-2.5 text-xs font-medium transition ${
               isActive
@@ -186,7 +192,7 @@ export default function DashboardShell({
                 <RoleSwitcher roles={roles} aktif="Anggota" arah="bawah" />
               </div>
             )}
-            {DASHBOARD_NAV.map((item) => {
+            {navItems.map((item) => {
               const isActive = activeId === item.id;
               const kelas = `w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium ${
                 isActive
@@ -236,4 +242,3 @@ export default function DashboardShell({
     </div>
   );
 }
-

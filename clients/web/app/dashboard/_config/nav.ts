@@ -5,7 +5,11 @@ export interface DashboardNavItem {
   badge: string | null;
 }
 
-export const DASHBOARD_NAV: DashboardNavItem[] = [
+/**
+ * Navigasi Dashboard Umum (/dashboard) — khusus pengguna baru registrasi
+ * yang belum terdaftar sebagai anggota koperasi.
+ */
+export const DASHBOARD_UMUM_NAV: DashboardNavItem[] = [
   {
     id: "overview",
     label: "Ringkasan",
@@ -19,28 +23,9 @@ export const DASHBOARD_NAV: DashboardNavItem[] = [
     badge: null,
   },
   {
-    id: "koperasi",
-    label: "Keanggotaan Koperasi",
-    href: "/dashboard/keanggotaan",
-    badge: null,
-  },
-  {
-    id: "tagihan-simpanan",
-    label: "Tagihan & Simpanan",
-    href: "/dashboard/tagihan-simpanan",
-    badge: null,
-  },
-  {
-    id: "jabatan",
-    label: "Jabatan & Hak Akses",
-    href: null,
-    badge: "Segera",
-  },
-  {
     id: "pengaturan",
     label: "Pengaturan Akun",
     href: "/dashboard/pengaturan",
     badge: null,
   },
 ];
-

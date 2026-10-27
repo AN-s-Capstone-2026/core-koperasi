@@ -99,6 +99,7 @@ export interface MeResponseData {
   status: "Aktif" | "Nonaktif" | "Locked" | "Pending";
   email_terverifikasi: boolean;
   individu?: IndividuDetailData | null;
+  is_anggota?: boolean;
 }
 
 export interface CreateIndividuPayload {

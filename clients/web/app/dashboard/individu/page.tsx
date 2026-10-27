@@ -28,12 +28,17 @@ export default function FormIndividuPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [backHref, setBackHref] = useState("/dashboard/data-individu");
 
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (!token) {
       router.replace("/login");
     } else {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("from") === "anggota") {
+        setBackHref("/dashboard/anggota/data-individu");
+      }
       setCheckingAuth(false);
     }
   }, [router]);
@@ -173,7 +178,7 @@ export default function FormIndividuPage() {
 
       setSuccess(true);
       setTimeout(() => {
-        router.push("/dashboard/data-individu");
+        router.push(backHref);
       }, 1500);
     } catch (err) {
       console.error("Error submit individu:", err);
@@ -218,7 +223,7 @@ export default function FormIndividuPage() {
         </div>
 
         <Link
-          href="/dashboard/data-individu"
+          href={backHref}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
         >
           <span>← Kembali ke Data Individu</span>
@@ -643,7 +648,7 @@ export default function FormIndividuPage() {
               </button>
 
               <Link
-                href="/dashboard/data-individu"
+                href={backHref}
                 className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
               >
                 Batal

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { DUMMY_KEANGGOTAAN_KOPERASI } from "@/lib/dummy-koperasi";
 import type { MeResponseData } from "@/types/auth";
 
 interface OverviewViewProps {
@@ -11,7 +10,7 @@ interface OverviewViewProps {
 export default function OverviewView({ user }: OverviewViewProps) {
   return (
     <div className="space-y-6">
-      {/* Welcome Banner */}
+      {/* Welcome Banner User Umum */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700">
@@ -22,16 +21,12 @@ export default function OverviewView({ user }: OverviewViewProps) {
             </span>
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Selamat Datang di Dashboard Core Koperasi
+            Selamat Datang di Portal Pengguna Core Koperasi
           </h2>
           <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
-            Pantau informasi keanggotaan, tagihan simpanan wajib/pokok, saldo{" "}
-            <span className="font-medium text-slate-700">
-              Simpanan Sukarela
-            </span>
-            , serta kelengkapan{" "}
+            Ini adalah halaman dashboard umum bagi pengguna baru. Silakan lengkapi{" "}
             <span className="font-medium text-slate-700">Data Individu</span>{" "}
-            Anda melalui menu di samping.
+            Anda terlebih dahulu sebagai syarat pengajuan keanggotaan koperasi.
           </p>
         </div>
         <div className="shrink-0">
@@ -44,7 +39,7 @@ export default function OverviewView({ user }: OverviewViewProps) {
             </Link>
           ) : (
             <Link
-              href="/dashboard/individu"
+              href="/dashboard/individu?from=umum"
               className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
             >
               Lengkapi Data Individu
@@ -71,16 +66,14 @@ export default function OverviewView({ user }: OverviewViewProps) {
               : "NIK & alamat belum diisi",
           },
           {
-            label: "Afiliasi Koperasi",
-            value: DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi,
-            note:
-              "Status: " +
-              DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.status_keanggotaan,
+            label: "Status Keanggotaan",
+            value: "Belum Anggota",
+            note: "Menunggu pendaftaran koperasi",
           },
           {
             label: "Peran & Hak Akses",
-            value: "Anggota",
-            note: "Akses portal anggota",
+            value: "Pengguna Umum",
+            note: "Akses dasar portal",
           },
         ].map((card, idx) => (
           <div
@@ -96,84 +89,48 @@ export default function OverviewView({ user }: OverviewViewProps) {
         ))}
       </section>
 
-      {/* Main Grid Pintasan Modul & Checklist (2 Kolom) */}
+      {/* Main Grid Area Umum & Checklist Onboarding (2 Kolom) */}
       <section className="grid lg:grid-cols-12 gap-6">
-        {/* Area Pintasan Layanan Anggota */}
-        <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between">
+        {/* Area Informasi Keanggotaan & Simulasi */}
+        <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between gap-6">
           <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
-                Akses Cepat Modul Anggota
+                Status Keanggotaan Koperasi
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Pintasan menuju halaman fitur anggota koperasi
+                Informasi tahapan untuk bergabung menjadi anggota koperasi
               </p>
             </div>
-            <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-mono text-slate-600">
-              Menu Utama
+            <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
+              Akun Umum
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 my-auto">
-            <Link
-              href="/dashboard/data-individu"
-              className="group rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300 p-4 transition shadow-2xs flex flex-col justify-between gap-3"
-            >
-              <div>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white text-xs font-semibold">
-                  ID
-                </span>
-                <h4 className="text-xs font-semibold text-slate-900 mt-3 group-hover:underline">
-                  Data Individu
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  Kelola identitas NIK, nomor telepon, dan domisili Anda.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-700 group-hover:translate-x-0.5 transition-transform">
-                Buka Halaman →
-              </span>
-            </Link>
-
-            <Link
-              href="/dashboard/keanggotaan"
-              className="group rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300 p-4 transition shadow-2xs flex flex-col justify-between gap-3"
-            >
-              <div>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white text-xs font-semibold">
-                  KP
-                </span>
-                <h4 className="text-xs font-semibold text-slate-900 mt-3 group-hover:underline">
-                  Keanggotaan Koperasi
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  Lihat KTA Digital, struktur pengurus, dan profil koperasi.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-700 group-hover:translate-x-0.5 transition-transform">
-                Buka Halaman →
-              </span>
-            </Link>
-
-            <Link
-              href="/dashboard/tagihan-simpanan"
-              className="group rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-slate-300 p-4 transition shadow-2xs flex flex-col justify-between gap-3"
-            >
-              <div>
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white text-xs font-semibold">
-                  Rp
-                </span>
-                <h4 className="text-xs font-semibold text-slate-900 mt-3 group-hover:underline">
-                  Tagihan & Simpanan
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  Cek tagihan simpanan wajib/pokok dan saldo simpanan sukarela.
-                </p>
-              </div>
-              <span className="text-[11px] font-medium text-slate-700 group-hover:translate-x-0.5 transition-transform">
-                Buka Halaman →
-              </span>
-            </Link>
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center space-y-3 my-auto">
+            <p className="text-xs sm:text-sm font-semibold text-slate-800">
+              Anda Saat Ini Berada di Dashboard Pengguna Umum
+            </p>
+            <p className="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
+              Ketika akun Anda telah terdaftar dan diverifikasi sebagai{" "}
+              <strong>Anggota Koperasi</strong>, sistem akan otomatis mengarahkan
+              Anda ke <strong>Dashboard Anggota</strong> (<code>/dashboard/anggota</code>) saat masuk.
+            </p>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                href="/dashboard/data-individu"
+                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+              >
+                Kelola Data Individu
+              </Link>
+              <Link
+                href="/dashboard/anggota"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition"
+              >
+                <span>Buka Dashboard Anggota (Simulasi)</span>
+                <span>→</span>
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -269,4 +226,3 @@ export default function OverviewView({ user }: OverviewViewProps) {
     </div>
   );
 }
-

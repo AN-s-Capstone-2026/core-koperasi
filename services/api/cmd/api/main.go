@@ -47,10 +47,11 @@ func main() {
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
 	userSvc := services.NewUserService(pool, userRepo, individuRepo)
 	permSvc := services.NewPermissionService(permRepo, rdb)
+	auditSvc := services.NewAuditService(pool)
 
 	// Handler
-	authHandler := handlers.NewAuthHandler(authSvc)
-	userHandler := handlers.NewUserHandler(userRepo, userSvc)
+	authHandler := handlers.NewAuthHandler(authSvc, auditSvc)
+	userHandler := handlers.NewUserHandler(userRepo, userSvc, auditSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{

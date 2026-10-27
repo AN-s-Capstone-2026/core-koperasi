@@ -16,6 +16,7 @@ func Register(
 	authHandler *handlers.AuthHandler,
 	userHandler *handlers.UserHandler,
 	authSvc *services.AuthService,
+	permSvc *services.PermissionService,
 	rdb *redis.Client,
 ) {
 	// ===== Auth (publik) =====
@@ -89,4 +90,5 @@ func Register(
 	me.Get("/", userHandler.Me)
 	me.Post("/individu", userHandler.CreateIndividu)
 	me.Patch("/individu", userHandler.UpdateIndividu)
+
 }

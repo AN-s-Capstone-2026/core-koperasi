@@ -1,6 +1,10 @@
 package handlers
 
-import "strings"
+import (
+	"strings"
+
+	"koperasi-api/internal/services"
+)
 
 // maskEmail — budi@example.com → bu***@example.com
 func maskEmail(email string) string {
@@ -28,4 +32,29 @@ func maskPhone(phone string) string {
 		return "***"
 	}
 	return phone[:6] + "****" + phone[len(phone)-4:]
+}
+
+// maskIndividuForAudit — mask NIK & phone dari IndividuDetail.
+// Dipakai di audit log untuk DataLama (state sebelum) & DataBaru (state sesudah).
+func maskIndividuForAudit(ind *services.IndividuDetail) map[string]any {
+    if ind == nil {
+        return nil
+    }
+
+    maskedPhones := make([]string, len(ind.NoTelepon))
+    for i, p := range ind.NoTelepon {
+        maskedPhones[i] = maskPhone(p)
+    }
+
+    return map[string]any{
+        "id_individu":   ind.ID,
+        "nama_depan":    ind.NamaDepan,
+        "nama_belakang": ind.NamaBelakang,
+        "nik":           maskNIK(ind.NIK),
+        "kota":          ind.Kota,
+        "kecamatan":     ind.Kecamatan,
+        "desa":          ind.Desa,
+        "rt_rw":         ind.RTRW,
+        "no_telepon":    maskedPhones,
+    }
 }

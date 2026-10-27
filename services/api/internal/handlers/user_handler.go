@@ -225,11 +225,11 @@ func (h *UserHandler) UpdateIndividu(c fiber.Ctx) error {
 	}
 
 	// Ambil data lama (untuk audit) — dari user ID, cek dulu punya individu
-	var oldInd any
+	var oldIndMasked map[string]any
 	if u, err := h.userRepo.FindByID(c.Context(), userID); err == nil && u.IDIndividu != nil {
-		if old, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu); err == nil {
-			oldInd = old
-		}
+    if old, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu); err == nil {
+        oldIndMasked = maskIndividuForAudit(old)
+    }
 	}
 
 	ind, err := h.userSvc.UpdateIndividu(c.Context(), userID, services.UpdateIndividuInput{
@@ -267,7 +267,7 @@ func (h *UserHandler) UpdateIndividu(c fiber.Ctx) error {
 		Aksi:      "UPDATE",
 		Entitas:   "individu",
 		IDEntitas: fmt.Sprintf("%d", ind.ID),
-		DataLama:  oldInd,
+		DataLama:  oldIndMasked,
 		DataBaru: map[string]any{
 			"kota":       ind.Kota,
 			"kecamatan":  ind.Kecamatan,

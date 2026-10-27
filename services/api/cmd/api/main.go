@@ -48,6 +48,9 @@ func main() {
 	userSvc := services.NewUserService(pool, userRepo, individuRepo)
 	permSvc := services.NewPermissionService(permRepo, rdb)
 	auditSvc := services.NewAuditService(pool)
+	keputusanSvc := services.NewKeputusanService(pool)
+
+	_ = keputusanSvc
 
 	// Handler
 	authHandler := handlers.NewAuthHandler(authSvc, auditSvc)

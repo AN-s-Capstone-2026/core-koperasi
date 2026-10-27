@@ -38,7 +38,7 @@ services:
       - koperasi-net
 
   minio:
-    image: minio/minio
+    image: pgsty/silo:latest
     container_name: koperasi-minio
     command: server /data --console-address ":9001"
     ports:

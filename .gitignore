@@ -56,7 +56,8 @@ backups/
 *.tar.gz
 *.zip
 !scripts/init-db.sql
-
+!scripts/seed.sql
+!scripts/bootstrap-admin.sql
 # ============================================
 # SSL / Certificates
 # ============================================

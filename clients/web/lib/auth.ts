@@ -129,5 +129,3 @@ export async function logoutUser(accessToken: string): Promise<void> {
     console.error("Gagal logout ke backend:", err);
   }
 }
-
-

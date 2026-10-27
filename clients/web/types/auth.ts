@@ -55,12 +55,6 @@ export type ForgotPasswordApiResponse = ApiSuccessResponse | ApiErrorResponse;
 
 export type ResetPasswordApiResponse = ApiSuccessResponse | ApiErrorResponse;
 
-export interface LoginFormData {
-  identifier: string; // Username atau Email
-  password: string;
-  rememberMe: boolean;
-}
-
 // Tipe untuk pengisian tabel "Individu" setelah User selesai membuat akun
 export interface AlamatIndividu {
   kota: string;
@@ -86,12 +80,25 @@ export interface IndividuProfileData {
   alamat: AlamatIndividu[];
 }
 
+export interface IndividuDetailData {
+  id_individu: number;
+  nama_depan: string;
+  nama_belakang?: string | null;
+  nik: string;
+  kota: string;
+  kecamatan?: string;
+  desa?: string;
+  rt_rw?: string;
+  no_telepon?: string[];
+}
+
 export interface MeResponseData {
   id_user: number;
   email: string | null;
   username: string | null;
   status: "Aktif" | "Nonaktif" | "Locked" | "Pending";
   email_terverifikasi: boolean;
+  individu?: IndividuDetailData | null;
 }
 
 export interface CreateIndividuPayload {
@@ -105,6 +112,7 @@ export interface CreateIndividuPayload {
   tempat_lahir?: string;
   tanggal_lahir: string;
   jenis_kelamin: "L" | "P" | "";
+  no_telepon: string[];
 }
 
 export interface CreateIndividuResponseData {
@@ -113,6 +121,7 @@ export interface CreateIndividuResponseData {
   nama_belakang?: string | null;
   nik: string;
   kota: string;
+  no_telepon?: string[];
 }
 
 export type CreateIndividuApiResponse =
@@ -120,4 +129,3 @@ export type CreateIndividuApiResponse =
       data: CreateIndividuResponseData;
     })
   | ApiErrorResponse;
-

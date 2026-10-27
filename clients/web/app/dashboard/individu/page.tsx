@@ -10,11 +10,11 @@ export default function FormIndividuPage() {
   const router = useRouter();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
-  const [formData, setFormData] = useState<CreateIndividuPayload>({
+  const [formData, setFormData] = useState({
     nama_depan: "",
     nama_belakang: "",
     nik: "",
-    jenis_kelamin: "",
+    jenis_kelamin: "" as "L" | "P" | "",
     tempat_lahir: "",
     tanggal_lahir: "",
     kota: "",
@@ -22,6 +22,8 @@ export default function FormIndividuPage() {
     desa: "",
     rt_rw: "",
   });
+
+  const [teleponList, setTeleponList] = useState<string[]>([""]);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -35,6 +37,27 @@ export default function FormIndividuPage() {
       setCheckingAuth(false);
     }
   }, [router]);
+
+  const handleTeleponChange = (index: number, val: string) => {
+    // Memperbolehkan angka dan tanda plus di depan jika ada
+    const cleanVal = val.replace(/[^\d+]/g, "");
+    const updated = [...teleponList];
+    updated[index] = cleanVal;
+    setTeleponList(updated);
+    if (error) setError(null);
+  };
+
+  const addTelepon = () => {
+    if (teleponList.length < 5) {
+      setTeleponList([...teleponList, ""]);
+    }
+  };
+
+  const removeTelepon = (index: number) => {
+    if (teleponList.length > 1) {
+      setTeleponList(teleponList.filter((_, i) => i !== index));
+    }
+  };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -73,6 +96,29 @@ export default function FormIndividuPage() {
       return;
     }
 
+    // Validasi Nomor Telepon
+    const cleanTelepons = teleponList
+      .map((t) => t.trim())
+      .filter((t) => t.length > 0);
+
+    if (cleanTelepons.length === 0) {
+      setError("Minimal 1 nomor telepon / WhatsApp wajib diisi.");
+      return;
+    }
+
+    for (const tel of cleanTelepons) {
+      const digitsOnly = tel.replace(/\D/g, "");
+      if (digitsOnly.length < 8 || digitsOnly.length > 16) {
+        setError(`Nomor telepon "${tel}" tidak valid. Pastikan panjangnya antara 8-16 digit angka.`);
+        return;
+      }
+    }
+
+    if (cleanTelepons.length > 5) {
+      setError("Maksimal 5 nomor telepon yang diperbolehkan.");
+      return;
+    }
+
     if (!formData.kota.trim()) {
       setError("Kota / Kabupaten domisili wajib diisi.");
       return;
@@ -83,15 +129,16 @@ export default function FormIndividuPage() {
     try {
       const payload: CreateIndividuPayload = {
         nama_depan: formData.nama_depan.trim(),
-        nama_belakang: formData.nama_belakang?.trim() || undefined,
+        nama_belakang: formData.nama_belakang.trim() || undefined,
         nik: cleanNIK,
         jenis_kelamin: formData.jenis_kelamin,
-        tempat_lahir: formData.tempat_lahir?.trim() || undefined,
+        tempat_lahir: formData.tempat_lahir.trim() || undefined,
         tanggal_lahir: formData.tanggal_lahir,
         kota: formData.kota.trim(),
-        kecamatan: formData.kecamatan?.trim() || undefined,
-        desa: formData.desa?.trim() || undefined,
-        rt_rw: formData.rt_rw?.trim() || undefined,
+        kecamatan: formData.kecamatan.trim() || undefined,
+        desa: formData.desa.trim() || undefined,
+        rt_rw: formData.rt_rw.trim() || undefined,
+        no_telepon: cleanTelepons,
       };
 
       const result = await createIndividu(payload, token);
@@ -105,6 +152,14 @@ export default function FormIndividuPage() {
           setError("NIK tersebut sudah terdaftar pada akun lain. Periksa kembali NIK Anda.");
         } else if (result.error.code === "INVALID_NIK") {
           setError("NIK harus 16 digit angka.");
+        } else if (result.error.code === "INVALID_TELEPON") {
+          setError(result.error.message || "Nomor telepon tidak valid. Minimal 1 nomor telepon wajib diisi.");
+        } else if (result.error.code === "INVALID_DATE") {
+          setError("Format tanggal lahir harus YYYY-MM-DD.");
+        } else if (result.error.code === "INVALID_GENDER") {
+          setError("Silakan pilih jenis kelamin Anda (Laki-laki atau Perempuan).");
+        } else if (result.error.code === "MISSING_FIELD") {
+          setError("Mohon lengkapi seluruh field wajib (Nama Depan, NIK, Kota, dan No. Telepon).");
         } else if (result.error.code === "UNAUTHORIZED") {
           setError("Sesi telah berakhir. Silakan login kembali.");
           localStorage.removeItem("access_token");
@@ -118,7 +173,7 @@ export default function FormIndividuPage() {
 
       setSuccess(true);
       setTimeout(() => {
-        router.push("/dashboard");
+        router.push("/dashboard/data-individu");
       }, 1500);
     } catch (err) {
       console.error("Error submit individu:", err);
@@ -163,10 +218,10 @@ export default function FormIndividuPage() {
         </div>
 
         <Link
-          href="/dashboard"
+          href="/dashboard/data-individu"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
         >
-          <span>← Kembali ke Dashboard</span>
+          <span>← Kembali ke Data Individu</span>
         </Link>
       </header>
 
@@ -182,7 +237,7 @@ export default function FormIndividuPage() {
               Formulir Data Individu
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Silakan lengkapi informasi identitas kependudukan Anda sesuai dengan KTP untuk keperluan verifikasi keanggotaan koperasi.
+              Silakan lengkapi informasi identitas kependudukan, nomor telepon, dan domisili Anda sesuai dengan KTP untuk verifikasi keanggotaan koperasi.
             </p>
           </div>
 
@@ -389,10 +444,93 @@ export default function FormIndividuPage() {
 
             <hr className="border-slate-100" />
 
-            {/* Bagian 2: Alamat & Domisili */}
+            {/* Bagian 2: Kontak & Nomor Telepon */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    2. Kontak & Nomor Telepon
+                  </h2>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Minimal 1 nomor telepon / WhatsApp wajib diisi (maksimal 5 nomor).
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                {teleponList.map((tel, idx) => (
+                  <div key={idx} className="flex items-start gap-2">
+                    <div className="flex-1">
+                      <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                        {idx === 0 ? (
+                          <>
+                            Nomor Telepon / WhatsApp Utama <span className="text-red-500">*</span>
+                          </>
+                        ) : (
+                          <>
+                            Nomor Cadangan #{idx + 1}{" "}
+                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                          </>
+                        )}
+                      </label>
+                      <input
+                        type="tel"
+                        disabled={isSubmitting || success}
+                        placeholder={idx === 0 ? "Contoh: 081234567890" : "Nomor telepon cadangan"}
+                        value={tel}
+                        onChange={(e) => handleTeleponChange(idx, e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
+                      />
+                    </div>
+
+                    {idx > 0 && (
+                      <div className="pt-6">
+                        <button
+                          type="button"
+                          disabled={isSubmitting || success}
+                          onClick={() => removeTelepon(idx)}
+                          className="p-2.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 transition text-xs font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                          title="Hapus nomor ini"
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {teleponList.length < 5 && (
+                  <button
+                    type="button"
+                    disabled={isSubmitting || success}
+                    onClick={addTelepon}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-md transition cursor-pointer mt-1"
+                  >
+                    <span className="font-bold text-sm leading-none">+</span>
+                    <span>Tambah Nomor Cadangan ({teleponList.length}/5)</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <hr className="border-slate-100" />
+
+            {/* Bagian 3: Alamat & Domisili */}
             <div className="space-y-4">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                2. Alamat & Domisili
+                3. Alamat & Domisili
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -505,7 +643,7 @@ export default function FormIndividuPage() {
               </button>
 
               <Link
-                href="/dashboard"
+                href="/dashboard/data-individu"
                 className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition"
               >
                 Batal
@@ -517,4 +655,3 @@ export default function FormIndividuPage() {
     </div>
   );
 }
-

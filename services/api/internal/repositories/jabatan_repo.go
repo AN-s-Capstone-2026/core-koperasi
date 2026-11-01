@@ -14,7 +14,10 @@ func NewJabatanRepository(db *pgxpool.Pool) *JabatanRepository {
 	return &JabatanRepository{db: db}
 }
 
-// JabatanAktifDTO — jabatan aktif user (untuk response /me).
+// ============================================================
+// DTOs
+// ============================================================
+
 type JabatanAktifDTO struct {
 	IDJabatan      int     `json:"id_jabatan"`
 	NamaJabatan    string  `json:"nama_jabatan"`
@@ -23,7 +26,24 @@ type JabatanAktifDTO struct {
 	Status         string  `json:"status"`
 }
 
-// ListActiveByIndividu — ambil semua jabatan aktif milik individu.
+type JabatanDTO struct {
+	IDJabatan     int     `json:"id_jabatan"`
+	NamaJabatan   string  `json:"nama_jabatan"`
+	Tingkat       int     `json:"tingkat"`
+	Deskripsi     *string `json:"deskripsi"`
+}
+
+type StrukturalDTO struct {
+	IDJabatan   int    `json:"id_jabatan"`
+	NamaJabatan string `json:"nama_jabatan"`
+	Urutan      *int   `json:"urutan"`
+	Status      string `json:"status"`
+}
+
+// ============================================================
+// Query Existing (T-806)
+// ============================================================
+
 func (r *JabatanRepository) ListActiveByIndividu(ctx context.Context, idIndividu int) ([]JabatanAktifDTO, error) {
 	q := `SELECT j.id_jabatan, j.nama_jabatan,
 	             TO_CHAR(ja.periode_mulai, 'YYYY-MM-DD') AS periode_mulai,
@@ -51,6 +71,63 @@ func (r *JabatanRepository) ListActiveByIndividu(ctx context.Context, idIndividu
 			return nil, err
 		}
 		result = append(result, j)
+	}
+	return result, rows.Err()
+}
+
+// ============================================================
+// T-901: GET /jabatan
+// ============================================================
+
+// ListAll — list semua jabatan (katalog global), urut by tingkat.
+func (r *JabatanRepository) ListAll(ctx context.Context) ([]JabatanDTO, error) {
+	q := `SELECT id_jabatan, nama_jabatan, tingkat, deskripsi
+	      FROM jabatan ORDER BY tingkat ASC, id_jabatan ASC`
+
+	rows, err := r.db.Query(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := []JabatanDTO{}
+	for rows.Next() {
+		var j JabatanDTO
+		if err := rows.Scan(&j.IDJabatan, &j.NamaJabatan, &j.Tingkat, &j.Deskripsi); err != nil {
+			return nil, err
+		}
+		result = append(result, j)
+	}
+	return result, rows.Err()
+}
+
+// ============================================================
+// T-902: GET /struktural
+// ============================================================
+
+// ListStruktural — list jabatan yang diaktifkan di koperasi.
+// idKoperasi di-hardcode 1 karena sistem single koperasi, tapi tetap parameter
+// untuk future-proof.
+func (r *JabatanRepository) ListStruktural(ctx context.Context, idKoperasi int) ([]StrukturalDTO, error) {
+	q := `SELECT j.id_jabatan, j.nama_jabatan, s.urutan, s.status
+	      FROM struktural s
+	      JOIN jabatan j ON j.id_jabatan = s.id_jabatan
+	      WHERE s.id_koperasi = $1
+	      ORDER BY s.urutan ASC, j.tingkat ASC`
+
+	rows, err := r.db.Query(ctx, q, idKoperasi)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := []StrukturalDTO{}
+	for rows.Next() {
+		var s StrukturalDTO
+		if err := rows.Scan(&s.IDJabatan, &s.NamaJabatan, &s.Urutan, &s.Status); err != nil {
+			return nil, err
+		}
+		result = append(result, s)
 	}
 	return result, rows.Err()
 }

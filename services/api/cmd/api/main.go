@@ -58,6 +58,7 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authSvc, userSvc, auditSvc)
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
 	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo)
+	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo, auditSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -83,7 +84,7 @@ func main() {
 	})
 
 	// Routes
-	routes.Register(app, authHandler, userHandler, koperasiHandler, authSvc, permSvc, rdb)
+	routes.Register(app, authHandler, userHandler, koperasiHandler, jabatanHandler, authSvc, permSvc, rdb)
 	// Signal & listen
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

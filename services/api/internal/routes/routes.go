@@ -101,4 +101,13 @@ func Register(
 	me.Post("/individu", userHandler.CreateIndividu)
 	me.Patch("/individu", userHandler.UpdateIndividu)
 	me.Post("/change-password", userHandler.ChangePassword)
+
+	// ===== Struktural (auth + struktural.manage) =====
+	struktural := app.Group("/struktural",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "struktural.manage"),
+	)
+	struktural.Post("/", jabatanHandler.CreateStruktural)
+	struktural.Patch("/:id_jabatan", jabatanHandler.UpdateStruktural)
+	struktural.Delete("/:id_jabatan", jabatanHandler.DeleteStruktural)
 }

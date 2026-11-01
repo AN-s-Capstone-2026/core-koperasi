@@ -58,14 +58,14 @@ func main() {
 	authHandler := handlers.NewAuthHandler(authSvc, userSvc, auditSvc)
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
 	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo)
-	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo)
+	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo, auditSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
 		AppName:     "koperasi-api",
 		ReadTimeout: 5 * time.Second,
 	})
-
+x
 	app.Use(recover.New())
 	app.Use(logger.New())
 	app.Use(cors.New())

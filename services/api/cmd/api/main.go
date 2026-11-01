@@ -65,7 +65,7 @@ func main() {
 		AppName:     "koperasi-api",
 		ReadTimeout: 5 * time.Second,
 	})
-x
+
 	app.Use(recover.New())
 	app.Use(logger.New())
 	app.Use(cors.New())

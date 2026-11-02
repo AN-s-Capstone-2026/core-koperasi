@@ -17,6 +17,8 @@ func Register(
 	userHandler *handlers.UserHandler,
 	koperasiHandler *handlers.KoperasiHandler,
 	jabatanHandler *handlers.JabatanHandler,
+	jenisAnggotaHandler *handlers.JenisAnggotaHandler,
+	unitKerjaHandler *handlers.UnitKerjaHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
@@ -30,6 +32,13 @@ func Register(
 	app.Get("/struktural", jabatanHandler.GetStruktural)
 	app.Get("/jabatan-anggota", jabatanHandler.GetJabatanAnggota)
 	app.Get("/jabatan-anggota/:id_anggota/:id_jabatan", jabatanHandler.GetJabatanAnggotaDetail)
+
+	// Jenis anggota (public)
+	app.Get("/jenis-anggota", jenisAnggotaHandler.List)
+	app.Get("/jenis-anggota/:id", jenisAnggotaHandler.Get)
+
+	// Unit kerja (auth required — read-only)
+	app.Get("/unit-kerja", middleware.AuthRequired(authSvc), unitKerjaHandler.List)
 
 	// ===== Auth (publik) =====
 	auth := app.Group("/auth")

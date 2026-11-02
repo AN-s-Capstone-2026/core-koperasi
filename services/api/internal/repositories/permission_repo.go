@@ -127,7 +127,7 @@ func (r *PermissionRepository) ListUserPermissions(ctx context.Context, idUser i
 	}
 	defer rows.Close()
 
-	var result []string
+	result := []string{}
 	for rows.Next() {
 		var kode string
 		if err := rows.Scan(&kode); err != nil {

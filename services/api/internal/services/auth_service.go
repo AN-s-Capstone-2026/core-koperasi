@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"time"
+	"strconv"
+	"strings"
 
 	"koperasi-api/internal/config"
 	"koperasi-api/internal/models"
@@ -21,13 +23,14 @@ import (
 // Error yang bisa dikembalikan service.
 // Handler akan mapping error ini ke HTTP status.
 var (
-	ErrEmailTaken = errors.New("email already taken")
-	ErrInvalidToken = errors.New("invalid or expired token")
+	ErrEmailTaken         = errors.New("email already taken")
+	ErrInvalidToken       = errors.New("invalid or expired token")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 	ErrEmailNotVerified   = errors.New("email not verified")
 	ErrUserInactive       = errors.New("user is not active")
+	ErrInvalidOldPassword = errors.New("invalid old password")
+	ErrSamePassword       = errors.New("new password same as old")
 )
-
 // AuthService — pusat logika autentikasi.
 type AuthService struct {
 	userRepo  *repositories.UserRepository
@@ -345,4 +348,76 @@ func (s *AuthService) ResetPassword(ctx context.Context, in ResetPasswordInput) 
 	}
 
 	return t.IDUser, nil
+}
+
+// ChangePasswordInput — input untuk ganti password (butuh login).
+type ChangePasswordInput struct {
+	UserID      int
+	OldPassword string
+	NewPassword string
+}
+
+// ChangePassword — ganti password dengan konfirmasi password lama.
+// Revoke semua JWT user setelah sukses.
+func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput) error {
+	// 1. Ambil user
+	u, err := s.userRepo.FindByID(ctx, in.UserID)
+	if err != nil {
+		return err
+	}
+	if u.Password == nil {
+		return ErrInvalidOldPassword
+	}
+
+	// 2. Verify password lama
+	ok, err := hash.VerifyPassword(in.OldPassword, *u.Password)
+	if err != nil || !ok {
+		return ErrInvalidOldPassword
+	}
+
+	// 3. Cek password baru beda dari lama
+	if in.OldPassword == in.NewPassword {
+		return ErrSamePassword
+	}
+
+	// 4. Hash password baru
+	hashed, err := hash.HashPassword(in.NewPassword)
+	if err != nil {
+		return err
+	}
+
+	// 5. Update password
+	if err := s.userRepo.UpdatePassword(ctx, in.UserID, hashed); err != nil {
+		return err
+	}
+
+	// 6. Revoke semua JWT user (hapus semua active_jti & refresh_jti)
+	s.revokeAllUserTokens(ctx, in.UserID)
+
+	return nil
+}
+
+// revokeAllUserTokens — hapus semua jti aktif milik user dari Redis.
+func (s *AuthService) revokeAllUserTokens(ctx context.Context, userID int) {
+	// Scan pola active_jti:* dan refresh_jti:* yang value-nya = userID
+	patterns := []string{"active_jti:*", "refresh_jti:*"}
+	for _, pattern := range patterns {
+		iter := s.rdb.Scan(ctx, 0, pattern, 100).Iterator()
+		for iter.Next(ctx) {
+			key := iter.Val()
+			val, err := s.rdb.Get(ctx, key).Result()
+			if err != nil {
+				continue
+			}
+			// Cek value = userID (dalam string)
+			if val == strconv.Itoa(userID) {
+				_ = s.rdb.Del(ctx, key).Err()
+				// Tandai revoked untuk access token
+				if strings.HasPrefix(key, "active_jti:") {
+					jti := strings.TrimPrefix(key, "active_jti:")
+					_ = s.rdb.Set(ctx, "revoked_jti:"+jti, 1, s.cfg.JWTAccessTTL).Err()
+				}
+			}
+		}
+	}
 }

@@ -14,11 +14,12 @@ import (
 // AuthHandler — HTTP handler untuk endpoint auth.
 type AuthHandler struct {
 	svc      *services.AuthService
+	userSvc  *services.UserService
 	auditSvc *services.AuditService
 }
 
-func NewAuthHandler(svc *services.AuthService, auditSvc *services.AuditService) *AuthHandler {
-	return &AuthHandler{svc: svc, auditSvc: auditSvc}
+func NewAuthHandler(svc *services.AuthService, userSvc *services.UserService, auditSvc *services.AuditService) *AuthHandler {
+	return &AuthHandler{svc: svc, userSvc: userSvc, auditSvc: auditSvc}
 }
 
 // ============================================================
@@ -282,14 +283,25 @@ func (h *AuthHandler) Login(c fiber.Ctx) error {
 		Status:    "Sukses",
 	})
 
+	// Compose detail user (sama seperti /me)
+	detail, err := h.userSvc.GetMeDetail(c.Context(), out.User.ID)
+	if err != nil {
+    // Fallback: return minimal
+    return response.OK(c, fiber.Map{
+        "access_token":  out.AccessToken,
+        "refresh_token": out.RefreshToken,
+        "user": fiber.Map{
+            "id_user": out.User.ID,
+            "email":   out.User.Email,
+            "status":  out.User.Status,
+        },
+    })
+	}
+
 	return response.OK(c, fiber.Map{
-		"access_token":  out.AccessToken,
-		"refresh_token": out.RefreshToken,
-		"user": fiber.Map{
-			"id_user": out.User.ID,
-			"email":   out.User.Email,
-			"status":  out.User.Status,
-		},
+    	"access_token":  out.AccessToken,
+     	"refresh_token": out.RefreshToken,
+     	"user":          detail,
 	})
 }
 

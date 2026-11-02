@@ -28,6 +28,8 @@ func Register(
 	// Jabatan & struktural (public)
 	app.Get("/jabatan", jabatanHandler.GetJabatan)
 	app.Get("/struktural", jabatanHandler.GetStruktural)
+	app.Get("/jabatan-anggota", jabatanHandler.GetJabatanAnggota)
+	app.Get("/jabatan-anggota/:id_anggota/:id_jabatan", jabatanHandler.GetJabatanAnggotaDetail)
 
 	// ===== Auth (publik) =====
 	auth := app.Group("/auth")
@@ -110,4 +112,13 @@ func Register(
 	struktural.Post("/", jabatanHandler.CreateStruktural)
 	struktural.Patch("/:id_jabatan", jabatanHandler.UpdateStruktural)
 	struktural.Delete("/:id_jabatan", jabatanHandler.DeleteStruktural)
+
+	// ===== Jabatan Anggota (auth + jabatan_anggota.assign) =====
+	jabatanAnggota := app.Group("/jabatan-anggota",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "jabatan_anggota.assign"),
+	)
+	jabatanAnggota.Post("/", jabatanHandler.CreateJabatanAnggota)
+	jabatanAnggota.Patch("/:id_anggota/:id_jabatan", jabatanHandler.UpdateJabatanAnggota)
+	jabatanAnggota.Delete("/:id_anggota/:id_jabatan", jabatanHandler.DeleteJabatanAnggota)
 }

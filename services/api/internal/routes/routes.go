@@ -15,7 +15,8 @@ func Register(
 	app *fiber.App,
 	authHandler *handlers.AuthHandler,
 	userHandler *handlers.UserHandler,
-	koperasiHandler *handlers.KoperasiHandler,   // ← tambah
+	koperasiHandler *handlers.KoperasiHandler,
+	jabatanHandler *handlers.JabatanHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
@@ -23,6 +24,10 @@ func Register(
 
 	// Koperasi (public)
 	app.Get("/koperasi", koperasiHandler.Get)
+
+	// Jabatan & struktural (public)
+	app.Get("/jabatan", jabatanHandler.GetJabatan)
+	app.Get("/struktural", jabatanHandler.GetStruktural)
 
 	// ===== Auth (publik) =====
 	auth := app.Group("/auth")
@@ -96,4 +101,13 @@ func Register(
 	me.Post("/individu", userHandler.CreateIndividu)
 	me.Patch("/individu", userHandler.UpdateIndividu)
 	me.Post("/change-password", userHandler.ChangePassword)
+
+	// ===== Struktural (auth + struktural.manage) =====
+	struktural := app.Group("/struktural",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "struktural.manage"),
+	)
+	struktural.Post("/", jabatanHandler.CreateStruktural)
+	struktural.Patch("/:id_jabatan", jabatanHandler.UpdateStruktural)
+	struktural.Delete("/:id_jabatan", jabatanHandler.DeleteStruktural)
 }

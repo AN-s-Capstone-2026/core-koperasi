@@ -19,6 +19,7 @@ import (
 	"koperasi-api/internal/repositories"
 	"koperasi-api/internal/routes"
 	"koperasi-api/internal/services"
+	"koperasi-api/internal/storage"
 )
 
 func main() {
@@ -37,11 +38,19 @@ func main() {
 	}
 	defer rdb.Close()
 
+	objectStorage, err := storage.NewMinIOStorage(
+		ctx, cfg.MinIOEndpoint, cfg.MinIOAccessKey, cfg.MinIOSecretKey, cfg.MinIOBucket,
+	)
+	if err != nil {
+		log.Fatalf("minio: %v", err)
+	}
+
 	// Repository
 	userRepo := repositories.NewUserRepository(pool)
 	individuRepo := repositories.NewIndividuRepository(pool)
 	tokenRepo := repositories.NewTokenRepository(pool)
 	permRepo := repositories.NewPermissionRepository(pool)
+	dokumenRepo := repositories.NewDokumenRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
@@ -49,17 +58,20 @@ func main() {
 	permSvc := services.NewPermissionService(permRepo, rdb)
 	auditSvc := services.NewAuditService(pool)
 	keputusanSvc := services.NewKeputusanService(pool)
+	dokumenSvc := services.NewDokumenService(pool, dokumenRepo, objectStorage)
 
 	_ = keputusanSvc
 
 	// Handler
 	authHandler := handlers.NewAuthHandler(authSvc, auditSvc)
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, auditSvc)
+	dokumenHandler := handlers.NewDokumenHandler(dokumenSvc, permSvc, auditSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
 		AppName:     "koperasi-api",
 		ReadTimeout: 5 * time.Second,
+		BodyLimit:   6 * 1024 * 1024,
 	})
 
 	app.Use(recover.New())
@@ -80,7 +92,7 @@ func main() {
 	})
 
 	// Routes
-	routes.Register(app, authHandler, userHandler, authSvc, permSvc, rdb)
+	routes.Register(app, authHandler, userHandler, dokumenHandler, authSvc, permSvc, rdb)
 
 	// Signal & listen
 	quit := make(chan os.Signal, 1)

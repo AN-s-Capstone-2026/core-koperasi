@@ -533,6 +533,189 @@ paths:
                   code: INDIVIDU_NOT_FOUND
                   message: profil belum ada, gunakan POST untuk membuat
 
+  # ===================================================================
+  # DOKUMEN
+  # ===================================================================
+  /dokumen/upload:
+    post:
+      tags: [User]
+      summary: Upload dokumen pendukung
+      description: Mengunggah dokumen seperti KTP, KK, atau surat pendukung ke storage MinIO.
+      operationId: uploadDokumen
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, jenis, tujuan]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                jenis:
+                  type: string
+                  example: KTP
+                tujuan:
+                  type: string
+                  example: pendaftaran
+                id_pendaftaran:
+                  type: integer
+                  example: 12
+      responses:
+        '201':
+          description: Dokumen berhasil diupload
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DokumenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Maksimal dokumen aktif tercapai
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /dokumen:
+    get:
+      tags: [User]
+      summary: List dokumen milik user login
+      operationId: listDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: jenis
+          schema:
+            type: string
+          required: false
+        - in: query
+          name: status_aktif
+          schema:
+            type: boolean
+          required: false
+      responses:
+        '200':
+          description: Daftar dokumen pemilik
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DokumenResponse'
+
+  /dokumen/{id}:
+    get:
+      tags: [User]
+      summary: Ambil detail dokumen
+      operationId: getDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail dokumen
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DokumenResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [User]
+      summary: Hapus dokumen pending
+      operationId: deleteDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dokumen berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Dokumen tidak bisa dihapus karena sudah diverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /dokumen/{id}/verify:
+    post:
+      tags: [User]
+      summary: Verifikasi dokumen
+      operationId: verifyDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [Diterima, Ditolak]
+                catatan:
+                  type: string
+                  example: Data sudah sesuai
+      responses:
+        '200':
+          description: Dokumen berhasil diverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 # =====================================================================
 # COMPONENTS
 # =====================================================================
@@ -810,6 +993,39 @@ components:
           items:
             type: string
           example: ["081234567890"]
+
+    DokumenResponse:
+      type: object
+      properties:
+        id_dokumen:
+          type: integer
+          example: 1
+        jenis:
+          type: string
+          example: KTP
+        status:
+          type: string
+          example: Pending
+        status_aktif:
+          type: boolean
+          example: true
+        url_preview:
+          type: string
+          format: uri
+          example: https://minio.local/koperasi-docs/dokumen/1/2026/11/uuid.jpg?X-Amz-Algorithm=...
+        catatan_verifikasi:
+          type: string
+          nullable: true
+          example: Data sudah sesuai
+        tanggal_verifikasi:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-10-15T10:00:00Z"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-15T09:00:00Z"
 
   # ===================================================================
   # RESPONSES (reusable)

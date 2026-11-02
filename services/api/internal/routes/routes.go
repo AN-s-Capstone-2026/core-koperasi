@@ -15,6 +15,7 @@ func Register(
 	app *fiber.App,
 	authHandler *handlers.AuthHandler,
 	userHandler *handlers.UserHandler,
+	dokumenHandler *handlers.DokumenHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
@@ -91,4 +92,14 @@ func Register(
 	me.Post("/individu", userHandler.CreateIndividu)
 	me.Patch("/individu", userHandler.UpdateIndividu)
 
+	// ===== Dokumen (butuh login) =====
+	dokumen := app.Group("/dokumen", middleware.AuthRequired(authSvc))
+	dokumen.Post("/upload", dokumenHandler.Upload)
+	dokumen.Get("/", dokumenHandler.List)
+	dokumen.Get("/:id", dokumenHandler.Get)
+	dokumen.Delete("/:id", dokumenHandler.Delete)
+	dokumen.Post("/:id/verify",
+		middleware.RequirePermission(permSvc, "dokumen.verify"),
+		dokumenHandler.Verify,
+	)
 }

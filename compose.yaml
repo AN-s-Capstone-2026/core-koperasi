@@ -127,8 +127,7 @@ services:
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: koperasi-tunnel
-    # Ganti string token di bawah dengan token asli Anda yang belum disensor
-    command: tunnel --no-autoupdate run --token #change this fucking token
+    command: tunnel --no-autoupdate run --token
     restart: unless-stopped
     networks:
       - koperasi-net
@@ -136,7 +135,6 @@ services:
   quick-tunnel:
     image: cloudflare/cloudflared:latest
     container_name: koperasi-quick-tunnel
-    # 👇 Tembak langsung ke Nginx, tanpa token
     command: tunnel --url http://nginx:80
     restart: unless-stopped
     networks:

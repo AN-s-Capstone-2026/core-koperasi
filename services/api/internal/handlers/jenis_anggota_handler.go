@@ -14,11 +14,16 @@ import (
 
 type JenisAnggotaHandler struct {
 	repo     *repositories.JenisAnggotaRepository
+	permSvc  *services.PermissionService
 	auditSvc *services.AuditService
 }
 
-func NewJenisAnggotaHandler(repo *repositories.JenisAnggotaRepository, auditSvc *services.AuditService) *JenisAnggotaHandler {
-	return &JenisAnggotaHandler{repo: repo, auditSvc: auditSvc}
+func NewJenisAnggotaHandler(
+	repo *repositories.JenisAnggotaRepository,
+	permSvc *services.PermissionService,
+	auditSvc *services.AuditService,
+) *JenisAnggotaHandler {
+	return &JenisAnggotaHandler{repo: repo, permSvc: permSvc, auditSvc: auditSvc}
 }
 
 // ============================================================
@@ -278,4 +283,168 @@ func (h *JenisAnggotaHandler) Delete(c fiber.Ctx) error {
 	})
 
 	return response.Message(c, 200, "jenis anggota dinonaktifkan")
+}
+
+// ============================================================
+// T-916: GET /jenis-anggota/:id/permissions
+// ============================================================
+
+func (h *JenisAnggotaHandler) GetPermissions(c fiber.Ctx) error {
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil || id <= 0 {
+		return response.Fail(c, 400, "INVALID_ID", "id tidak valid")
+	}
+
+	// Cek jenis anggota ada
+	if _, _, err := h.repo.FindByID(c.Context(), id); err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			return response.Fail(c, 404, "NOT_FOUND", "jenis anggota tidak ditemukan")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	perms, err := h.repo.ListPermissions(c.Context(), id)
+	if err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+	return response.OK(c, perms)
+}
+
+// ============================================================
+// T-917: POST /jenis-anggota/:id/permissions
+// ============================================================
+
+type AssignPermissionRequest struct {
+	KodePermission string `json:"kode_permission"`
+}
+
+func (h *JenisAnggotaHandler) AssignPermission(c fiber.Ctx) error {
+	userID := c.Locals("user_id").(int)
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil || id <= 0 {
+		return response.Fail(c, 400, "INVALID_ID", "id tidak valid")
+	}
+
+	var req AssignPermissionRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.KodePermission == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "kode_permission wajib diisi")
+	}
+
+	// 1. Cek jenis anggota ada
+	if _, _, err := h.repo.FindByID(c.Context(), id); err != nil {
+		if errors.Is(err, repositories.ErrNotFound) {
+			return response.Fail(c, 404, "NOT_FOUND", "jenis anggota tidak ditemukan")
+		}
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	// 2. Cek permission ada di katalog
+	exists, err := h.repo.ExistsPermission(c.Context(), req.KodePermission)
+	if err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+	if !exists {
+		return response.Fail(c, 404, "PERMISSION_NOT_FOUND", "permission tidak ditemukan di katalog")
+	}
+
+	// 3. Cek belum di-assign
+	assigned, err := h.repo.ExistsAssignment(c.Context(), id, req.KodePermission)
+	if err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+	if assigned {
+		return response.Fail(c, 409, "ALREADY_ASSIGNED", "permission sudah di-assign ke jenis ini")
+	}
+
+	// 4. Insert
+	if err := h.repo.AssignPermission(c.Context(), id, req.KodePermission, userID); err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	// 5. Invalidate cache semua user dengan jenis ini
+	h.invalidateCacheForJenis(c, id)
+
+	// 6. Audit
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &userID,
+		Aksi:      "GRANT",
+		Entitas:   "jenis_anggota_permission",
+		IDEntitas: fmt.Sprintf("%d", id),
+		DataBaru: map[string]any{
+			"id_jenis_anggota": id,
+			"kode_permission":  req.KodePermission,
+		},
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
+
+	return response.Message(c, 200, "permission berhasil di-assign")
+}
+
+// ============================================================
+// T-918: DELETE /jenis-anggota/:id/permissions/:kode_permission
+// ============================================================
+
+func (h *JenisAnggotaHandler) RevokePermission(c fiber.Ctx) error {
+	userID := c.Locals("user_id").(int)
+	id, err := strconv.Atoi(c.Params("id"))
+	if err != nil || id <= 0 {
+		return response.Fail(c, 400, "INVALID_ID", "id tidak valid")
+	}
+	kode := c.Params("kode_permission")
+	if kode == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "kode_permission wajib diisi")
+	}
+
+	// 1. Cek assignment ada
+	assigned, err := h.repo.ExistsAssignment(c.Context(), id, kode)
+	if err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+	if !assigned {
+		return response.Fail(c, 404, "NOT_ASSIGNED", "permission tidak di-assign ke jenis ini")
+	}
+
+	// 2. Delete
+	if err := h.repo.RevokePermission(c.Context(), id, kode); err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+
+	// 3. Invalidate cache
+	h.invalidateCacheForJenis(c, id)
+
+	// 4. Audit
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID:    &userID,
+		Aksi:      "REVOKE",
+		Entitas:   "jenis_anggota_permission",
+		IDEntitas: fmt.Sprintf("%d", id),
+		DataLama: map[string]any{
+			"id_jenis_anggota": id,
+			"kode_permission":  kode,
+		},
+		IP:        c.IP(),
+		UserAgent: c.Get("User-Agent"),
+		Status:    "Sukses",
+	})
+
+	return response.Message(c, 200, "permission berhasil dicabut")
+}
+
+// ============================================================
+// Helper: invalidate cache
+// ============================================================
+
+func (h *JenisAnggotaHandler) invalidateCacheForJenis(c fiber.Ctx, idJenis int) {
+	ids, err := h.repo.InvalidatePermissionCacheForJenis(c.Context(), idJenis)
+	if err != nil {
+		return
+	}
+	for _, uid := range ids {
+		_ = h.permSvc.InvalidateCache(c.Context(), uid)
+	}
 }

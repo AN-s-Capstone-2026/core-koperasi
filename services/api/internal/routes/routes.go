@@ -134,9 +134,23 @@ func Register(
 	// ===== Jenis Anggota (auth + jenis_anggota.manage) =====
 	jenisAnggota := app.Group("/jenis-anggota",
 		middleware.AuthRequired(authSvc),
-		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
 	)
-	jenisAnggota.Post("/", jenisAnggotaHandler.Create)
-	jenisAnggota.Patch("/:id", jenisAnggotaHandler.Update)
-	jenisAnggota.Delete("/:id", jenisAnggotaHandler.Delete)
+	// Mutation CRUD: butuh jenis_anggota.manage
+	jenisAnggota.Post("/", middleware.RequirePermission(permSvc, "jenis_anggota.manage"), jenisAnggotaHandler.Create)
+	jenisAnggota.Patch("/:id", middleware.RequirePermission(permSvc, "jenis_anggota.manage"), jenisAnggotaHandler.Update)
+	jenisAnggota.Delete("/:id", middleware.RequirePermission(permSvc, "jenis_anggota.manage"), jenisAnggotaHandler.Delete)
+
+	// Permission management: view vs manage
+	jenisAnggota.Get("/:id/permissions",
+		middleware.RequirePermission(permSvc, "hak_akses.view"),
+		jenisAnggotaHandler.GetPermissions,
+	)
+	jenisAnggota.Post("/:id/permissions",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.AssignPermission,
+	)
+	jenisAnggota.Delete("/:id/permissions/:kode_permission",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.RevokePermission,
+	)
 }

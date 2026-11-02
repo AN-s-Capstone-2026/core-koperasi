@@ -126,3 +126,100 @@ func (r *JenisAnggotaRepository) SoftDelete(ctx context.Context, id int) error {
 	_, err := r.db.Exec(ctx, q, id)
 	return err
 }
+
+// ============================================================
+// T-916, T-917, T-918 — Permission Jenis Anggota
+// ============================================================
+
+type PermissionDTO struct {
+	KodePermission string `json:"kode_permission"`
+	Modul          string `json:"modul"`
+	Aksi           string `json:"aksi"`
+	Deskripsi      string `json:"deskripsi"`
+}
+
+// ListPermissions — list permission yang di-assign ke jenis anggota.
+func (r *JenisAnggotaRepository) ListPermissions(ctx context.Context, idJenis int) ([]PermissionDTO, error) {
+	q := `SELECT p.kode_permission, p.modul, p.aksi, p.deskripsi
+	      FROM jenis_anggota_permission jap
+	      JOIN permission p ON p.kode_permission = jap.kode_permission
+	      WHERE jap.id_jenis_anggota = $1
+	      ORDER BY p.modul, p.aksi`
+
+	rows, err := r.db.Query(ctx, q, idJenis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	result := []PermissionDTO{}
+	for rows.Next() {
+		var p PermissionDTO
+		if err := rows.Scan(&p.KodePermission, &p.Modul, &p.Aksi, &p.Deskripsi); err != nil {
+			return nil, err
+		}
+		result = append(result, p)
+	}
+	return result, rows.Err()
+}
+
+// ExistsPermission — cek permission ada di katalog.
+func (r *JenisAnggotaRepository) ExistsPermission(ctx context.Context, kode string) (bool, error) {
+	q := `SELECT EXISTS(SELECT 1 FROM permission WHERE kode_permission = $1)`
+	var exists bool
+	err := r.db.QueryRow(ctx, q, kode).Scan(&exists)
+	return exists, err
+}
+
+// ExistsAssignment — cek permission sudah di-assign ke jenis anggota.
+func (r *JenisAnggotaRepository) ExistsAssignment(ctx context.Context, idJenis int, kode string) (bool, error) {
+	q := `SELECT EXISTS(
+		SELECT 1 FROM jenis_anggota_permission
+		WHERE id_jenis_anggota = $1 AND kode_permission = $2
+	)`
+	var exists bool
+	err := r.db.QueryRow(ctx, q, idJenis, kode).Scan(&exists)
+	return exists, err
+}
+
+// AssignPermission — INSERT permission ke jenis anggota.
+func (r *JenisAnggotaRepository) AssignPermission(ctx context.Context, idJenis int, kode string, ditetapkanOleh int) error {
+	q := `INSERT INTO jenis_anggota_permission
+	      (id_jenis_anggota, kode_permission, ditetapkan_oleh, tanggal_ditetapkan)
+	      VALUES ($1, $2, $3, CURRENT_DATE)`
+	_, err := r.db.Exec(ctx, q, idJenis, kode, ditetapkanOleh)
+	return err
+}
+
+// RevokePermission — DELETE permission dari jenis anggota.
+func (r *JenisAnggotaRepository) RevokePermission(ctx context.Context, idJenis int, kode string) error {
+	q := `DELETE FROM jenis_anggota_permission
+	      WHERE id_jenis_anggota = $1 AND kode_permission = $2`
+	_, err := r.db.Exec(ctx, q, idJenis, kode)
+	return err
+}
+
+// InvalidatePermissionCacheForJenis — cari semua user dengan jenis anggota ini
+// yang perlu cache di-invalidate.
+func (r *JenisAnggotaRepository) InvalidatePermissionCacheForJenis(ctx context.Context, idJenis int) ([]int, error) {
+	q := `SELECT u.id_user
+	      FROM anggota a
+	      JOIN users u ON u.id_individu = a.id_individu
+	      WHERE a.id_jenis_anggota = $1 AND a.status_keanggotaan = 'Aktif'
+	        AND u.id_user IS NOT NULL`
+	rows, err := r.db.Query(ctx, q, idJenis)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ids []int
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}

@@ -17,6 +17,9 @@ func Register(
 	userHandler *handlers.UserHandler,
 	koperasiHandler *handlers.KoperasiHandler,
 	jabatanHandler *handlers.JabatanHandler,
+	jenisAnggotaHandler *handlers.JenisAnggotaHandler,
+	unitKerjaHandler *handlers.UnitKerjaHandler,
+	hakAksesHandler *handlers.HakAksesHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
@@ -28,6 +31,22 @@ func Register(
 	// Jabatan & struktural (public)
 	app.Get("/jabatan", jabatanHandler.GetJabatan)
 	app.Get("/struktural", jabatanHandler.GetStruktural)
+	app.Get("/jabatan-anggota", jabatanHandler.GetJabatanAnggota)
+	app.Get("/jabatan-anggota/:id_anggota/:id_jabatan", jabatanHandler.GetJabatanAnggotaDetail)
+
+	// Jenis anggota (public)
+	app.Get("/jenis-anggota", jenisAnggotaHandler.List)
+	app.Get("/jenis-anggota/:id", jenisAnggotaHandler.Get)
+
+	// Unit kerja (auth required — read-only)
+	app.Get("/unit-kerja", middleware.AuthRequired(authSvc), unitKerjaHandler.List)
+
+	// ===== Permissions (auth + hak_akses.view) =====
+	app.Get("/permissions",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "hak_akses.view"),
+		hakAksesHandler.ListPermissions,
+	)
 
 	// ===== Auth (publik) =====
 	auth := app.Group("/auth")
@@ -98,16 +117,105 @@ func Register(
 	// ===== User (butuh login) =====
 	me := app.Group("/me", middleware.AuthRequired(authSvc))
 	me.Get("/", userHandler.Me)
-	me.Post("/individu", userHandler.CreateIndividu)
-	me.Patch("/individu", userHandler.UpdateIndividu)
-	me.Post("/change-password", userHandler.ChangePassword)
+	me.Post("/individu",
+		userHandler.CreateIndividu,
+	)
+	me.Patch("/individu",
+		userHandler.UpdateIndividu,
+	)
+	me.Post("/change-password",
+		userHandler.ChangePassword,
+	)
 
 	// ===== Struktural (auth + struktural.manage) =====
 	struktural := app.Group("/struktural",
 		middleware.AuthRequired(authSvc),
 		middleware.RequirePermission(permSvc, "struktural.manage"),
 	)
-	struktural.Post("/", jabatanHandler.CreateStruktural)
-	struktural.Patch("/:id_jabatan", jabatanHandler.UpdateStruktural)
-	struktural.Delete("/:id_jabatan", jabatanHandler.DeleteStruktural)
+
+	struktural.Post("/",
+		jabatanHandler.CreateStruktural,
+	)
+	struktural.Patch("/:id_jabatan",
+		jabatanHandler.UpdateStruktural,
+	)
+	struktural.Delete("/:id_jabatan",
+		jabatanHandler.DeleteStruktural,
+	)
+
+	// ===== Jabatan Anggota (auth + jabatan_anggota.assign) =====
+	jabatanAnggota := app.Group("/jabatan-anggota",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "jabatan_anggota.assign"),
+	)
+
+	jabatanAnggota.Post("/",
+		jabatanHandler.CreateJabatanAnggota,
+	)
+	jabatanAnggota.Patch("/:id_anggota/:id_jabatan",
+		jabatanHandler.UpdateJabatanAnggota,
+	)
+	jabatanAnggota.Delete("/:id_anggota/:id_jabatan",
+		jabatanHandler.DeleteJabatanAnggota,
+	)
+
+	// ===== Jenis Anggota (auth + jenis_anggota.manage) =====
+	jenisAnggota := app.Group("/jenis-anggota",
+		middleware.AuthRequired(authSvc),
+	)
+
+	jenisAnggota.Post("/",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.Create,
+	)
+	jenisAnggota.Patch("/:id",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.Update,
+	)
+	jenisAnggota.Delete("/:id",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.Delete,
+	)
+	jenisAnggota.Get("/:id/permissions",
+		middleware.RequirePermission(permSvc, "hak_akses.view"),
+		jenisAnggotaHandler.GetPermissions,
+	)
+	jenisAnggota.Post("/:id/permissions",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.AssignPermission,
+	)
+	jenisAnggota.Delete("/:id/permissions/:kode_permission",
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+		jenisAnggotaHandler.RevokePermission,
+	)
+
+	// ===== Hak Akses Jabatan =====
+	hakAkses := app.Group("/hak-akses",
+		middleware.AuthRequired(authSvc),
+	)
+
+	hakAkses.Get("/jabatan",
+		middleware.RequirePermission(permSvc, "hak_akses.view"),
+		hakAksesHandler.ListJabatanPermission,
+	)
+	hakAkses.Post("/jabatan",
+		middleware.RequirePermission(permSvc, "hak_akses.manage"),
+		hakAksesHandler.AssignJabatanPermission,
+	)
+	hakAkses.Delete("/jabatan/:id_jabatan/:kode_permission",
+		middleware.RequirePermission(permSvc, "hak_akses.manage"),
+		hakAksesHandler.RevokeJabatanPermission,
+	)
+	hakAkses.Get("/user-istimewa",
+		middleware.RequirePermission(permSvc, "hak_akses.view"),
+		hakAksesHandler.ListHakUserIstimewa,
+	)
+	hakAkses.Post("/user-istimewa",
+		middleware.RequirePermission(permSvc, "hak_akses.manage"),
+		hakAksesHandler.CreateHakUserIstimewa,
+	)
+	hakAkses.Delete("/user-istimewa/:id_hak",
+		middleware.RequirePermission(permSvc, "hak_akses.manage"),
+		hakAksesHandler.RevokeHakUserIstimewa,
+	)
 }

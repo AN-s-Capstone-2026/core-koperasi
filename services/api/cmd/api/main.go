@@ -61,7 +61,7 @@ func main() {
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
 	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo)
 	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo, pool, keputusanSvc, permSvc, auditSvc)
-	jenisAnggotaHandler := handlers.NewJenisAnggotaHandler(jenisAnggotaRepo)
+	jenisAnggotaHandler := handlers.NewJenisAnggotaHandler(jenisAnggotaRepo, auditSvc)
 	unitKerjaHandler := handlers.NewUnitKerjaHandler(unitKerjaRepo)
 
 	// Fiber app

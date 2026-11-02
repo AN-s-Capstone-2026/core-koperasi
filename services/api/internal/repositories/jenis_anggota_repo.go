@@ -71,3 +71,58 @@ func (r *JenisAnggotaRepository) FindByID(ctx context.Context, id int) (*JenisAn
 	}
 	return &j, jumlah, nil
 }
+
+// ExistsByNama — cek nama_jenis sudah ada (per koperasi).
+// excludeID > 0 = skip ID ini (untuk update).
+func (r *JenisAnggotaRepository) ExistsByNama(ctx context.Context, nama string, excludeID int) (bool, error) {
+	var q string
+	var args []any
+	if excludeID > 0 {
+		q = `SELECT EXISTS(SELECT 1 FROM jenis_anggota WHERE id_koperasi = 1 AND LOWER(nama_jenis) = LOWER($1) AND id_jenis_anggota != $2)`
+		args = []any{nama, excludeID}
+	} else {
+		q = `SELECT EXISTS(SELECT 1 FROM jenis_anggota WHERE id_koperasi = 1 AND LOWER(nama_jenis) = LOWER($1))`
+		args = []any{nama}
+	}
+	var exists bool
+	err := r.db.QueryRow(ctx, q, args...).Scan(&exists)
+	return exists, err
+}
+
+// CountActiveAnggota — hitung anggota aktif dengan jenis ini.
+func (r *JenisAnggotaRepository) CountActiveAnggota(ctx context.Context, idJenis int) (int, error) {
+	q := `SELECT COUNT(*) FROM anggota WHERE id_jenis_anggota = $1 AND status_keanggotaan = 'Aktif'`
+	var count int
+	err := r.db.QueryRow(ctx, q, idJenis).Scan(&count)
+	return count, err
+}
+
+// Create — INSERT jenis anggota baru.
+func (r *JenisAnggotaRepository) Create(ctx context.Context, nama string, deskripsi *string, urutan int) (int, error) {
+	q := `INSERT INTO jenis_anggota (id_koperasi, nama_jenis, deskripsi, urutan, status)
+	      VALUES (1, $1, $2, $3, 'Aktif')
+	      RETURNING id_jenis_anggota`
+	var id int
+	err := r.db.QueryRow(ctx, q, nama, deskripsi, urutan).Scan(&id)
+	return id, err
+}
+
+// Update — UPDATE partial.
+func (r *JenisAnggotaRepository) Update(ctx context.Context, id int, nama, deskripsi *string, urutan *int, status *string) error {
+	q := `UPDATE jenis_anggota SET
+	      nama_jenis = COALESCE($1, nama_jenis),
+	      deskripsi = COALESCE($2, deskripsi),
+	      urutan = COALESCE($3, urutan),
+	      status = COALESCE($4, status),
+	      updated_at = NOW()
+	      WHERE id_jenis_anggota = $5`
+	_, err := r.db.Exec(ctx, q, nama, deskripsi, urutan, status, id)
+	return err
+}
+
+// SoftDelete — set status='Nonaktif'.
+func (r *JenisAnggotaRepository) SoftDelete(ctx context.Context, id int) error {
+	q := `UPDATE jenis_anggota SET status = 'Nonaktif', updated_at = NOW() WHERE id_jenis_anggota = $1`
+	_, err := r.db.Exec(ctx, q, id)
+	return err
+}

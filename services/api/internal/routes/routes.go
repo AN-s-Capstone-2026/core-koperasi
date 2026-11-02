@@ -130,4 +130,13 @@ func Register(
 	jabatanAnggota.Post("/", jabatanHandler.CreateJabatanAnggota)
 	jabatanAnggota.Patch("/:id_anggota/:id_jabatan", jabatanHandler.UpdateJabatanAnggota)
 	jabatanAnggota.Delete("/:id_anggota/:id_jabatan", jabatanHandler.DeleteJabatanAnggota)
+
+	// ===== Jenis Anggota (auth + jenis_anggota.manage) =====
+	jenisAnggota := app.Group("/jenis-anggota",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "jenis_anggota.manage"),
+	)
+	jenisAnggota.Post("/", jenisAnggotaHandler.Create)
+	jenisAnggota.Patch("/:id", jenisAnggotaHandler.Update)
+	jenisAnggota.Delete("/:id", jenisAnggotaHandler.Delete)
 }

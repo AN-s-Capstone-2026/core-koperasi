@@ -6,6 +6,9 @@ services:
     container_name: koperasi-postgres
     env_file:
       - .env
+    environment:
+      - TZ=Asia/Jakarta
+      - PGTZ=Asia/Jakarta
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts:/docker-entrypoint-initdb.d:z

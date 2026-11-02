@@ -46,6 +46,7 @@ func main() {
 	koperasiRepo := repositories.NewKoperasiRepository(pool)
 	jenisAnggotaRepo := repositories.NewJenisAnggotaRepository(pool)
 	unitKerjaRepo := repositories.NewUnitKerjaRepository(pool)
+	hakAksesRepo := repositories.NewHakAksesRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
@@ -63,6 +64,7 @@ func main() {
 	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo, pool, keputusanSvc, permSvc, auditSvc)
 	jenisAnggotaHandler := handlers.NewJenisAnggotaHandler(jenisAnggotaRepo, permSvc, auditSvc)
 	unitKerjaHandler := handlers.NewUnitKerjaHandler(unitKerjaRepo)
+	hakAksesHandler := handlers.NewHakAksesHandler(hakAksesRepo, jabatanRepo, permSvc, auditSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -91,7 +93,7 @@ func main() {
 	routes.Register(
 		app, authHandler, userHandler,
 		koperasiHandler, jabatanHandler,
-    	jenisAnggotaHandler, unitKerjaHandler,
+    	jenisAnggotaHandler, unitKerjaHandler, hakAksesHandler,
      	authSvc, permSvc, rdb,
 	)
 	// Signal & listen

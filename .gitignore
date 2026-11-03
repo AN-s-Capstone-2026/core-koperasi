@@ -58,6 +58,8 @@ backups/
 !scripts/01-init-db.sql
 !scripts/02-seed.sql
 !scripts/03-bootstrap-admin.sql
+!scripts/04-pendaftaran-aktif-index.sql
+!scripts/05-anggota-unit-kerja.sql
 # ============================================
 # SSL / Certificates
 # ============================================

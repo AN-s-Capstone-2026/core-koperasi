@@ -53,3 +53,29 @@ func (r *KoperasiRepository) FindPublic(ctx context.Context) (*KoperasiPublic, e
 	}
 	return &k, nil
 }
+
+// ============================================================
+// T-929: PATCH /koperasi
+// ============================================================
+
+// UpdateKoperasi — partial update field non-sensitif.
+// Field sensitif (npwp, no_badan_hukum, nomor_rekening, nama_bank) TIDAK diizinkan.
+func (r *KoperasiRepository) UpdateKoperasi(ctx context.Context,
+	nama, jenis, kota, kecamatan, desa, rtRw, telpon, email *string,
+	koordX, koordY *float64) error {
+	q := `UPDATE koperasi SET
+	      nama_koperasi = COALESCE($1, nama_koperasi),
+	      jenis = COALESCE($2, jenis),
+	      kota = COALESCE($3, kota),
+	      kecamatan = COALESCE($4, kecamatan),
+	      desa = COALESCE($5, desa),
+	      rt_rw = COALESCE($6, rt_rw),
+	      nomor_telpon = COALESCE($7, nomor_telpon),
+	      email = COALESCE($8, email),
+	      koordinat_x = COALESCE($9, koordinat_x),
+	      koordinat_y = COALESCE($10, koordinat_y),
+	      updated_at = NOW()
+	      WHERE id_koperasi = 1`
+	_, err := r.db.Exec(ctx, q, nama, jenis, kota, kecamatan, desa, rtRw, telpon, email, koordX, koordY)
+	return err
+}

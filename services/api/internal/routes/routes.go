@@ -20,6 +20,12 @@ func Register(
 	jenisAnggotaHandler *handlers.JenisAnggotaHandler,
 	unitKerjaHandler *handlers.UnitKerjaHandler,
 	hakAksesHandler *handlers.HakAksesHandler,
+	dokumenHandler *handlers.DokumenHandler,
+	pendaftaranHandler *handlers.PendaftaranHandler,
+	anggotaHandler *handlers.AnggotaHandler,
+	pengelolaHandler *handlers.PengelolaHandler,
+	adminUserHandler *handlers.AdminUserHandler,
+	auditLogHandler *handlers.AuditLogHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
@@ -27,6 +33,11 @@ func Register(
 
 	// Koperasi (public)
 	app.Get("/koperasi", koperasiHandler.Get)
+	app.Patch("/koperasi",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "koperasi.update"),
+		koperasiHandler.Update,
+	)
 
 	// Jabatan & struktural (public)
 	app.Get("/jabatan", jabatanHandler.GetJabatan)
@@ -109,7 +120,6 @@ func Register(
 		authHandler.ResetPassword,
 	)
 
-
 	// ===== Auth (butuh login) =====
 	authProtected := app.Group("/auth", middleware.AuthRequired(authSvc))
 	authProtected.Post("/logout", authHandler.Logout)
@@ -123,6 +133,7 @@ func Register(
 	me.Patch("/individu",
 		userHandler.UpdateIndividu,
 	)
+	me.Get("/anggota", anggotaHandler.Me)
 	me.Post("/change-password",
 		userHandler.ChangePassword,
 	)
@@ -206,6 +217,18 @@ func Register(
 		middleware.RequirePermission(permSvc, "hak_akses.manage"),
 		hakAksesHandler.RevokeJabatanPermission,
 	)
+	hakAkses.Get("/pengelola",
+		middleware.RequirePermission(permSvc, "hak_akses.view"),
+		hakAksesHandler.ListPengelolaPermission,
+	)
+	hakAkses.Post("/pengelola",
+		middleware.RequirePermission(permSvc, "hak_akses.manage"),
+		hakAksesHandler.AssignPengelolaPermission,
+	)
+	hakAkses.Delete("/pengelola/:id_karyawan/:kode_permission",
+		middleware.RequirePermission(permSvc, "hak_akses.manage"),
+		hakAksesHandler.RevokePengelolaPermission,
+	)
 	hakAkses.Get("/user-istimewa",
 		middleware.RequirePermission(permSvc, "hak_akses.view"),
 		hakAksesHandler.ListHakUserIstimewa,
@@ -218,4 +241,108 @@ func Register(
 		middleware.RequirePermission(permSvc, "hak_akses.manage"),
 		hakAksesHandler.RevokeHakUserIstimewa,
 	)
+
+	// ===== Dokumen (butuh login) =====
+	dokumen := app.Group("/dokumen", middleware.AuthRequired(authSvc))
+	dokumen.Post("/upload", dokumenHandler.Upload)
+	dokumen.Get("/", dokumenHandler.List)
+	dokumen.Get("/:id", dokumenHandler.Get)
+	dokumen.Delete("/:id", dokumenHandler.Delete)
+	dokumen.Post("/:id/verify",
+		middleware.RequirePermission(permSvc, "dokumen.verify"),
+		dokumenHandler.Verify,
+	)
+
+	// ===== Pendaftaran anggota =====
+	pendaftaran := app.Group("/pendaftaran-anggota", middleware.AuthRequired(authSvc))
+	pendaftaran.Post("/", pendaftaranHandler.Create)
+	pendaftaran.Get("/", pendaftaranHandler.List)
+	pendaftaran.Get("/:id", pendaftaranHandler.Get)
+	pendaftaran.Post("/:id/submit", pendaftaranHandler.Submit)
+	pendaftaran.Patch("/:id/status",
+		middleware.RequirePermission(permSvc, "pendaftaran.review"),
+		pendaftaranHandler.MoveToReview,
+	)
+	pendaftaran.Post("/:id/setujui",
+		middleware.RequirePermission(permSvc, "pendaftaran.review"),
+		pendaftaranHandler.Approve,
+	)
+	pendaftaran.Post("/:id/tolak",
+		middleware.RequirePermission(permSvc, "pendaftaran.review"),
+		pendaftaranHandler.Reject,
+	)
+	pendaftaran.Delete("/:id", pendaftaranHandler.Delete)
+	pendaftaran.Get("/:id/riwayat",
+		middleware.RequirePermission(permSvc, "pendaftaran.review"),
+		pendaftaranHandler.History,
+	)
+
+	// ===== Anggota =====
+	anggota := app.Group("/anggota", middleware.AuthRequired(authSvc))
+	anggota.Get("/",
+		middleware.RequirePermission(permSvc, "anggota.view.all"),
+		anggotaHandler.List,
+	)
+	anggota.Get("/:id/riwayat",
+		middleware.RequirePermission(permSvc, "anggota.view.all"),
+		anggotaHandler.History,
+	)
+	anggota.Get("/:id",
+		middleware.RequirePermission(permSvc, "anggota.view.all"),
+		anggotaHandler.Get,
+	)
+	anggota.Patch("/:id",
+		middleware.RequirePermission(permSvc, "anggota.manage"),
+		anggotaHandler.Update,
+	)
+	anggota.Delete("/:id",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		anggotaHandler.Remove,
+	)
+
+	// ===== Pengelola =====
+	pengelola := app.Group("/pengelola", middleware.AuthRequired(authSvc))
+	pengelola.Get("/",
+		middleware.RequirePermission(permSvc, "pengelola.view.all"),
+		pengelolaHandler.List,
+	)
+	pengelola.Get("/:id",
+		middleware.RequirePermission(permSvc, "pengelola.view.all"),
+		pengelolaHandler.Get,
+	)
+	pengelola.Post("/",
+		middleware.RequirePermission(permSvc, "pengelola.manage"),
+		pengelolaHandler.Create,
+	)
+	pengelola.Patch("/:id",
+		middleware.RequirePermission(permSvc, "pengelola.manage"),
+		pengelolaHandler.Update,
+	)
+	pengelola.Delete("/:id",
+		middleware.RequirePermission(permSvc, "pengelola.manage"),
+		pengelolaHandler.Delete,
+	)
+
+	// ===== Admin User Management =====
+	users := app.Group("/users", middleware.AuthRequired(authSvc))
+	users.Get("/",
+		middleware.RequirePermission(permSvc, "user.view.all"),
+		adminUserHandler.List,
+	)
+	users.Get("/:id",
+		middleware.RequirePermission(permSvc, "user.view.all"),
+		adminUserHandler.Get,
+	)
+	users.Patch("/:id",
+		middleware.RequirePermission(permSvc, "user.manage"),
+		adminUserHandler.Update,
+	)
+
+	// ===== Audit Log =====
+	auditLog := app.Group("/audit-log",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "audit_log.view"),
+	)
+	auditLog.Get("/", auditLogHandler.List)
+	auditLog.Get("/:id", auditLogHandler.Get)
 }

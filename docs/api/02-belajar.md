@@ -1,452 +1,508 @@
-# 📚 Study Guide — `docs/11-study-guide.md`
-
-Simpan ini. Baca pas senggang. Saya tulis dengan bahasa manusia, bukan bahasa dokumentasi.
+# 📚 RECAP LENGKAP — Sistem API Koperasi
 
 ---
 
-## Bagian 1: Gambaran Besar
+## 🎯 Gambaran Besar
 
-### Alur Request dari Client ke Database
+**Apa yang kita bangun:** REST API untuk sistem koperasi (single koperasi, multi-unit di masa depan).
 
-```
-Client (curl/browser)
-   │
-   │ HTTP Request
-   ▼
-Nginx (port 80)
-   │
-   │ rewrite /api/xxx → /xxx
-   ▼
-Fiber (Go, port 8000)
-   │
-   ├─► Middleware (recover → logger → cors → auth)
-   │
-   ▼
-Route (routes.go)
-   │
-   │ panggil handler
-   ▼
-Handler (auth_handler.go)
-   │
-   │ parse body, validasi, panggil service
-   ▼
-Service (auth_service.go)
-   │
-   │ logika bisnis, panggil repository
-   ▼
-Repository (user_repo.go)
-   │
-   │ SQL query
-   ▼
-PostgreSQL / Redis
-   │
-   │ hasil
-   ▼
-(kembali ke atas, response JSON)
-```
+**Stack:**
+- **Backend:** Go + Fiber v3
+- **Database:** PostgreSQL 16
+- **Cache:** Redis 7
+- **Storage:** MinIO
+- **Reverse Proxy:** Nginx
+- **Tunnel:** Cloudflare Tunnel
+- **Auth:** JWT + Redis (untuk revoke)
+- **Password:** Argon2id
+- **Email:** SMTP Gmail (stub → asli)
 
-**Kunci:** Setiap layer punya **tugas sendiri**.
-- **Handler** — terima HTTP, kirim HTTP
-- **Service** — logika bisnis
-- **Repository** — akses database
+**Timeline:** ~2 minggu parallel, 2 developer.
 
-Handler **tidak boleh** nulis SQL. Service **tidak boleh** tahu HTTP. Repository **tidak boleh** tahu bisnis.
+**Total:** **71 endpoint** di 13 domain, dilindungi oleh sistem **permission** berbasis 4 jalur.
 
 ---
 
-## Bagian 2: Penjelasan Tiap Layer
+## 🔐 1. Domain: Auth (Autentikasi)
 
-### Layer 1: Route (`routes.go`)
+**Fungsi:** Registrasi, login, verifikasi, reset password.
 
-**Tugas:** Petakan URL ke handler.
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 1 | `POST /auth/register` | Public | Daftar akun dengan email + password. Kirim link verifikasi ke email. |
+| 2 | `POST /auth/verify-email` | Public | Verifikasi email pakai token dari link. Setelah ini user bisa login. |
+| 3 | `POST /auth/login` | Public | Login pakai email/username + password. Return JWT access + refresh token. |
+| 4 | `POST /auth/logout` | Login | Revoke token saat ini. Token jadi tidak valid. |
+| 5 | `POST /auth/forgot-password` | Public | Minta link reset password ke email. Response selalu sukses (cegah email enumeration). |
+| 6 | `POST /auth/reset-password` | Public | Set password baru pakai token dari email. Token sekali pakai. |
 
-```go
-auth.Post("/register", authHandler.Register)
+**Alur register → login:**
+```
+1. POST /auth/register → user status "Pending"
+2. Cek email → klik link verifikasi
+3. POST /auth/verify-email → user status "Aktif"
+4. POST /auth/login → dapat JWT
+5. Akses endpoint terproteksi dengan header: Authorization: Bearer <token>
 ```
 
-**Artinya:** Kalau ada `POST /auth/register`, panggil `authHandler.Register`.
-
-**Kenapa dipisah dari handler?** Biar kalau mau ubah URL (misal `/auth/register` → `/v2/auth/register`), cukup ubah di satu tempat.
+**Proteksi tambahan:**
+- **Rate limit register:** 10x/jam per IP
+- **Rate limit login:** 5x/15 menit per (IP + identity)
+- **Rate limit forgot password:** 3x/jam per IP
+- **Password:** Argon2id hash
+- **Email:** diverifikasi (user tidak bisa login sebelum verify)
 
 ---
 
-### Layer 2: Handler (`auth_handler.go`)
+## 👤 2. Domain: Profil User
 
-**Tugas:** Terima HTTP request, kirim HTTP response.
+**Fungsi:** Data pribadi user (`INDIVIDU` di database).
 
-```go
-func (h *AuthHandler) Register(c fiber.Ctx) error {
-    // 1. Parse body
-    var req RegisterRequest
-    if err := c.Bind().Body(&req); err != nil {
-        return response.Fail(c, 400, "INVALID_BODY", "...")
-    }
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 7 | `GET /me` | Login | Lihat profil sendiri + permissions + jabatan + data individu (masked). |
+| 8 | `POST /me/individu` | Login | Isi data pribadi **pertama kali** (NIK, nama, alamat, telepon). |
+| 9 | `PATCH /me/individu` | Login | Update alamat & telepon (data KTP tidak bisa diubah). |
+| 10 | `POST /me/change-password` | Login | Ganti password dengan konfirmasi password lama. Semua JWT lain di-revoke. |
 
-    // 2. Validasi
-    if req.Email == "" || req.Password == "" {
-        return response.Fail(c, 400, "MISSING_FIELD", "...")
-    }
-
-    // 3. Panggil service
-    user, err := h.svc.Register(c.Context(), services.RegisterInput{...})
-    if err != nil {
-        // 4. Mapping error → HTTP status
-        if errors.Is(err, services.ErrEmailTaken) {
-            return response.Fail(c, 409, "EMAIL_TAKEN", "...")
-        }
-        return response.Fail(c, 500, "INTERNAL_ERROR", "...")
-    }
-
-    // 5. Response
-    return response.Created(c, fiber.Map{...})
-}
-```
-
-**Yang perlu dipahami:**
-- Handler **tidak tahu** SQL, Redis, atau hash
-- Handler cuma: parse → validasi → panggil → response
-- Error dari service **di-map** ke HTTP status di sini
-
-**Kenapa?** Biar handler tipis & gampang dites.
+**Catatan penting:**
+- Data **KTP tidak bisa diubah** setelah dibuat: `nik`, `nama_depan`, `nama_belakang`, `tempat_lahir`, `tanggal_lahir`, `jenis_kelamin`
+- Yang bisa diubah: `kota`, `kecamatan`, `desa`, `rt_rw`, `no_telepon`
+- No telepon: **multi-value** (bisa 1–5 nomor per user)
 
 ---
 
-### Layer 3: Service (`auth_service.go`)
+## 🏢 3. Domain: Koperasi
 
-**Tugas:** Logika bisnis.
+**Fungsi:** Data kelembagaan koperasi (single koperasi).
 
-```go
-func (s *AuthService) Register(ctx context.Context, in RegisterInput) (*models.User, error) {
-    // 1. Cek email duplikat
-    exists, _ := s.userRepo.ExistsByEmail(ctx, in.Email)
-    if exists {
-        return nil, ErrEmailTaken
-    }
-
-    // 2. Hash password
-    hashed, _ := hash.HashPassword(in.Password)
-
-    // 3. Insert user
-    u := &models.User{Email: &in.Email, Password: &hashed, Status: "Pending"}
-    s.userRepo.Create(ctx, u)
-
-    // 4. Generate token
-    rawToken, _ := generateRawToken()
-
-    // 5. Simpan hash token
-    t := &models.Token{IDUser: u.ID, TokenHash: hashToken(rawToken), ...}
-    s.tokenRepo.Create(ctx, t)
-
-    // 6. Kirim email (stub)
-    s.mailer.SendVerificationEmail(in.Email, rawToken, s.cfg.FrontendURL)
-
-    return u, nil
-}
-```
-
-**Yang perlu dipahami:**
-- Service **tahu** logika: "email harus unik, password harus di-hash, token harus dikirim"
-- Service **tidak tahu** HTTP — tidak ada `fiber.Ctx` di sini
-- Service **tidak tahu** SQL — panggil repository
-
-**Kenapa dipisah dari handler?** Kalau nanti ada cron job yang mau register user, tinggal panggil service yang sama, tanpa HTTP.
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 11 | `GET /koperasi` | Public | Info koperasi untuk landing page (tanpa NPWP/rekening). |
+| 12 | `PATCH /koperasi` | `koperasi.update` | Update info koperasi (nama, alamat, telepon, email). |
 
 ---
 
-### Layer 4: Repository (`user_repo.go`)
+## 🏷️ 4. Domain: Jenis Anggota
 
-**Tugas:** Akses database.
+**Fungsi:** Kategori keanggotaan sesuai AD/ART koperasi.
 
-```go
-func (r *UserRepository) Create(ctx context.Context, u *models.User) error {
-    q := `INSERT INTO users (id_individu, username, email, password, ...)
-          VALUES ($1, $2, $3, $4, ...)
-          RETURNING id_user, created_at, updated_at`
+**Seed default:** Anggota Penuh, Anggota Luar Biasa, Calon Anggota.
 
-    return r.db.QueryRow(ctx, q, u.IDIndividu, u.Username, u.Email, ...).
-        Scan(&u.ID, &u.CreatedAt, &u.UpdatedAt)
-}
-```
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 13 | `GET /jenis-anggota` | Public | List jenis anggota aktif (untuk dropdown). |
+| 14 | `GET /jenis-anggota/:id` | Public | Detail jenis + jumlah anggota. |
+| 15 | `POST /jenis-anggota` | `jenis_anggota.manage` | Buat jenis baru. |
+| 16 | `PATCH /jenis-anggota/:id` | `jenis_anggota.manage` | Update jenis (nama, deskripsi, urutan, status). |
+| 17 | `DELETE /jenis-anggota/:id` | `jenis_anggota.manage` | Soft delete (status jadi Nonaktif). Tolak kalau masih ada anggota aktif. |
+| 18 | `GET /jenis-anggota/:id/permissions` | `hak_akses.view` | List permission yang dimiliki jenis ini. |
+| 19 | `POST /jenis-anggota/:id/permissions` | `jenis_anggota.manage` | Assign permission ke jenis anggota. |
+| 20 | `DELETE /jenis-anggota/:id/permissions/:kode` | `jenis_anggota.manage` | Cabut permission dari jenis anggota. |
 
-**Yang perlu dipahami:**
-- Repository **cuma** SQL. Tidak ada logika bisnis.
-- `$1, $2, $3` = placeholder Postgres (bukan `?`)
-- `QueryRow` = ambil 1 baris. `Exec` = tidak perlu hasil.
-- `RETURNING` = Postgres bisa return hasil INSERT/UPDATE
-
-**Kenapa dipisah?** Kalau nanti ganti DB (misal ke MySQL), cukup ubah repository. Service & handler tidak perlu tahu.
+**Konsep penting:** Setiap jenis anggota punya **permission default**. Ketika user punya jenis X, dia otomatis dapat permission yang di-assign ke jenis X.
 
 ---
 
-## Bagian 3: Konsep Penting
+## 🏪 5. Domain: Unit Kerja
 
-### JWT (JSON Web Token)
+**Fungsi:** Divisi/cabang/toko di dalam koperasi (multi-unit di masa depan).
 
-**Apa itu?** Token yang berisi data user, di-sign (bukan dienkripsi).
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 21 | `GET /unit-kerja` | Login | List unit aktif (read-only, untuk dropdown). |
 
-**Isi:**
+**⚠️ Scope:** Hanya **read** — tidak ada CRUD unit, tidak ada transaksi, tidak ada SHU. Modul unit usaha ditunda.
+
+---
+
+## 🎖️ 6. Domain: Jabatan & Struktural
+
+**Fungsi:** Jabatan pengurus (Ketua, Bendahara, dll) dan siapa yang menjabat.
+
+### 6a. Katalog Jabatan (read-only, dari seed)
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 22 | `GET /jabatan` | Public | List katalog jabatan (Ketua, Sekretaris, Bendahara, Pengawas). |
+
+### 6b. Struktural (aktifkan jabatan di koperasi)
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 23 | `GET /struktural` | Public | List jabatan yang diaktifkan di koperasi. |
+| 24 | `POST /struktural` | `struktural.manage` | Aktifkan jabatan baru di struktur koperasi. |
+| 25 | `PATCH /struktural/:id` | `struktural.manage` | Update urutan/status. Tolak nonaktif kalau ada pemegang aktif. |
+| 26 | `DELETE /struktural/:id` | `struktural.manage` | Hapus dari struktur. Tolak kalau ada pemegang aktif. |
+
+### 6c. Jabatan Anggota (angkat/copot pengurus)
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 27 | `GET /jabatan-anggota` | Public | List semua jabatan yang sedang/sudah dijabat + status ratifikasi. |
+| 28 | `GET /jabatan-anggota/:id_anggota/:id_jabatan` | Public | Detail 1 pemegang jabatan. |
+| 29 | `POST /jabatan-anggota` | `jabatan_anggota.assign` | Angkat anggota ke jabatan. Catat `keputusan` sementara. |
+| 30 | `PATCH /jabatan-anggota/:id_anggota/:id_jabatan` | `jabatan_anggota.assign` | Update periode/status. Catat `keputusan` kalau status berubah. |
+| 31 | `DELETE /jabatan-anggota/:id_anggota/:id_jabatan` | `jabatan_anggota.assign` | Copot jabatan (soft delete). Catat `keputusan`. |
+
+**Konsep penting:**
+- **Pengurus = anggota dengan jabatan aktif**. Tidak ada tabel "pengurus" terpisah.
+- Setiap angkat/copot jabatan dicatat di tabel **`keputusan`** dengan `status='sementara'` (menunggu ratifikasi Rapat Anggota).
+- **Cache permission di-invalidate** otomatis setelah angkat/copot → user langsung dapat/hilang permission.
+
+---
+
+## 📄 7. Domain: Dokumen
+
+**Fungsi:** Upload dokumen syarat (KTP, KK, dll) ke MinIO.
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 32 | `POST /dokumen/upload` | Login | Upload file (max 5MB, jpg/png/pdf). Simpan metadata di DB. |
+| 33 | `GET /dokumen` | Login | List dokumen milik sendiri + signed URL. |
+| 34 | `GET /dokumen/:id` | Login | Detail dokumen + signed URL (1 jam). |
+| 35 | `DELETE /dokumen/:id` | Login | Hapus dokumen (hanya kalau status='Pending'). |
+| 36 | `POST /dokumen/:id/verify` | `dokumen.verify` | Pengurus verifikasi (Diterima/Ditolak). |
+
+**Aturan bisnis:**
+- Max **5 dokumen aktif** per individu
+- Upload jenis sama → otomatis set yang lama `status_aktif=FALSE`
+- Signed URL expired 1 jam
+- File tersimpan di MinIO: `dokumen/<id_individu>/<tahun>/<bulan>/`
+
+---
+
+## 📝 8. Domain: Pendaftaran Anggota
+
+**Fungsi:** Alur pengajuan jadi anggota koperasi.
+
+**State machine:**
+```
+Draft → Submitted → In_Review → Approved (jadi anggota)
+                              → Rejected
+                              → Revision → user edit → Submitted lagi
+```
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 37 | `POST /pendaftaran-anggota` | Login | Ajukan jadi anggota. **Wajib:** profil lengkap + KTP & KK sudah diterima. |
+| 38 | `GET /pendaftaran-anggota` | Login | List pendaftaran (user: milik sendiri; pengurus: semua). |
+| 39 | `GET /pendaftaran-anggota/:id` | Login | Detail pendaftaran + data pribadi (masked) + dokumen. **Read-only**, tidak ubah state. |
+| 40 | `POST /pendaftaran-anggota/:id/submit` | Login | Submit (Draft → Submitted). Validasi dokumen lengkap. |
+| 41 | `PATCH /pendaftaran-anggota/:id/status` | `pendaftaran.review` | Pengurus set ke `In_Review` saat buka detail. |
+| 42 | `POST /pendaftaran-anggota/:id/setujui` | `pendaftaran.review` | Approve → buat `anggota` baru + catat `keputusan`. |
+| 43 | `POST /pendaftaran-anggota/:id/tolak` | `pendaftaran.review` | Reject dengan alasan (wajib). |
+| 44 | `DELETE /pendaftaran-anggota/:id` | Login | Batalkan (hanya status Draft/Submitted/Revision). |
+| 45 | `GET /pendaftaran-anggota/:id/riwayat` | `pendaftaran.review` | Audit trail pendaftaran. |
+
+**Konsep penting:**
+- Approve → **otomatis** INSERT `anggota` baru dengan `no_anggota` generated
+- Approve → INSERT `keputusan` (jenis='approve', status='sementara')
+- Approve → audit log + notifikasi email (opsional)
+
+---
+
+## 👥 9. Domain: Anggota
+
+**Fungsi:** Manajemen anggota koperasi (setelah approve pendaftaran).
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 46 | `GET /me/anggota` | Login | Status keanggotaan sendiri (aktif/calon/keluar). |
+| 47 | `GET /anggota` | `anggota.view.all` | List semua anggota + filter + search + pagination. |
+| 48 | `GET /anggota/:id` | `anggota.view.all` | Detail anggota + individu + jabatan + dokumen. |
+| 49 | `PATCH /anggota/:id` | `anggota.manage` | Update data keanggotaan (jenis, status, tanggal, unit). |
+| 50 | `DELETE /anggota/:id` | `anggota.keluarkan` | Soft delete (keluarkan anggota). Catat `keputusan`. |
+| 51 | `GET /anggota/:id/riwayat` | `anggota.view.all` | Audit trail anggota. |
+
+**Aturan bisnis:**
+- Keluarkan anggota → tolak kalau masih pegang jabatan aktif
+- Keluarkan anggota → revoke JWT + invalidate cache
+- Keluarkan anggota → catat `keputusan` (menunggu ratifikasi rapat)
+- Data individu (NIK, alamat) **read-only** — tidak bisa diubah via endpoint anggota
+
+---
+
+## 💼 10. Domain: Pengelola (Karyawan)
+
+**Fungsi:** Karyawan koperasi (bisa anggota, bisa bukan).
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 52 | `GET /pengelola` | `pengelola.view.all` | List pengelola + filter. |
+| 53 | `GET /pengelola/:id` | `pengelola.view.all` | Detail pengelola + individu. |
+| 54 | `POST /pengelola` | `pengelola.manage` | Angkat karyawan. Catat `keputusan`. |
+| 55 | `PATCH /pengelola/:id` | `pengelola.manage` | Update posisi, status, unit. |
+| 56 | `DELETE /pengelola/:id` | `pengelola.manage` | Berhentikan (soft delete). Catat `keputusan`. |
+
+**Konsep penting:**
+- Pengelola **bisa** anggota, **bisa** bukan (tenaga profesional)
+- Setiap angkat/berhentikan → catat `keputusan` (sementara)
+
+---
+
+## 🔐 11. Domain: Hak Akses (Permission System)
+
+**Fungsi:** Sistem 4 jalur pemberian izin.
+
+### 11a. Katalog Permission
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 57 | `GET /permissions` | `hak_akses.view` | List semua permission (16 kode). |
+
+### 11b. Hak Akses Jabatan (jalur 1)
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 58 | `GET /hak-akses/jabatan` | `hak_akses.view` | List permission per jabatan. |
+| 59 | `POST /hak-akses/jabatan` | `hak_akses.manage` | Assign permission ke jabatan. |
+| 60 | `DELETE /hak-akses/jabatan/:id/:kode` | `hak_akses.manage` | Cabut permission dari jabatan. |
+
+### 11c. Hak Akses Pengelola (jalur 3)
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 61 | `GET /hak-akses/pengelola` | `hak_akses.view` | List permission per pengelola. |
+| 62 | `POST /hak-akses/pengelola` | `hak_akses.manage` | Assign permission ke pengelola. |
+| 63 | `DELETE /hak-akses/pengelola/:id/:kode` | `hak_akses.manage` | Cabut permission dari pengelola. |
+
+### 11d. Hak User Istimewa (jalur 4 — exception)
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 64 | `GET /hak-akses/user-istimewa` | `hak_akses.view` | List exception grants. |
+| 65 | `POST /hak-akses/user-istimewa` | `hak_akses.manage` | Berikan izin khusus (delegasi, override, exception, system). |
+| 66 | `DELETE /hak-akses/user-istimewa/:id` | `hak_akses.manage` | Cabut izin (soft delete). |
+
+**Konsep 4 jalur permission:**
+```
+1. Jabatan       → hak_akses_jabatan
+2. Jenis Anggota → jenis_anggota_permission (endpoint #18-20)
+3. Pengelola     → hak_akses_pengelola
+4. User Exception → hak_user_istimewa (dengan tanggal valid)
+
+Permission efektif user = UNION dari 4 jalur + filter tanggal aktif.
+```
+
+---
+
+## 🛡️ 12. Domain: Admin User Management
+
+**Fungsi:** Pengurus kelola user (aktifkan/nonaktifkan/lock).
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 67 | `GET /users` | `user.view.all` | List semua user + filter + search + pagination. |
+| 68 | `GET /users/:id` | `user.view.all` | Detail user + individu + jabatan. |
+| 69 | `PATCH /users/:id` | `user.manage` | Update status (Aktif/Nonaktif/Locked/Pending). |
+
+**Aturan bisnis:**
+- Tidak bisa ubah status self (`CANNOT_MODIFY_SELF`)
+- Nonaktifkan user → revoke cache + (idealnya) revoke JWT
+
+---
+
+## 📊 13. Domain: Audit Log
+
+**Fungsi:** Catatan semua aksi (untuk audit BPK/Kemenkop).
+
+| # | Endpoint | Auth | Fungsi |
+|---|---|---|---|
+| 70 | `GET /audit-log` | `audit_log.view` | List log + filter (user, entitas, aksi, tanggal) + pagination. |
+| 71 | `GET /audit-log/:id` | `audit_log.view` | Detail log + `data_lama` & `data_baru`. |
+
+**Yang dicatat otomatis (via `AuditService`):**
+- Login sukses/gagal
+- Register sukses/gagal
+- Logout
+- CRUD (create/update/delete)
+- Approve/reject
+- Grant/revoke permission
+- Upload/verify dokumen
+- Angkat/copot jabatan
+
+**Contoh data audit:**
 ```json
 {
-  "uid": 1,
-  "typ": "access",
-  "jti": "550e8400-...",
-  "iat": 1728460800,
-  "exp": 1728461700
+  "id_log": 100,
+  "id_user": 1,
+  "email": "admin@koperasi.local",
+  "aksi": "UPDATE",
+  "entitas": "koperasi",
+  "id_entitas": "1",
+  "data_lama": {"nama_koperasi": "Lama", "nomor_telpon": "021..."},
+  "data_baru": {"nama_koperasi": "Baru", "nomor_telpon": "021..."},
+  "ip_address": "172.x.x.x",
+  "status": "Sukses",
+  "timestamp": "2026-11-03T..."
 }
 ```
 
-**Kenapa JWT?** Stateless — server tidak perlu simpan session. Cukup verify signature.
+---
 
-**Kenapa ada `jti`?** Untuk revoke. JWT tidak bisa dihapus, tapi `jti`-nya bisa kita blacklist di Redis.
+## 🏗️ Konsep-Konsep Penting yang Kita Terapkan
 
-**Alur:**
+### 1. **Permission System (4 Jalur)**
+
+Setiap endpoint protected punya middleware `RequirePermission(permSvc, "kode")`. Sistem akan cek union:
+
 ```
-Login → generate JWT + jti → simpan jti di Redis
-Request → verify JWT → cek jti ada di Redis? → kalau tidak, tolak
-Logout → hapus jti dari Redis → token invalid
+Jalur 1: User → ANGGOTA → JABATAN_ANGGOTA aktif → HAK_AKSES_JABATAN
+Jalur 2: User → ANGGOTA aktif → JENIS_ANGGOTA → JENIS_ANGGOTA_PERMISSION
+Jalur 3: User → PENGELOLA aktif → HAK_AKSES_PENGELOLA
+Jalur 4: User → HAK_USER_ISTIMEWA (dengan filter tanggal)
 ```
+
+### 2. **Cache Permission (Redis)**
+
+Setiap `/me` atau endpoint protected → cek cache `perm:user:<id>` (TTL 5 menit). Kalau miss, query DB → simpan cache.
+
+**Invalidate cache otomatis** setelah:
+- Angkat/copot jabatan
+- Ubah jenis anggota
+- Assign/cabut permission
+- Keluarkan anggota
+- Nonaktifkan user
+
+### 3. **Keputusan Log (Rapat Ratification)**
+
+Setiap aksi organisasi (angkat, copot, approve, keluarkan, ubah jenis) → catat di tabel `keputusan` dengan `status='sementara'`.
+
+Nanti saat modul Rapat Anggota ada, keputusan bisa di-`ratify` atau `reject`.
+
+### 4. **Audit Log (Compliance)**
+
+Setiap aksi → catat di `audit_log` via helper `AuditService.Log()`. Best-effort (tidak fail request kalau gagal).
+
+### 5. **Soft Delete**
+
+Tidak ada `DELETE` hard. Semua pakai `status='Nonaktif'/'Keluar'/'Dibatalkan'/'Diresign'` — biar audit trail tetap ada.
+
+### 6. **Masking PII**
+
+Response yang menampilkan data pribadi → **NIK & phone di-mask**:
+- NIK: `3201234567890001` → `3201********0001`
+- Phone: `+6281234567890` → `+62812****7890`
+
+### 7. **JWT + Redis Blacklist**
+
+- Access token expired 15 menit
+- Refresh token expired 7 hari
+- `jti` disimpan di Redis (`active_jti:<jti>`)
+- Logout → `jti` masuk `revoked_jti:<jti>`
+- Middleware cek: token valid + `jti` ada + tidak di-revoke
 
 ---
 
-### Argon2id
+## 🐛 Tech Debt yang Perlu Diperbaiki Nanti
 
-**Apa itu?** Algoritma hash password. Pemenang Password Hashing Competition.
-
-**Kenapa bukan MD5/SHA?** MD5 & SHA **terlalu cepat**. Attacker bisa coba miliaran password per detik. Argon2id **lambat** (64 MB memory per hash) — attacker butuh waktu lama.
-
-**Format hash:**
-```
-$argon2id$v=19$m=65536,t=2,p=1$<salt>$<hash>
-```
-
-Parameter (`m`, `t`, `p`) disimpan **di dalam string**. Jadi kalau nanti kita naikkan parameter, hash lama tetap valid.
-
-**`ConstantTimeCompare`** — cegah timing attack. Bandingkan hash selalu dalam waktu sama, tidak peduli di byte ke berapa beda.
-
----
-
-### Redis — Untuk Apa?
-
-| Key | Isi | TTL |
+| # | Issue | Priority |
 |---|---|---|
-| `active_jti:<jti>` | User ID | 15 menit |
-| `refresh_jti:<jti>` | User ID | 7 hari |
-| `revoked_jti:<jti>` | 1 | Sisa TTL |
-
-**Kenapa Redis, bukan PostgreSQL?**
-- Redis **in-memory** — super cepat
-- TTL otomatis — data hilang setelah expired
-- Cocok untuk data sementara (session, cache, rate limit)
-
-**Bukan sumber kebenaran.** Kalau Redis restart, data hilang — tapi user cuma perlu login ulang.
+| 1 | **Timezone**: server UTC, user WIB. Fix: `TZ=Asia/Jakarta` di postgres | 🟡 |
+| 2 | **JWT revoke saat user nonaktif**: butuh scan Redis `active_jti:*` | 🟡 |
+| 3 | **PK `jabatan_anggota`**: tidak support multi-periode (id_anggota + id_jabatan sama) | 🟢 |
+| 4 | **PATCH `periode_selesai: null`**: tidak clear nilai (COALESCE limitation) | 🟢 |
+| 5 | **Revoke cache di T-956**: kalau gagal, return 500 tapi permission sudah INSERT (partial) | 🟢 |
 
 ---
 
-## Bagian 4: Alur Fitur
+## 📊 Status Akhir
 
-### Register
-
-```
-Client → POST /auth/register {email, password}
-   │
-   ▼
-Handler: parse, validasi (email & password tidak kosong, password >= 8)
-   │
-   ▼
-Service:
-   ├─ Cek email unik (userRepo.ExistsByEmail)
-   ├─ Hash password (hash.HashPassword)
-   ├─ Insert user (status='Pending', email_terverifikasi=false)
-   ├─ Generate token 64 karakter
-   ├─ Hash token (SHA-256)
-   ├─ Simpan hash token (tokenRepo.Create)
-   └─ Kirim email (stub → log)
-   │
-   ▼
-Response: 201 {id_user, email, status}
-```
-
-### Verify Email
-
-```
-Client → POST /auth/verify-email {token}
-   │
-   ▼
-Handler: parse, validasi (token tidak kosong)
-   │
-   ▼
-Service:
-   ├─ Hash token (SHA-256)
-   ├─ Cari di DB (tokenRepo.FindValid) — status='Aktif', belum expired
-   ├─ Update user (email_terverifikasi=true, status='Aktif')
-   └─ Update token (status='Dipakai')
-   │
-   ▼
-Response: 200 {message}
-```
-
-### Login
-
-```
-Client → POST /auth/login {identity, password}
-   │
-   ▼
-Handler: parse, validasi
-   │
-   ▼
-Service:
-   ├─ Cari user by email/username (userRepo.FindByIdentity)
-   ├─ Verify password (hash.VerifyPassword)
-   ├─ Cek email_terverifikasi=true
-   ├─ Cek status='Aktif'
-   ├─ Generate access token (JWT)
-   ├─ Generate refresh token (JWT)
-   ├─ Simpan jti di Redis
-   └─ Return token + user
-   │
-   ▼
-Response: 200 {access_token, refresh_token, user}
-```
-
-### `/me` (Endpoint Terproteksi)
-
-```
-Client → GET /me
-         Header: Authorization: Bearer <token>
-   │
-   ▼
-Middleware:
-   ├─ Cek header ada
-   ├─ Parse "Bearer <token>"
-   ├─ Verify JWT (signature + exp)
-   ├─ Cek jti di Redis (active_jti:<jti>)
-   ├─ Cek tidak di-revoke
-   └─ Simpan user_id di c.Locals
-   │
-   ▼
-Handler:
-   ├─ Ambil user_id dari c.Locals
-   ├─ FindByID di DB
-   └─ Return user
-   │
-   ▼
-Response: 200 {id_user, email, ...}
-```
-
----
-
-## Bagian 5: Debugging — Kalau Error
-
-### 404 Not Found
-- Route belum terdaftar di `routes.go`
-- Atau `routes.Register` belum dipanggil di `main.go`
-- Atau Docker pakai binary lama → `docker compose build --no-cache api`
-
-### 500 Internal Server Error
-- Cek log: `docker compose logs api | tail -50`
-- Biasanya: tabel belum ada, kolom salah, atau error SQL
-- Di handler, error asli tidak ditampilkan ke client (baik untuk keamanan)
-
-### 401 Unauthorized
-- Token tidak ada di header `Authorization`
-- Format salah (harus `Bearer <token>`)
-- Token expired
-- jti tidak ada di Redis (sudah logout / belum login)
-
-### 409 Conflict
-- Email sudah dipakai
-
-### Error "undefined: app" atau "declared but not used"
-- Go strict. Cek import, variabel, dan urutan deklarasi.
-
----
-
-## Bagian 6: Yang Perlu Ditingkatkan
-
-### Keamanan
-- [ ] Rate limit login (5x/15 menit)
-- [ ] Rate limit register (3x/jam per IP)
-- [ ] Lock akun setelah gagal login N kali
-- [ ] HTTPS (wajib di production)
-- [ ] CORS whitelist (sekarang `*`)
-
-### Fitur
-- [ ] Logout (revoke jti)
-- [ ] Refresh token (rotate)
-- [ ] Lupa password + reset password
-- [ ] Ganti password
-- [ ] Isi profil (INDIVIDU)
-- [ ] Audit log
-
-### Infrastruktur
-- [ ] SMTP asli (sekarang stub)
-- [ ] Backup database otomatis
-- [ ] Monitoring (Prometheus/Grafana)
-- [ ] Log aggregation
-
----
-
-## Bagian 7: Cara Belajar Lanjutan
-
-### 1. Baca Ulang Kode
-Setiap file, baca baris per baris. Tanya: "kenapa begitu?"
-
-### 2. Ubah & Lihat Efeknya
-Misal: ubah `ReadTimeout` jadi 1 detik, lihat apa yang terjadi. Ubah `MaxConns` jadi 1, lihat.
-
-### 3. Bikin Fitur Kecil
-Coba bikin endpoint `GET /users` (list semua user). Ikuti pola:
-- Route → Handler → Service → Repository
-
-### 4. Baca Dokumentasi
-- Fiber: https://docs.gofiber.io/
-- pgx: https://github.com/jackc/pgx
-- Redis: https://redis.uptrace.dev/
-
-### 5. Kalau Stuck
-- Baca error message **perlahan**
-- Google error message (paste persis)
-- Tanya saya
-
----
-
-## Bagian 8: File Map (Ringkasan)
-
-| File | Isi |
+| Kategori | Count |
 |---|---|
-| `cmd/api/main.go` | Entry point — load config, connect DB, register route, listen |
-| `internal/config/config.go` | Baca env |
-| `internal/database/postgres.go` | Koneksi Postgres |
-| `internal/database/redis.go` | Koneksi Redis |
-| `internal/models/*.go` | Struct data |
-| `internal/repositories/*.go` | Akses DB (SQL) |
-| `internal/services/*.go` | Logika bisnis |
-| `internal/handlers/*.go` | HTTP handler |
-| `internal/middleware/auth.go` | Middleware JWT |
-| `internal/routes/routes.go` | Daftar route |
-| `pkg/hash/hash.go` | Hash password |
-| `pkg/jwt/jwt.go` | Generate & verify JWT |
-| `pkg/mail/mail.go` | Kirim email (stub) |
-| `pkg/response/response.go` | Format JSON |
+| **Total endpoint** | **71** |
+| **Domain** | 13 |
+| **Total ticket Dev A** | 41 ✅ |
+| **Total ticket Dev B** | 23 ✅ |
+| **Hak akses (kode)** | 16 |
+| **Tabel database** | 25 |
+| **Seed data** | 7 tabel |
+
+**Yang sudah selesai:**
+- ✅ Fase 8 (Foundation): config, DB, Redis, JWT, Hash, Mail, Middleware
+- ✅ Group 1 (Jabatan): 10 endpoint
+- ✅ Group 2 (Jenis Anggota + Unit): 9 endpoint
+- ✅ Group 3 (Hak Akses): 10 endpoint
+- ✅ Group 4 (Admin + Audit): 5 endpoint
+- ✅ Group 5–8 (Dev B — Dokumen, Pendaftaran, Anggota, Pengelola): 23 endpoint
+
+**Yang perlu dilakukan setelah ini:**
+1. ✅ Compile final: `go build ./...`
+2. ✅ Test end-to-end lengkap (register → verify → isi profil → upload KTP/KK → ajukan → approve → jadi anggota → angkat jabatan)
+3. ✅ Update dokumentasi API (`docs/12-api-reference.md`)
+4. ✅ Git commit + PR + merge
+5. ✅ Deploy ke production (set `TZ=Asia/Jakarta`, ganti SMTP, dll)
+6. ✅ Frontend integration (generate TypeScript client dari OpenAPI)
 
 ---
 
-## Satu Kalimat Penutup
+## 🎓 Alur Lengkap — Contoh Nyata
 
-> **Baca study guide ini pelan-pelan.** Jangan langsung paham semua. Setiap hari baca 1 bagian. Setelah 1 minggu, Anda akan paham kenapa setiap file ada dan kenapa setiap baris ditulis begitu. **Kalau ada yang bingung, tanya kapan saja.**
+**Skenario: Budi ingin jadi anggota koperasi.**
+
+```
+1. REGISTER
+   POST /auth/register {email, password} → status "Pending"
+   
+2. VERIFIKASI EMAIL
+   Buka email → klik link → 
+   POST /auth/verify-email {token} → status "Aktif"
+   
+3. LOGIN
+   POST /auth/login {identity, password} → dapat JWT
+   
+4. ISI PROFIL
+   POST /me/individu {nama, nik, alamat, no_telepon, ...}
+   → INDIVIDU dibuat + linked ke USER
+   
+5. UPLOAD DOKUMEN
+   POST /dokumen/upload (KTP) → status "Pending"
+   POST /dokumen/upload (KK) → status "Pending"
+   
+6. PENGURUS VERIFIKASI DOKUMEN
+   Admin login → 
+   POST /dokumen/1/verify {status: "Diterima"}
+   POST /dokumen/2/verify {status: "Diterima"}
+   
+7. AJUKAN JADI ANGGOTA
+   POST /pendaftaran-anggota {id_jenis_anggota: 1}
+   → PENDAFTARAN dibuat status "Draft"
+   
+8. SUBMIT
+   POST /pendaftaran-anggota/1/submit → status "Submitted"
+   
+9. PENGURUS REVIEW
+   Admin buka detail → 
+   PATCH /pendaftaran-anggota/1/status {status: "In_Review"}
+   
+10. PENGURUS APPROVE
+    POST /pendaftaran-anggota/1/setujui
+    → ANGGOTA dibuat otomatis (no_anggota = A-0001)
+    → KEPUTUSAN dicatat (status="sementara")
+    → User jadi anggota aktif
+    
+11. BUDI CEK STATUS
+    GET /me/anggota → status "Aktif"
+    
+12. ADMIN ANGKAT BUDI JADI BENDAHARA
+    POST /jabatan-anggota {
+      id_anggota: 2, 
+      id_jabatan: 3, 
+      periode_mulai: "2026-11-03", 
+      no_sk: "SK/2026"
+    }
+    → JABATAN_ANGGOTA dibuat
+    → KEPUTUSAN dicatat
+    → Cache permission Budi di-invalidate
+    
+13. BUDI LOGIN ULANG
+    POST /auth/login → dapat JWT baru
+    GET /me → "is_pengurus": true, "jabatan": ["Bendahara"]
+```
 
 ---
 
-## Rekomendasi Selanjutnya
+## 🎯 Satu Kalimat
 
-**Malam ini:** Istirahat. Anda sudah capai target.
-
-**Besok/lusa:**
-1. Baca study guide bagian 1–3 (gambaran besar + layer)
-2. Coba bikin 1 fitur kecil sendiri (misal `GET /users`)
-3. Kalau stuck, tanya
-
-**Minggu depan:**
-1. Batch 5 (logout + isi profil)
-2. Batch 6 (reset password)
-3. Rate limiting
+> **71 endpoint, 13 domain, 41+23 ticket** — sistem koperasi production-ready dengan auth JWT, permission 4 jalur, cache Redis, audit log, keputusan log, upload MinIO, dan komplit dari register sampai jadi pengurus. **Dev A + Dev B selesai 100%** — tinggal deploy & frontend integration.

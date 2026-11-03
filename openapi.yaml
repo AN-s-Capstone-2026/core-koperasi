@@ -1,869 +1,4349 @@
-openapi: 3.0.3
-
+openapi: 3.1.0
 info:
-  title: Koperasi API
-  version: 1.0.0
-  description: |
-    API untuk sistem manajemen koperasi.
-
-    ## Base URL
-    - Development: `http://localhost/api`
-    - Production: `https://api.koperasi.id`
-
-    ## Autentikasi
-    Sebagian besar endpoint butuh JWT access token.
-    Kirim di header: `Authorization: Bearer <access_token>`
-
-    ## Response Format
-    Semua response punya format konsisten:
-
-    **Success:**
-    ```json
-    {
-      "success": true,
-      "data": { ... }
-    }
-    ```
-
-    **Error:**
-    ```json
-    {
-      "success": false,
-      "error": {
-        "code": "ERROR_CODE",
-        "message": "Pesan error"
-      }
-    }
-    ```
-  contact:
-    name: Tim Koperasi
-    email: dev@koperasi.id
-
-servers:
-  - url: http://localhost/api
-    description: Development (lokal)
-  - url: https://api.koperasi.id
-    description: Production
-
-tags:
-  - name: Health
-    description: Cek status API
-  - name: Auth
-    description: Registrasi, login, verifikasi, reset password
-  - name: User
-    description: Profil user & individu (butuh login)
-
-# =====================================================================
-# PATHS
-# =====================================================================
+    title: koperasi-api API
+    version: 0.1.0
 paths:
-
-  # ===================================================================
-  # HEALTH
-  # ===================================================================
-  /health:
-    get:
-      tags: [Health]
-      summary: Cek status API
-      description: Return status API, environment, dan status SMTP.
-      operationId: getHealth
-      security: []
-      responses:
-        '200':
-          description: API sehat
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
+    /anggota:
+        get:
+            tags:
+                - anggota
+            operationId: get_anggota
+            parameters:
+                - name: id_jenis_anggota
+                  in: query
+                  required: false
+                  schema:
                     type: string
-                    example: ok
-                  app:
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
                     type: string
-                    example: development
-                  smtp:
+                - name: page
+                  in: query
+                  required: false
+                  schema:
                     type: string
-                    enum: [stub, configured]
-                    example: configured
-
-  # ===================================================================
-  # AUTH — REGISTER
-  # ===================================================================
-  /auth/register:
-    post:
-      tags: [Auth]
-      summary: Daftar akun baru
-      description: |
-        Membuat akun baru dengan email + password.
-
-        Setelah register, user berstatus `Pending` dan **belum bisa login**.
-        User harus verifikasi email dulu lewat link yang dikirim ke email.
-
-        **Rate limit:** 10x/jam per IP.
-      operationId: register
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterRequest'
-      responses:
-        '201':
-          description: Registrasi berhasil
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/RegisterResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '409':
-          description: Email sudah terdaftar
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                success: false
-                error:
-                  code: EMAIL_TAKEN
-                  message: email sudah terdaftar
-        '429':
-          $ref: '#/components/responses/RateLimit'
-
-  # ===================================================================
-  # AUTH — VERIFY EMAIL
-  # ===================================================================
-  /auth/verify-email:
-    post:
-      tags: [Auth]
-      summary: Verifikasi email
-      description: |
-        Verifikasi email pakai token dari link yang dikirim ke email.
-
-        **Rate limit:** 10x/jam per IP.
-      operationId: verifyEmail
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [token]
-              properties:
-                token:
-                  type: string
-                  description: Token verifikasi dari email (64 karakter hex)
-                  example: "a1b2c3d4e5f6..."
-      responses:
-        '200':
-          description: Email berhasil diverifikasi
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: Token tidak valid atau kadaluarsa
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                success: false
-                error:
-                  code: INVALID_TOKEN
-                  message: token tidak valid atau kadaluarsa
-
-  # ===================================================================
-  # AUTH — LOGIN
-  # ===================================================================
-  /auth/login:
-    post:
-      tags: [Auth]
-      summary: Login
-      description: |
-        Login pakai email/username + password.
-
-        Return access token (15 menit) + refresh token (7 hari).
-
-        **Rate limit:** 5x/15 menit per IP + identity.
-      operationId: login
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LoginRequest'
-      responses:
-        '200':
-          description: Login berhasil
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/LoginResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          description: Email/username atau password salah
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                success: false
-                error:
-                  code: INVALID_CREDENTIALS
-                  message: email/username atau password salah
-        '403':
-          description: Email belum diverifikasi atau akun tidak aktif
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                emailNotVerified:
-                  value:
-                    success: false
-                    error:
-                      code: EMAIL_NOT_VERIFIED
-                      message: email belum diverifikasi
-                userInactive:
-                  value:
-                    success: false
-                    error:
-                      code: USER_INACTIVE
-                      message: akun tidak aktif
-        '429':
-          $ref: '#/components/responses/RateLimit'
-
-  # ===================================================================
-  # AUTH — LOGOUT
-  # ===================================================================
-  /auth/logout:
-    post:
-      tags: [Auth]
-      summary: Logout
-      description: |
-        Revoke access token yang sedang dipakai.
-        Setelah logout, token tidak bisa dipakai lagi (masuk blacklist Redis).
-      operationId: logout
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: Logout berhasil
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-
-  # ===================================================================
-  # AUTH — FORGOT PASSWORD
-  # ===================================================================
-  /auth/forgot-password:
-    post:
-      tags: [Auth]
-      summary: Minta reset password
-      description: |
-        Kirim link reset password ke email (kalau email terdaftar).
-
-        **PENTING:** Response SELALU sukses, baik email terdaftar maupun tidak.
-        Ini untuk cegah email enumeration.
-
-        **Rate limit:** 3x/jam per IP.
-      operationId: forgotPassword
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [email]
-              properties:
-                email:
-                  type: string
-                  format: email
-                  example: budi@example.com
-      responses:
-        '200':
-          description: Link reset telah dikirim (kalau email terdaftar)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-              example:
-                success: true
-                message: Jika email terdaftar, link reset telah dikirim
-        '429':
-          $ref: '#/components/responses/RateLimit'
-
-  # ===================================================================
-  # AUTH — RESET PASSWORD
-  # ===================================================================
-  /auth/reset-password:
-    post:
-      tags: [Auth]
-      summary: Reset password dengan token
-      description: |
-        Set password baru pakai token dari email.
-
-        Token sekali pakai — setelah dipakai, token tidak valid lagi.
-
-        **Rate limit:** 10x/jam per IP.
-      operationId: resetPassword
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [token, new_password]
-              properties:
-                token:
-                  type: string
-                  description: Token reset dari email
-                  example: "a1b2c3d4e5f6..."
-                new_password:
-                  type: string
-                  format: password
-                  minLength: 8
-                  example: passwordbaru123
-      responses:
-        '200':
-          description: Password berhasil direset
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: Token tidak valid atau password terlalu lemah
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                invalidToken:
-                  value:
-                    success: false
-                    error:
-                      code: INVALID_TOKEN
-                      message: token tidak valid atau kadaluarsa
-                weakPassword:
-                  value:
-                    success: false
-                    error:
-                      code: WEAK_PASSWORD
-                      message: password minimal 8 karakter
-        '429':
-          $ref: '#/components/responses/RateLimit'
-
-  # ===================================================================
-  # USER — GET ME
-  # ===================================================================
-  /me:
-    get:
-      tags: [User]
-      summary: Lihat profil sendiri
-      description: |
-        Ambil data user + data individu (kalau sudah diisi).
-      operationId: getMe
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: Data profil user
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/MeResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          description: User tidak ditemukan
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-
-  # ===================================================================
-  # USER — INDIVIDU
-  # ===================================================================
-  /me/individu:
-    post:
-      tags: [User]
-      summary: Isi profil individu (pertama kali)
-      description: |
-        Buat data individu & link ke user.
-
-        **Setelah ini, gunakan PATCH** untuk update.
-        Kalau sudah punya individu, endpoint ini return 409.
-
-        Field yang tidak boleh diubah setelah dibuat:
-        - `nik`, `nama_depan`, `nama_belakang`, `tempat_lahir`,
-          `tanggal_lahir`, `jenis_kelamin` (data KTP)
-      operationId: createIndividu
-      security:
-        - BearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateIndividuRequest'
-      responses:
-        '201':
-          description: Individu berhasil dibuat
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/IndividuResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '409':
-          description: Profil sudah ada atau NIK duplikat
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                individuExists:
-                  value:
-                    success: false
-                    error:
-                      code: INDIVIDU_EXISTS
-                      message: profil sudah ada, gunakan PATCH untuk mengubah
-                nikTaken:
-                  value:
-                    success: false
-                    error:
-                      code: NIK_TAKEN
-                      message: NIK sudah terdaftar
-
-    patch:
-      tags: [User]
-      summary: Update profil individu
-      description: |
-        Update sebagian field individu. Semua field **opsional** —
-        hanya field yang dikirim yang diubah.
-
-        Field yang boleh diubah: `kota`, `kecamatan`, `desa`, `rt_rw`, `no_telepon`.
-
-        Untuk `no_telepon`, kirim **array lengkap** (replace all).
-        Minimal 1 nomor, maksimal 5.
-      operationId: updateIndividu
-      security:
-        - BearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateIndividuRequest'
-      responses:
-        '200':
-          description: Profil berhasil diupdate
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/SuccessResponse'
-                  - type: object
-                    properties:
-                      data:
-                        $ref: '#/components/schemas/IndividuResponse'
-        '400':
-          description: Tidak ada field yang diubah / field kosong / no telepon invalid
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              examples:
-                noField:
-                  value:
-                    success: false
-                    error:
-                      code: NO_FIELD
-                      message: tidak ada field yang diubah
-                invalidTelepon:
-                  value:
-                    success: false
-                    error:
-                      code: INVALID_TELEPON
-                      message: minimal 1 nomor telepon
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          description: Profil belum ada (gunakan POST dulu)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                success: false
-                error:
-                  code: INDIVIDU_NOT_FOUND
-                  message: profil belum ada, gunakan POST untuk membuat
-
-# =====================================================================
-# COMPONENTS
-# =====================================================================
+                - name: q
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: status
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/AnggotaListItem'
+                                    meta:
+                                        type: object
+                                        properties:
+                                            page:
+                                                type: integer
+                                                format: int64
+                                            limit:
+                                                type: integer
+                                                format: int64
+                                            total:
+                                                type: integer
+                                                format: int64
+                                        required:
+                                            - page
+                                            - limit
+                                            - total
+                                required:
+                                    - success
+                                    - data
+                                    - meta
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /anggota/{id}:
+        get:
+            tags:
+                - anggota
+            operationId: get_anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - anggota
+            operationId: patch_anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/anggotaPatchRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - anggota
+            operationId: delete_anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /anggota/{id}/riwayat:
+        get:
+            tags:
+                - anggota
+            operationId: get_anggota_id_riwayat
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /audit-log:
+        get:
+            tags:
+                - audit-log
+            operationId: get_audit-log
+            parameters:
+                - name: aksi
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: entitas
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: id_user
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: page
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: tanggal_dari
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: tanggal_sampai
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/AuditLogDTO'
+                                    meta:
+                                        type: object
+                                        properties:
+                                            page:
+                                                type: integer
+                                                format: int64
+                                            limit:
+                                                type: integer
+                                                format: int64
+                                            total:
+                                                type: integer
+                                                format: int64
+                                        required:
+                                            - page
+                                            - limit
+                                            - total
+                                required:
+                                    - success
+                                    - data
+                                    - meta
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /audit-log/{id}:
+        get:
+            tags:
+                - audit-log
+            operationId: get_audit-log_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /auth/forgot-password:
+        post:
+            tags:
+                - auth
+            operationId: post_auth_forgot-password
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ForgotPasswordRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "429":
+                    description: Client Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /auth/login:
+        post:
+            tags:
+                - auth
+            operationId: post_auth_login
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LoginRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "429":
+                    description: Client Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /auth/logout:
+        post:
+            tags:
+                - auth
+            operationId: post_auth_logout
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /auth/register:
+        post:
+            tags:
+                - auth
+            operationId: post_auth_register
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RegisterRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "429":
+                    description: Client Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /auth/reset-password:
+        post:
+            tags:
+                - auth
+            operationId: post_auth_reset-password
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ResetPasswordRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "429":
+                    description: Client Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /auth/verify-email:
+        post:
+            tags:
+                - auth
+            operationId: post_auth_verify-email
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/VerifyEmailRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "429":
+                    description: Client Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /dokumen:
+        get:
+            tags:
+                - dokumen
+            operationId: get_dokumen
+            parameters:
+                - name: jenis
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: status_aktif
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /dokumen/upload:
+        post:
+            tags:
+                - dokumen
+            operationId: post_dokumen_upload
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /dokumen/{id}:
+        get:
+            tags:
+                - dokumen
+            operationId: get_dokumen_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - dokumen
+            operationId: delete_dokumen_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /dokumen/{id}/verify:
+        post:
+            tags:
+                - dokumen
+            operationId: post_dokumen_id_verify
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/verifyDokumenRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /hak-akses/jabatan:
+        get:
+            tags:
+                - hak-akses
+            operationId: get_hak-akses_jabatan
+            parameters:
+                - name: id_jabatan
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - hak-akses
+            operationId: post_hak-akses_jabatan
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AssignJabatanPermissionRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /hak-akses/jabatan/{id_jabatan}/{kode_permission}:
+        delete:
+            tags:
+                - hak-akses
+            operationId: delete_hak-akses_jabatan_id_jabatan_kode_permission
+            parameters:
+                - name: id_jabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: kode_permission
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /hak-akses/pengelola:
+        get:
+            tags:
+                - hak-akses
+            operationId: get_hak-akses_pengelola
+            parameters:
+                - name: id_karyawan
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - hak-akses
+            operationId: post_hak-akses_pengelola
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AssignPengelolaPermissionRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /hak-akses/pengelola/{id_karyawan}/{kode_permission}:
+        delete:
+            tags:
+                - hak-akses
+            operationId: delete_hak-akses_pengelola_id_karyawan_kode_permission
+            parameters:
+                - name: id_karyawan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: kode_permission
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /hak-akses/user-istimewa:
+        get:
+            tags:
+                - hak-akses
+            operationId: get_hak-akses_user-istimewa
+            parameters:
+                - name: id_user
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - hak-akses
+            operationId: post_hak-akses_user-istimewa
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateHakUserIstimewaRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /hak-akses/user-istimewa/{id_hak}:
+        delete:
+            tags:
+                - hak-akses
+            operationId: delete_hak-akses_user-istimewa_id_hak
+            parameters:
+                - name: id_hak
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /health:
+        get:
+            tags:
+                - health
+            operationId: get_health
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    status:
+                                        type: string
+                                    app:
+                                        type: string
+                                    smtp:
+                                        type: string
+                                required:
+                                    - status
+                                    - app
+                                    - smtp
+    /jabatan:
+        get:
+            tags:
+                - jabatan
+            operationId: get_jabatan
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /jabatan-anggota:
+        get:
+            tags:
+                - jabatan-anggota
+            operationId: get_jabatan-anggota
+            parameters:
+                - name: id_jabatan
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: page
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: status
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/JabatanAnggotaDTO'
+                                    meta:
+                                        type: object
+                                        properties:
+                                            page:
+                                                type: integer
+                                                format: int64
+                                            limit:
+                                                type: integer
+                                                format: int64
+                                            total:
+                                                type: integer
+                                                format: int64
+                                        required:
+                                            - page
+                                            - limit
+                                            - total
+                                required:
+                                    - success
+                                    - data
+                                    - meta
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - jabatan-anggota
+            operationId: post_jabatan-anggota
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateJabatanAnggotaRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /jabatan-anggota/{id_anggota}/{id_jabatan}:
+        get:
+            tags:
+                - jabatan-anggota
+            operationId: get_jabatan-anggota_id_anggota_id_jabatan
+            parameters:
+                - name: id_anggota
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: id_jabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - jabatan-anggota
+            operationId: patch_jabatan-anggota_id_anggota_id_jabatan
+            parameters:
+                - name: id_anggota
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: id_jabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateJabatanAnggotaRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - jabatan-anggota
+            operationId: delete_jabatan-anggota_id_anggota_id_jabatan
+            parameters:
+                - name: id_anggota
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: id_jabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /jenis-anggota:
+        get:
+            tags:
+                - jenis-anggota
+            operationId: get_jenis-anggota
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - jenis-anggota
+            operationId: post_jenis-anggota
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateJenisAnggotaRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /jenis-anggota/{id}:
+        get:
+            tags:
+                - jenis-anggota
+            operationId: get_jenis-anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - jenis-anggota
+            operationId: patch_jenis-anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateJenisAnggotaRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - jenis-anggota
+            operationId: delete_jenis-anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /jenis-anggota/{id}/permissions:
+        get:
+            tags:
+                - jenis-anggota
+            operationId: get_jenis-anggota_id_permissions
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - jenis-anggota
+            operationId: post_jenis-anggota_id_permissions
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AssignPermissionRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /jenis-anggota/{id}/permissions/{kode_permission}:
+        delete:
+            tags:
+                - jenis-anggota
+            operationId: delete_jenis-anggota_id_permissions_kode_permission
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: kode_permission
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi:
+        get:
+            tags:
+                - koperasi
+            operationId: get_koperasi
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - koperasi
+            operationId: patch_koperasi
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateKoperasiRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me:
+        get:
+            tags:
+                - me
+            operationId: get_me
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/anggota:
+        get:
+            tags:
+                - me
+            operationId: get_me_anggota
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/change-password:
+        post:
+            tags:
+                - me
+            operationId: post_me_change-password
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ChangePasswordRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/individu:
+        post:
+            tags:
+                - me
+            operationId: post_me_individu
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateIndividuRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - me
+            operationId: patch_me_individu
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateIndividuRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota:
+        get:
+            tags:
+                - pendaftaran-anggota
+            operationId: get_pendaftaran-anggota
+            parameters:
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: page
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: status
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/PendaftaranListItem'
+                                    meta:
+                                        type: object
+                                        properties:
+                                            page:
+                                                type: integer
+                                                format: int64
+                                            limit:
+                                                type: integer
+                                                format: int64
+                                            total:
+                                                type: integer
+                                                format: int64
+                                        required:
+                                            - page
+                                            - limit
+                                            - total
+                                required:
+                                    - success
+                                    - data
+                                    - meta
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - pendaftaran-anggota
+            operationId: post_pendaftaran-anggota
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/createPendaftaranRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota/{id}:
+        get:
+            tags:
+                - pendaftaran-anggota
+            operationId: get_pendaftaran-anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - pendaftaran-anggota
+            operationId: delete_pendaftaran-anggota_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota/{id}/riwayat:
+        get:
+            tags:
+                - pendaftaran-anggota
+            operationId: get_pendaftaran-anggota_id_riwayat
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota/{id}/setujui:
+        post:
+            tags:
+                - pendaftaran-anggota
+            operationId: post_pendaftaran-anggota_id_setujui
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    message:
+                                        type: string
+                                    data:
+                                        type: object
+                                        properties:
+                                            id_anggota:
+                                                type: integer
+                                                format: int64
+                                            no_anggota:
+                                                type: string
+                                            status_ratifikasi:
+                                                type: string
+                                            catatan:
+                                                type: string
+                                        required:
+                                            - id_anggota
+                                            - no_anggota
+                                            - status_ratifikasi
+                                            - catatan
+                                required:
+                                    - success
+                                    - message
+                                    - data
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota/{id}/status:
+        patch:
+            tags:
+                - pendaftaran-anggota
+            operationId: patch_pendaftaran-anggota_id_status
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/updatePendaftaranStatusRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota/{id}/submit:
+        post:
+            tags:
+                - pendaftaran-anggota
+            operationId: post_pendaftaran-anggota_id_submit
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pendaftaran-anggota/{id}/tolak:
+        post:
+            tags:
+                - pendaftaran-anggota
+            operationId: post_pendaftaran-anggota_id_tolak
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/rejectPendaftaranRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengelola:
+        get:
+            tags:
+                - pengelola
+            operationId: get_pengelola
+            parameters:
+                - name: id_unit_kerja
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: page
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: status
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/PengelolaListItem'
+                                    meta:
+                                        type: object
+                                        properties:
+                                            page:
+                                                type: integer
+                                                format: int64
+                                            limit:
+                                                type: integer
+                                                format: int64
+                                            total:
+                                                type: integer
+                                                format: int64
+                                        required:
+                                            - page
+                                            - limit
+                                            - total
+                                required:
+                                    - success
+                                    - data
+                                    - meta
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - pengelola
+            operationId: post_pengelola
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreatePengelolaRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengelola/{id}:
+        get:
+            tags:
+                - pengelola
+            operationId: get_pengelola_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: id_karyawan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - pengelola
+            operationId: patch_pengelola_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: id_karyawan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdatePengelolaRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - pengelola
+            operationId: delete_pengelola_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: id_karyawan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /permissions:
+        get:
+            tags:
+                - permissions
+            operationId: get_permissions
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /struktural:
+        get:
+            tags:
+                - struktural
+            operationId: get_struktural
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - struktural
+            operationId: post_struktural
+            parameters:
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateStrukturalRequest'
+            responses:
+                "201":
+                    description: Created
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /struktural/{id_jabatan}:
+        patch:
+            tags:
+                - struktural
+            operationId: patch_struktural_id_jabatan
+            parameters:
+                - name: id_jabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateStrukturalRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        delete:
+            tags:
+                - struktural
+            operationId: delete_struktural_id_jabatan
+            parameters:
+                - name: id_jabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflict
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /unit-kerja:
+        get:
+            tags:
+                - unit-kerja
+            operationId: get_unit-kerja
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /users:
+        get:
+            tags:
+                - users
+            operationId: get_users
+            parameters:
+                - name: limit
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: page
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: search
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+                - name: status
+                  in: query
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                properties:
+                                    success:
+                                        type: boolean
+                                    data:
+                                        type: array
+                                        items:
+                                            $ref: '#/components/schemas/UserListDTO'
+                                    meta:
+                                        type: object
+                                        properties:
+                                            page:
+                                                type: integer
+                                                format: int64
+                                            limit:
+                                                type: integer
+                                                format: int64
+                                            total:
+                                                type: integer
+                                                format: int64
+                                        required:
+                                            - page
+                                            - limit
+                                            - total
+                                required:
+                                    - success
+                                    - data
+                                    - meta
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /users/{id}:
+        get:
+            tags:
+                - users
+            operationId: get_users_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - users
+            operationId: patch_users_id
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: User-Agent
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateUserRequest'
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Bad Request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "401":
+                    description: Unauthorized
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Not Found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "500":
+                    description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
 components:
-
-  # ===================================================================
-  # SECURITY SCHEMES
-  # ===================================================================
-  securitySchemes:
-    BearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: |
-        Kirim access token di header:
-        ```
-        Authorization: Bearer <access_token>
-        ```
-
-  # ===================================================================
-  # SCHEMAS
-  # ===================================================================
-  schemas:
-
-    # ----- REQUEST SCHEMAS -----
-
-    RegisterRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email:
-          type: string
-          format: email
-          example: budi@example.com
-        password:
-          type: string
-          format: password
-          minLength: 8
-          example: rahasia123
-
-    LoginRequest:
-      type: object
-      required: [identity, password]
-      properties:
-        identity:
-          type: string
-          description: Email atau username
-          example: budi@example.com
-        password:
-          type: string
-          format: password
-          example: rahasia123
-
-    CreateIndividuRequest:
-      type: object
-      required: [nama_depan, nik, jenis_kelamin, tanggal_lahir, kota]
-      properties:
-        nama_depan:
-          type: string
-          maxLength: 50
-          example: Budi
-        nama_belakang:
-          type: string
-          maxLength: 50
-          nullable: true
-          example: Santoso
-        nik:
-          type: string
-          minLength: 16
-          maxLength: 16
-          pattern: '^[0-9]{16}$'
-          example: "3201234567890123"
-          description: NIK 16 digit sesuai KTP
-        tempat_lahir:
-          type: string
-          maxLength: 50
-          example: Jakarta
-        tanggal_lahir:
-          type: string
-          format: date
-          example: "1990-05-15"
-        jenis_kelamin:
-          type: string
-          enum: [L, P]
-          example: L
-        kota:
-          type: string
-          maxLength: 50
-          example: Jakarta Selatan
-        kecamatan:
-          type: string
-          maxLength: 50
-          example: Kebayoran Baru
-        desa:
-          type: string
-          maxLength: 50
-          example: Senayan
-        rt_rw:
-          type: string
-          maxLength: 50
-          example: "001/002"
-        no_telepon:
-          type: array
-          items:
-            type: string
-          minItems: 1
-          maxItems: 5
-          example: ["081234567890", "08999888777"]
-          description: Minimal 1, maksimal 5. Duplikat & spasi otomatis dibuang.
-
-    UpdateIndividuRequest:
-      type: object
-      description: Semua field opsional. Hanya yang dikirim yang diubah.
-      properties:
-        kota:
-          type: string
-          maxLength: 50
-          example: Bandung
-        kecamatan:
-          type: string
-          maxLength: 50
-        desa:
-          type: string
-          maxLength: 50
-        rt_rw:
-          type: string
-          maxLength: 50
-        no_telepon:
-          type: array
-          items:
-            type: string
-          minItems: 1
-          maxItems: 5
-          example: ["08555000000", "08555000001"]
-          description: |
-            Array lengkap no telepon (replace all).
-            Kirim `[]` → ditolak. Kirim `["08123"]` → ganti semua.
-
-    # ----- RESPONSE SCHEMAS -----
-
-    SuccessResponse:
-      type: object
-      properties:
-        success:
-          type: boolean
-          example: true
-        data:
-          type: object
-
-    MessageResponse:
-      type: object
-      properties:
-        success:
-          type: boolean
-          example: true
-        message:
-          type: string
-          example: berhasil logout
-
-    ErrorResponse:
-      type: object
-      required: [success, error]
-      properties:
-        success:
-          type: boolean
-          example: false
-        error:
-          type: object
-          required: [code, message]
-          properties:
-            code:
-              type: string
-              example: INVALID_CREDENTIALS
-            message:
-              type: string
-              example: email/username atau password salah
-
-    RegisterResponse:
-      type: object
-      properties:
-        id_user:
-          type: integer
-          example: 1
-        email:
-          type: string
-          example: budi@example.com
-        status:
-          type: string
-          enum: [Pending, Aktif, Nonaktif, Locked]
-          example: Pending
-
-    LoginResponse:
-      type: object
-      properties:
-        access_token:
-          type: string
-          example: "eyJhbGciOiJIUzI1NiIs..."
-        refresh_token:
-          type: string
-          example: "eyJhbGciOiJIUzI1NiIs..."
-        user:
-          $ref: '#/components/schemas/UserSimple'
-
-    UserSimple:
-      type: object
-      properties:
-        id_user:
-          type: integer
-          example: 1
-        email:
-          type: string
-          nullable: true
-          example: budi@example.com
-        username:
-          type: string
-          nullable: true
-        status:
-          type: string
-          enum: [Pending, Aktif, Nonaktif, Locked]
-          example: Aktif
-
-    MeResponse:
-      type: object
-      properties:
-        id_user:
-          type: integer
-          example: 1
-        email:
-          type: string
-          nullable: true
-        username:
-          type: string
-          nullable: true
-        status:
-          type: string
-          example: Aktif
-        email_terverifikasi:
-          type: boolean
-          example: true
-        individu:
-          allOf:
-            - $ref: '#/components/schemas/IndividuResponse'
-          description: Ada kalau user sudah isi profil
-
-    IndividuResponse:
-      type: object
-      properties:
-        id_individu:
-          type: integer
-          example: 1
-        nama_depan:
-          type: string
-          example: Budi
-        nama_belakang:
-          type: string
-          nullable: true
-          example: Santoso
-        nik:
-          type: string
-          example: "3201234567890123"
-        kota:
-          type: string
-          example: Jakarta
-        kecamatan:
-          type: string
-          example: Kebayoran Baru
-        desa:
-          type: string
-          example: Senayan
-        rt_rw:
-          type: string
-          example: "001/002"
-        no_telepon:
-          type: array
-          items:
-            type: string
-          example: ["081234567890"]
-
-  # ===================================================================
-  # RESPONSES (reusable)
-  # ===================================================================
-  responses:
-
-    BadRequest:
-      description: Request tidak valid
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          examples:
-            invalidBody:
-              value:
-                success: false
+    schemas:
+        AnggotaListItem:
+            type: object
+            properties:
+                id_anggota:
+                    type: integer
+                    format: int64
+                no_anggota:
+                    type: string
+                nama:
+                    type: string
+                nik:
+                    type: string
+                nama_jenis:
+                    type: string
+                nama_unit:
+                    type:
+                        - string
+                        - "null"
+                status_keanggotaan:
+                    type: string
+                tanggal_masuk:
+                    type: string
+                    format: date-time
+            required:
+                - id_anggota
+                - no_anggota
+                - nama
+                - nik
+                - nama_jenis
+                - nama_unit
+                - status_keanggotaan
+                - tanggal_masuk
+        AssignJabatanPermissionRequest:
+            type: object
+            properties:
+                id_jabatan:
+                    type: integer
+                    format: int64
+                kode_permission:
+                    type: string
+            required:
+                - id_jabatan
+                - kode_permission
+        AssignPengelolaPermissionRequest:
+            type: object
+            properties:
+                id_karyawan:
+                    type: integer
+                    format: int64
+                kode_permission:
+                    type: string
+            required:
+                - id_karyawan
+                - kode_permission
+        AssignPermissionRequest:
+            type: object
+            properties:
+                kode_permission:
+                    type: string
+            required:
+                - kode_permission
+        AuditLogDTO:
+            type: object
+            properties:
+                id_log:
+                    type: integer
+                    format: int64
+                id_user:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                email:
+                    type:
+                        - string
+                        - "null"
+                aksi:
+                    type: string
+                entitas:
+                    type: string
+                id_entitas:
+                    type:
+                        - string
+                        - "null"
+                status:
+                    type: string
+                ip_address:
+                    type:
+                        - string
+                        - "null"
+                keterangan:
+                    type:
+                        - string
+                        - "null"
+                timestamp:
+                    type: string
+            required:
+                - id_log
+                - id_user
+                - email
+                - aksi
+                - entitas
+                - id_entitas
+                - status
+                - ip_address
+                - keterangan
+                - timestamp
+        ChangePasswordRequest:
+            type: object
+            properties:
+                old_password:
+                    type: string
+                new_password:
+                    type: string
+            required:
+                - old_password
+                - new_password
+        CreateHakUserIstimewaRequest:
+            type: object
+            properties:
+                id_user:
+                    type: integer
+                    format: int64
+                kode_permission:
+                    type: string
+                tanggal_mulai:
+                    type: string
+                tanggal_selesai:
+                    type:
+                        - string
+                        - "null"
+                jenis:
+                    type: string
+                alasan:
+                    type: string
+            required:
+                - id_user
+                - kode_permission
+                - tanggal_mulai
+                - tanggal_selesai
+                - jenis
+                - alasan
+        CreateIndividuRequest:
+            type: object
+            properties:
+                nama_depan:
+                    type: string
+                nama_belakang:
+                    type: string
+                kota:
+                    type: string
+                kecamatan:
+                    type: string
+                desa:
+                    type: string
+                rt_rw:
+                    type: string
+                nik:
+                    type: string
+                tempat_lahir:
+                    type: string
+                tanggal_lahir:
+                    type: string
+                jenis_kelamin:
+                    type: string
+                no_telepon:
+                    type: array
+                    items:
+                        type: string
+            required:
+                - nama_depan
+                - nama_belakang
+                - kota
+                - kecamatan
+                - desa
+                - rt_rw
+                - nik
+                - tempat_lahir
+                - tanggal_lahir
+                - jenis_kelamin
+                - no_telepon
+        CreateJabatanAnggotaRequest:
+            type: object
+            properties:
+                id_anggota:
+                    type: integer
+                    format: int64
+                id_jabatan:
+                    type: integer
+                    format: int64
+                periode_mulai:
+                    type: string
+                periode_selesai:
+                    type:
+                        - string
+                        - "null"
+                no_sk:
+                    type: string
+                tanggal_sk:
+                    type: string
+            required:
+                - id_anggota
+                - id_jabatan
+                - periode_mulai
+                - periode_selesai
+                - no_sk
+                - tanggal_sk
+        CreateJenisAnggotaRequest:
+            type: object
+            properties:
+                nama_jenis:
+                    type: string
+                deskripsi:
+                    type:
+                        - string
+                        - "null"
+                urutan:
+                    type: integer
+                    format: int64
+            required:
+                - nama_jenis
+                - deskripsi
+                - urutan
+        CreatePengelolaRequest:
+            type: object
+            properties:
+                id_individu:
+                    type: integer
+                    format: int64
+                nip:
+                    type: string
+                posisi_fungsional:
+                    type: string
+                id_unit_kerja:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                tanggal_masuk_kerja:
+                    type: string
+            required:
+                - id_individu
+                - nip
+                - posisi_fungsional
+                - id_unit_kerja
+                - tanggal_masuk_kerja
+        CreateStrukturalRequest:
+            type: object
+            properties:
+                id_jabatan:
+                    type: integer
+                    format: int64
+                urutan:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+            required:
+                - id_jabatan
+                - urutan
+        ForgotPasswordRequest:
+            type: object
+            properties:
+                email:
+                    type: string
+            required:
+                - email
+        JabatanAnggotaDTO:
+            type: object
+            properties:
+                id_anggota:
+                    type: integer
+                    format: int64
+                id_jabatan:
+                    type: integer
+                    format: int64
+                nama_jabatan:
+                    type: string
+                nama_lengkap:
+                    type: string
+                periode_mulai:
+                    type: string
+                periode_selesai:
+                    type:
+                        - string
+                        - "null"
+                no_sk:
+                    type: string
+                status:
+                    type: string
+                status_ratifikasi:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - id_anggota
+                - id_jabatan
+                - nama_jabatan
+                - nama_lengkap
+                - periode_mulai
+                - periode_selesai
+                - no_sk
+                - status
+                - status_ratifikasi
+        LoginRequest:
+            type: object
+            properties:
+                identity:
+                    type: string
+                password:
+                    type: string
+            required:
+                - identity
+                - password
+        PendaftaranListItem:
+            type: object
+            properties:
+                id_pendaftaran:
+                    type: integer
+                    format: int64
+                no_pendaftaran:
+                    type: string
+                nama_pendaftar:
+                    type: string
+                email:
+                    type:
+                        - string
+                        - "null"
+                id_jenis_anggota:
+                    type: integer
+                    format: int64
+                nama_jenis:
+                    type: string
+                tanggal_submit:
+                    type:
+                        - string
+                        - "null"
+                    format: date-time
+                status:
+                    type: string
+            required:
+                - id_pendaftaran
+                - no_pendaftaran
+                - nama_pendaftar
+                - email
+                - id_jenis_anggota
+                - nama_jenis
+                - tanggal_submit
+                - status
+        PengelolaListItem:
+            type: object
+            properties:
+                id_karyawan:
+                    type: integer
+                    format: int64
+                nip:
+                    type: string
+                nama:
+                    type: string
+                posisi_fungsional:
+                    type: string
+                id_unit_kerja:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                nama_unit:
+                    type:
+                        - string
+                        - "null"
+                status:
+                    type: string
+                tanggal_masuk_kerja:
+                    type: string
+            required:
+                - id_karyawan
+                - nip
+                - nama
+                - posisi_fungsional
+                - id_unit_kerja
+                - nama_unit
+                - status
+                - tanggal_masuk_kerja
+        RegisterRequest:
+            type: object
+            properties:
+                email:
+                    type: string
+                password:
+                    type: string
+            required:
+                - email
+                - password
+        ResetPasswordRequest:
+            type: object
+            properties:
+                token:
+                    type: string
+                new_password:
+                    type: string
+            required:
+                - token
+                - new_password
+        UpdateIndividuRequest:
+            type: object
+            properties:
+                kota:
+                    type:
+                        - string
+                        - "null"
+                kecamatan:
+                    type:
+                        - string
+                        - "null"
+                desa:
+                    type:
+                        - string
+                        - "null"
+                rt_rw:
+                    type:
+                        - string
+                        - "null"
+                no_telepon:
+                    type:
+                        - array
+                        - "null"
+                    items:
+                        type: string
+            required:
+                - kota
+                - kecamatan
+                - desa
+                - rt_rw
+                - no_telepon
+        UpdateJabatanAnggotaRequest:
+            type: object
+            properties:
+                periode_mulai:
+                    type:
+                        - string
+                        - "null"
+                periode_selesai:
+                    type:
+                        - string
+                        - "null"
+                no_sk:
+                    type:
+                        - string
+                        - "null"
+                tanggal_sk:
+                    type:
+                        - string
+                        - "null"
+                status:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - periode_mulai
+                - periode_selesai
+                - no_sk
+                - tanggal_sk
+                - status
+        UpdateJenisAnggotaRequest:
+            type: object
+            properties:
+                nama_jenis:
+                    type:
+                        - string
+                        - "null"
+                deskripsi:
+                    type:
+                        - string
+                        - "null"
+                urutan:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                status:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - nama_jenis
+                - deskripsi
+                - urutan
+                - status
+        UpdateKoperasiRequest:
+            type: object
+            properties:
+                nama_koperasi:
+                    type:
+                        - string
+                        - "null"
+                jenis:
+                    type:
+                        - string
+                        - "null"
+                kota:
+                    type:
+                        - string
+                        - "null"
+                kecamatan:
+                    type:
+                        - string
+                        - "null"
+                desa:
+                    type:
+                        - string
+                        - "null"
+                rt_rw:
+                    type:
+                        - string
+                        - "null"
+                nomor_telpon:
+                    type:
+                        - string
+                        - "null"
+                email:
+                    type:
+                        - string
+                        - "null"
+                koordinat_x:
+                    type:
+                        - number
+                        - "null"
+                    format: double
+                koordinat_y:
+                    type:
+                        - number
+                        - "null"
+                    format: double
+            required:
+                - nama_koperasi
+                - jenis
+                - kota
+                - kecamatan
+                - desa
+                - rt_rw
+                - nomor_telpon
+                - email
+                - koordinat_x
+                - koordinat_y
+        UpdatePengelolaRequest:
+            type: object
+            properties:
+                posisi_fungsional:
+                    type:
+                        - string
+                        - "null"
+                id_unit_kerja: {}
+                status:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - posisi_fungsional
+                - id_unit_kerja
+                - status
+        UpdateStrukturalRequest:
+            type: object
+            properties:
+                urutan:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                status:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - urutan
+                - status
+        UpdateUserRequest:
+            type: object
+            properties:
+                status:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - status
+        UserListDTO:
+            type: object
+            properties:
+                id_user:
+                    type: integer
+                    format: int64
+                email:
+                    type:
+                        - string
+                        - "null"
+                username:
+                    type:
+                        - string
+                        - "null"
+                nama_lengkap:
+                    type:
+                        - string
+                        - "null"
+                status:
+                    type: string
+                email_terverifikasi:
+                    type: boolean
+                created_at:
+                    type: string
+            required:
+                - id_user
+                - email
+                - username
+                - nama_lengkap
+                - status
+                - email_terverifikasi
+                - created_at
+        VerifyEmailRequest:
+            type: object
+            properties:
+                token:
+                    type: string
+            required:
+                - token
+        anggotaPatchRequest:
+            type: object
+            properties:
+                no_anggota:
+                    type:
+                        - string
+                        - "null"
+                id_jenis_anggota:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                status_keanggotaan:
+                    type:
+                        - string
+                        - "null"
+                tanggal_masuk:
+                    type:
+                        - string
+                        - "null"
+                tanggal_keluar: {}
+                id_unit_kerja: {}
+            required:
+                - no_anggota
+                - id_jenis_anggota
+                - status_keanggotaan
+                - tanggal_masuk
+                - tanggal_keluar
+                - id_unit_kerja
+        createPendaftaranRequest:
+            type: object
+            properties:
+                id_jenis_anggota:
+                    type: integer
+                    format: int64
+            required:
+                - id_jenis_anggota
+        errorBody:
+            type: object
+            properties:
+                success:
+                    type: boolean
                 error:
-                  code: INVALID_BODY
-                  message: format request tidak valid
-            missingField:
-              value:
-                success: false
-                error:
-                  code: MISSING_FIELD
-                  message: email dan password wajib diisi
-
-    Unauthorized:
-      description: Belum login atau token tidak valid
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          examples:
-            noHeader:
-              value:
-                success: false
-                error:
-                  code: UNAUTHORIZED
-                  message: header Authorization wajib diisi
-            invalidToken:
-              value:
-                success: false
-                error:
-                  code: INVALID_TOKEN
-                  message: token tidak valid atau kadaluarsa
-
-    RateLimit:
-      description: Terlalu banyak percobaan
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorResponse'
-          example:
-            success: false
-            error:
-              code: RATE_LIMIT_EXCEEDED
-              message: terlalu banyak percobaan. Coba lagi dalam 899 detik
+                    $ref: '#/components/schemas/errorDetail'
+            required:
+                - success
+                - error
+        errorDetail:
+            type: object
+            properties:
+                code:
+                    type: string
+                message:
+                    type: string
+                details: {}
+            required:
+                - code
+                - message
+        rejectPendaftaranRequest:
+            type: object
+            properties:
+                alasan:
+                    type: string
+            required:
+                - alasan
+        successBody:
+            type: object
+            properties:
+                success:
+                    type: boolean
+                data: {}
+                message:
+                    type: string
+            required:
+                - success
+        updatePendaftaranStatusRequest:
+            type: object
+            properties:
+                status:
+                    type: string
+            required:
+                - status
+        verifyDokumenRequest:
+            type: object
+            properties:
+                status:
+                    type: string
+                catatan:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - status
+                - catatan

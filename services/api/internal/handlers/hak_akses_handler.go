@@ -3,7 +3,9 @@ package handlers
 import (
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -14,10 +16,10 @@ import (
 )
 
 type HakAksesHandler struct {
-	repo         *repositories.HakAksesRepository
-	jabatanRepo  *repositories.JabatanRepository
-	permSvc      *services.PermissionService
-	auditSvc     *services.AuditService
+	repo        *repositories.HakAksesRepository
+	jabatanRepo *repositories.JabatanRepository
+	permSvc     *services.PermissionService
+	auditSvc    *services.AuditService
 }
 
 func NewHakAksesHandler(
@@ -90,12 +92,12 @@ func (h *HakAksesHandler) AssignJabatanPermission(c fiber.Ctx) error {
 
 	// 2. Cek permission ada di katalog
 	exists, err := h.repo.ExistsPermission(c.Context(), req.KodePermission)
-		if err != nil {
-			return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
-		}
-		if !exists {
-			return response.Fail(c, 404, "PERMISSION_NOT_FOUND", "permission tidak ditemukan")
-		}
+	if err != nil {
+		return response.Fail(c, 500, "INTERNAL_ERROR", "terjadi kesalahan")
+	}
+	if !exists {
+		return response.Fail(c, 404, "PERMISSION_NOT_FOUND", "permission tidak ditemukan")
+	}
 
 	// 3. Cek belum di-assign
 	assigned, err := h.repo.ExistsJabatanPermission(c.Context(), 1, req.IDJabatan, req.KodePermission)
@@ -373,6 +375,137 @@ func (h *HakAksesHandler) RevokeHakUserIstimewa(c fiber.Ctx) error {
 	})
 
 	return response.Message(c, 200, "hak istimewa dicabut")
+}
+
+// T-955: GET /hak-akses/pengelola
+func (h *HakAksesHandler) ListPengelolaPermission(c fiber.Ctx) error {
+	idKaryawan := 0
+	if raw := c.Query("id_karyawan"); raw != "" {
+		id, err := strconv.Atoi(raw)
+		if err != nil || id <= 0 {
+			return response.Fail(c, 400, "INVALID_ID", "id_karyawan tidak valid")
+		}
+		idKaryawan = id
+	}
+	items, err := h.repo.ListPengelolaPermission(c.Context(), idKaryawan)
+	if err != nil {
+		log.Printf("[HAK AKSES PENGELOLA] list failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal mengambil hak akses pengelola")
+	}
+	return response.OK(c, items)
+}
+
+type AssignPengelolaPermissionRequest struct {
+	IDKaryawan     int    `json:"id_karyawan"`
+	KodePermission string `json:"kode_permission"`
+}
+
+// T-956: POST /hak-akses/pengelola
+func (h *HakAksesHandler) AssignPengelolaPermission(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(int)
+	if !ok || userID <= 0 {
+		return response.Fail(c, 401, "UNAUTHORIZED", "user tidak terautentikasi")
+	}
+	var req AssignPengelolaPermissionRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	req.KodePermission = strings.TrimSpace(req.KodePermission)
+	if req.IDKaryawan <= 0 || req.KodePermission == "" {
+		return response.Fail(c, 400, "MISSING_FIELD", "id_karyawan dan kode_permission wajib diisi")
+	}
+	active, err := h.repo.ActivePengelolaExists(c.Context(), req.IDKaryawan)
+	if err != nil {
+		log.Printf("[HAK AKSES PENGELOLA] check employee failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal memeriksa pengelola")
+	}
+	if !active {
+		return response.Fail(c, 404, "PENGELOLA_NOT_FOUND", "pengelola aktif tidak ditemukan")
+	}
+	exists, err := h.repo.ExistsPermission(c.Context(), req.KodePermission)
+	if err != nil {
+		log.Printf("[HAK AKSES PENGELOLA] check permission failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal memeriksa permission")
+	}
+	if !exists {
+		return response.Fail(c, 404, "INVALID_PERMISSION", "kode permission tidak ditemukan")
+	}
+	assigned, err := h.repo.HasPengelolaPermission(c.Context(), req.IDKaryawan, req.KodePermission)
+	if err != nil {
+		log.Printf("[HAK AKSES PENGELOLA] check assignment failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal memeriksa penugasan permission")
+	}
+	if assigned {
+		return response.Fail(c, 409, "ALREADY_ASSIGNED", "permission sudah ditetapkan")
+	}
+	if err := h.repo.AssignPengelolaPermission(c.Context(), req.IDKaryawan, userID, req.KodePermission); err != nil {
+		if repositories.IsUniqueViolation(err) {
+			return response.Fail(c, 409, "ALREADY_ASSIGNED", "permission sudah ditetapkan")
+		}
+		log.Printf("[HAK AKSES PENGELOLA] assignment failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal menetapkan permission")
+	}
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID: &userID, Aksi: "GRANT", Entitas: "hak_akses_pengelola",
+		IDEntitas: fmt.Sprintf("%d", req.IDKaryawan),
+		DataBaru:  map[string]any{"id_karyawan": req.IDKaryawan, "kode_permission": req.KodePermission},
+		IP:        c.IP(), UserAgent: c.Get("User-Agent"), Status: "Sukses",
+	})
+	if err := h.invalidatePengelolaPermissionCache(c, req.IDKaryawan); err != nil {
+		log.Printf("[HAK AKSES PENGELOLA] invalidate cache failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "permission tersimpan tetapi cache belum dapat diperbarui")
+	}
+	return response.Created(c, fiber.Map{"id_karyawan": req.IDKaryawan, "kode_permission": req.KodePermission})
+}
+
+// T-957: DELETE /hak-akses/pengelola/:id_karyawan/:kode_permission
+func (h *HakAksesHandler) RevokePengelolaPermission(c fiber.Ctx) error {
+	userID, ok := c.Locals("user_id").(int)
+	if !ok || userID <= 0 {
+		return response.Fail(c, 401, "UNAUTHORIZED", "user tidak terautentikasi")
+	}
+	idKaryawan, err := strconv.Atoi(c.Params("id_karyawan"))
+	code := strings.TrimSpace(c.Params("kode_permission"))
+	if err != nil || idKaryawan <= 0 || code == "" {
+		return response.Fail(c, 400, "INVALID_INPUT", "id_karyawan atau kode_permission tidak valid")
+	}
+	ownerID, ownerErr := h.repo.UserIDByPengelola(c.Context(), idKaryawan)
+	if ownerErr != nil && !errors.Is(ownerErr, repositories.ErrNotFound) {
+		log.Printf("[HAK AKSES PENGELOLA] get user failed: %v", ownerErr)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal memeriksa pemilik permission")
+	}
+	revoked, err := h.repo.RevokePengelolaPermission(c.Context(), idKaryawan, code)
+	if err != nil {
+		log.Printf("[HAK AKSES PENGELOLA] revoke failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal mencabut permission")
+	}
+	if !revoked {
+		return response.Fail(c, 404, "NOT_FOUND", "permission pengelola tidak ditemukan")
+	}
+	h.auditSvc.Log(c.Context(), services.AuditLogInput{
+		UserID: &userID, Aksi: "REVOKE", Entitas: "hak_akses_pengelola",
+		IDEntitas: fmt.Sprintf("%d", idKaryawan),
+		DataLama:  map[string]any{"id_karyawan": idKaryawan, "kode_permission": code},
+		IP:        c.IP(), UserAgent: c.Get("User-Agent"), Status: "Sukses",
+	})
+	if ownerErr == nil {
+		if err := h.permSvc.InvalidateCache(c.Context(), ownerID); err != nil {
+			log.Printf("[HAK AKSES PENGELOLA] invalidate cache failed: %v", err)
+			return response.Fail(c, 500, "INTERNAL_ERROR", "permission dicabut tetapi cache belum dapat diperbarui")
+		}
+	}
+	return response.Message(c, 200, "permission pengelola dicabut")
+}
+
+func (h *HakAksesHandler) invalidatePengelolaPermissionCache(c fiber.Ctx, idKaryawan int) error {
+	userID, err := h.repo.UserIDByPengelola(c.Context(), idKaryawan)
+	if errors.Is(err, repositories.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return h.permSvc.InvalidateCache(c.Context(), userID)
 }
 
 // ============================================================

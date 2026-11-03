@@ -428,7 +428,7 @@ func (h *HakAksesHandler) AssignPengelolaPermission(c fiber.Ctx) error {
 		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal memeriksa permission")
 	}
 	if !exists {
-		return response.Fail(c, 400, "INVALID_PERMISSION", "kode permission tidak ditemukan")
+		return response.Fail(c, 404, "INVALID_PERMISSION", "kode permission tidak ditemukan")
 	}
 	assigned, err := h.repo.HasPengelolaPermission(c.Context(), req.IDKaryawan, req.KodePermission)
 	if err != nil {

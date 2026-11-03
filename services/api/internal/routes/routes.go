@@ -24,6 +24,8 @@ func Register(
 	pendaftaranHandler *handlers.PendaftaranHandler,
 	anggotaHandler *handlers.AnggotaHandler,
 	pengelolaHandler *handlers.PengelolaHandler,
+	adminUserHandler *handlers.AdminUserHandler,
+	auditLogHandler *handlers.AuditLogHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
 	rdb *redis.Client,
@@ -31,6 +33,11 @@ func Register(
 
 	// Koperasi (public)
 	app.Get("/koperasi", koperasiHandler.Get)
+	app.Patch("/koperasi",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "koperasi.update"),
+		koperasiHandler.Update,
+	)
 
 	// Jabatan & struktural (public)
 	app.Get("/jabatan", jabatanHandler.GetJabatan)
@@ -234,6 +241,7 @@ func Register(
 		middleware.RequirePermission(permSvc, "hak_akses.manage"),
 		hakAksesHandler.RevokeHakUserIstimewa,
 	)
+
 	// ===== Dokumen (butuh login) =====
 	dokumen := app.Group("/dokumen", middleware.AuthRequired(authSvc))
 	dokumen.Post("/upload", dokumenHandler.Upload)
@@ -314,4 +322,27 @@ func Register(
 		middleware.RequirePermission(permSvc, "pengelola.manage"),
 		pengelolaHandler.Delete,
 	)
+
+	// ===== Admin User Management =====
+	users := app.Group("/users", middleware.AuthRequired(authSvc))
+	users.Get("/",
+		middleware.RequirePermission(permSvc, "user.view.all"),
+		adminUserHandler.List,
+	)
+	users.Get("/:id",
+		middleware.RequirePermission(permSvc, "user.view.all"),
+		adminUserHandler.Get,
+	)
+	users.Patch("/:id",
+		middleware.RequirePermission(permSvc, "user.manage"),
+		adminUserHandler.Update,
+	)
+
+	// ===== Audit Log =====
+	auditLog := app.Group("/audit-log",
+		middleware.AuthRequired(authSvc),
+		middleware.RequirePermission(permSvc, "audit_log.view"),
+	)
+	auditLog.Get("/", auditLogHandler.List)
+	auditLog.Get("/:id", auditLogHandler.Get)
 }

@@ -60,6 +60,8 @@ func main() {
 	pendaftaranRepo := repositories.NewPendaftaranRepository(pool)
 	anggotaRepo := repositories.NewAnggotaRepository(pool)
 	pengelolaRepo := repositories.NewPengelolaRepository(pool)
+	adminUserRepo := repositories.NewAdminUserRepository(pool)
+	auditLogRepo := repositories.NewAuditLogRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
@@ -88,11 +90,13 @@ func main() {
 	pengelolaHandler := handlers.NewPengelolaHandler(pengelolaSvc, auditSvc)
 	authHandler := handlers.NewAuthHandler(authSvc, userSvc, auditSvc)
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
-	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo)
+	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo, auditSvc)
 	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo, pool, keputusanSvc, permSvc, auditSvc)
 	jenisAnggotaHandler := handlers.NewJenisAnggotaHandler(jenisAnggotaRepo, permSvc, auditSvc)
 	unitKerjaHandler := handlers.NewUnitKerjaHandler(unitKerjaRepo)
 	hakAksesHandler := handlers.NewHakAksesHandler(hakAksesRepo, jabatanRepo, permSvc, auditSvc)
+	adminUserHandler := handlers.NewAdminUserHandler(adminUserRepo, auditSvc)
+	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -132,6 +136,8 @@ func main() {
 		pendaftaranHandler,
 		anggotaHandler,
 		pengelolaHandler,
+		adminUserHandler,
+		auditLogHandler,
 		authSvc,
 		permSvc,
 		rdb,

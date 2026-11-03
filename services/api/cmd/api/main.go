@@ -42,15 +42,29 @@ func main() {
 	individuRepo := repositories.NewIndividuRepository(pool)
 	tokenRepo := repositories.NewTokenRepository(pool)
 	permRepo := repositories.NewPermissionRepository(pool)
+	jabatanRepo := repositories.NewJabatanRepository(pool)
+	koperasiRepo := repositories.NewKoperasiRepository(pool)
+	jenisAnggotaRepo := repositories.NewJenisAnggotaRepository(pool)
+	unitKerjaRepo := repositories.NewUnitKerjaRepository(pool)
+	hakAksesRepo := repositories.NewHakAksesRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
-	userSvc := services.NewUserService(pool, userRepo, individuRepo)
 	permSvc := services.NewPermissionService(permRepo, rdb)
+	userSvc := services.NewUserService(pool, userRepo, individuRepo, jabatanRepo, permSvc)
+	auditSvc := services.NewAuditService(pool)
+	keputusanSvc := services.NewKeputusanService(pool)
+
+	_ = keputusanSvc
 
 	// Handler
-	authHandler := handlers.NewAuthHandler(authSvc)
-	userHandler := handlers.NewUserHandler(userRepo, userSvc)
+	authHandler := handlers.NewAuthHandler(authSvc, userSvc, auditSvc)
+	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
+	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo)
+	jabatanHandler := handlers.NewJabatanHandler(jabatanRepo, pool, keputusanSvc, permSvc, auditSvc)
+	jenisAnggotaHandler := handlers.NewJenisAnggotaHandler(jenisAnggotaRepo, permSvc, auditSvc)
+	unitKerjaHandler := handlers.NewUnitKerjaHandler(unitKerjaRepo)
+	hakAksesHandler := handlers.NewHakAksesHandler(hakAksesRepo, jabatanRepo, permSvc, auditSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -76,8 +90,12 @@ func main() {
 	})
 
 	// Routes
-	routes.Register(app, authHandler, userHandler, authSvc, permSvc, rdb)
-
+	routes.Register(
+		app, authHandler, userHandler,
+		koperasiHandler, jabatanHandler,
+    	jenisAnggotaHandler, unitKerjaHandler, hakAksesHandler,
+     	authSvc, permSvc, rdb,
+	)
 	// Signal & listen
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)

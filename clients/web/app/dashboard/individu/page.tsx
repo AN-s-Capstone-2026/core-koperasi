@@ -3,14 +3,23 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import { createIndividu } from "@/lib/auth";
-import type { CreateIndividuPayload } from "@/types/auth";
+import {
+  createIndividu,
+  updateIndividu,
+  fetchCurrentUser,
+} from "@/lib/auth";
+import type {
+  CreateIndividuPayload,
+  UpdateIndividuPayload,
+} from "@/types/auth";
 
 function FormIndividuContent() {
   const router = useRouter();
   const params = useSearchParams();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [isEditMode, setIsEditMode] = useState(false);
+
   const [formData, setFormData] = useState({
     nama_depan: "",
     nama_belakang: "",
@@ -25,6 +34,7 @@ function FormIndividuContent() {
   });
 
   const [teleponList, setTeleponList] = useState<string[]>([""]);
+  const [initialTeleponList, setInitialTeleponList] = useState<string[]>([]);
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -35,19 +45,47 @@ function FormIndividuContent() {
       : "/dashboard/data-individu";
 
   useEffect(() => {
-    void (async () => {
-      const token = localStorage.getItem("access_token");
-      if (!token) {
-        router.replace("/login");
-      } else {
-        setCheckingAuth(false);
-      }
-    })();
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
 
+    fetchCurrentUser(token)
+      .then((user) => {
+        if (user.individu) {
+          setIsEditMode(true);
+          setFormData({
+            nama_depan: user.individu.nama_depan || "",
+            nama_belakang: user.individu.nama_belakang || "",
+            nik: user.individu.nik || "",
+            jenis_kelamin: (user.individu.jenis_kelamin as "L" | "P") || "",
+            tempat_lahir: user.individu.tempat_lahir || "",
+            tanggal_lahir: user.individu.tanggal_lahir || "",
+            kota: user.individu.kota || "",
+            kecamatan: user.individu.kecamatan || "",
+            desa: user.individu.desa || "",
+            rt_rw: user.individu.rt_rw || "",
+          });
+
+          if (user.individu.no_telepon && user.individu.no_telepon.length > 0) {
+            setTeleponList(user.individu.no_telepon);
+            setInitialTeleponList(user.individu.no_telepon);
+          }
+        } else {
+          setIsEditMode(false);
+        }
+        setCheckingAuth(false);
+      })
+      .catch((err) => {
+        console.error("Gagal mengambil data profil:", err);
+        setCheckingAuth(false);
+      });
   }, [router]);
+
   const handleTeleponChange = (index: number, val: string) => {
-    // Memperbolehkan angka dan tanda plus di depan jika ada
-    const cleanVal = val.replace(/[^\d+]/g, "");
+    // Memperbolehkan angka dan tanda plus di depan jika ada, atau bintang sensor jika belum diubah
+    const cleanVal = val.replace(/[^\d+*]/g, "");
     const updated = [...teleponList];
     updated[index] = cleanVal;
     setTeleponList(updated);
@@ -77,7 +115,105 @@ function FormIndividuContent() {
       return;
     }
 
-    // Validasi Client-side
+    // ==========================================
+    // 1. ALUR SUBMIT MODE EDIT (PATCH /me/individu)
+    // ==========================================
+    if (isEditMode) {
+      if (!formData.kota.trim()) {
+        setError("Kota / Kabupaten domisili wajib diisi.");
+        return;
+      }
+
+      const cleanTelepons = teleponList
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0);
+
+      if (cleanTelepons.length === 0) {
+        setError("Minimal 1 nomor telepon / WhatsApp wajib diisi.");
+        return;
+      }
+
+      // Deteksi apakah nomor telepon telah diubah dari nilai awal
+      const isTeleponChanged =
+        JSON.stringify(cleanTelepons) !== JSON.stringify(initialTeleponList);
+
+      let finalTeleponPayload: string[] | undefined = undefined;
+
+      if (isTeleponChanged) {
+        const hasMasked = cleanTelepons.some((t) => t.includes("*"));
+        if (hasMasked) {
+          setError(
+            "Nomor telepon mengandung tanda bintang sensor (*). Silakan ketik nomor telepon lengkap untuk memperbaruinya."
+          );
+          return;
+        }
+
+        for (const tel of cleanTelepons) {
+          const digitsOnly = tel.replace(/\D/g, "");
+          if (digitsOnly.length < 8 || digitsOnly.length > 16) {
+            setError(
+              `Nomor telepon "${tel}" tidak valid. Pastikan panjangnya antara 8-16 digit angka.`
+            );
+            return;
+          }
+        }
+        finalTeleponPayload = cleanTelepons;
+      }
+
+      setIsSubmitting(true);
+
+      try {
+        const payload: UpdateIndividuPayload = {
+          kota: formData.kota.trim(),
+          kecamatan: formData.kecamatan.trim() || undefined,
+          desa: formData.desa.trim() || undefined,
+          rt_rw: formData.rt_rw.trim() || undefined,
+          ...(finalTeleponPayload ? { no_telepon: finalTeleponPayload } : {}),
+        };
+
+        const result = await updateIndividu(payload, token);
+
+        if (!result.success) {
+          if (result.error.code === "NO_FIELD") {
+            setError("Tidak ada perubahan data yang disimpan.");
+          } else if (result.error.code === "EMPTY_KOTA") {
+            setError("Kota / Kabupaten tidak boleh kosong.");
+          } else if (result.error.code === "EMPTY_KECAMATAN") {
+            setError("Kecamatan tidak boleh kosong.");
+          } else if (result.error.code === "EMPTY_DESA") {
+            setError("Desa tidak boleh kosong.");
+          } else if (result.error.code === "EMPTY_RTRW") {
+            setError("RT/RW tidak boleh kosong.");
+          } else if (result.error.code === "INVALID_TELEPON") {
+            setError(result.error.message || "Nomor telepon tidak valid.");
+          } else if (result.error.code === "INDIVIDU_NOT_FOUND") {
+            setError("Data individu belum ditemukan. Silakan lengkapi profil baru.");
+          } else if (result.error.code === "UNAUTHORIZED") {
+            setError("Sesi telah berakhir. Silakan login kembali.");
+            localStorage.removeItem("access_token");
+            router.replace("/login");
+          } else {
+            setError(result.error.message || "Gagal memperbarui data individu.");
+          }
+          setIsSubmitting(false);
+          return;
+        }
+
+        setSuccess(true);
+        setTimeout(() => {
+          router.push(backHref);
+        }, 1500);
+      } catch (err) {
+        console.error("Error update individu:", err);
+        setError("Gagal terhubung ke server. Pastikan backend aktif.");
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // ==========================================
+    // 2. ALUR SUBMIT MODE CREATE (POST /me/individu)
+    // ==========================================
     if (!formData.nama_depan.trim()) {
       setError("Nama depan wajib diisi.");
       return;
@@ -103,7 +239,6 @@ function FormIndividuContent() {
       return;
     }
 
-    // Validasi Nomor Telepon
     const cleanTelepons = teleponList
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
@@ -153,7 +288,7 @@ function FormIndividuContent() {
       if (!result.success) {
         if (result.error.code === "INDIVIDU_EXISTS") {
           setError(
-            "Data individu sudah pernah dibuat untuk akun ini. Anda tidak dapat membuat data baru."
+            "Data individu sudah pernah dibuat untuk akun ini. Gunakan mode perbarui data."
           );
         } else if (result.error.code === "NIK_TAKEN") {
           setError("NIK tersebut sudah terdaftar pada akun lain. Periksa kembali NIK Anda.");
@@ -194,7 +329,7 @@ function FormIndividuContent() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center space-y-2">
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent mx-auto" />
-          <p className="text-xs text-slate-500">Memeriksa sesi...</p>
+          <p className="text-xs text-slate-500">Memeriksa data profil...</p>
         </div>
       </div>
     );
@@ -237,14 +372,22 @@ function FormIndividuContent() {
         <div className="bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 sm:p-8">
           {/* Header Card */}
           <div className="mb-6 pb-6 border-b border-slate-100">
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 mb-2">
-              Langkah 3: Kelengkapan Profil
+            <span
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium mb-2 ${
+                isEditMode
+                  ? "bg-blue-50 text-blue-700 border border-blue-200"
+                  : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              {isEditMode ? "Mode Pembaruan: Domisili & Kontak" : "Langkah 3: Kelengkapan Profil"}
             </span>
             <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-              Formulir Data Individu
+              {isEditMode ? "Perbarui Data Individu" : "Formulir Data Individu"}
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Silakan lengkapi informasi identitas kependudukan, nomor telepon, dan domisili Anda sesuai dengan KTP untuk verifikasi keanggotaan koperasi.
+              {isEditMode
+                ? "Anda dapat memperbarui informasi alamat domisili dan kontak telepon Anda. Data identitas kependudukan (KTP) terkunci untuk menjaga keabsahan data keanggotaan."
+                : "Silakan lengkapi informasi identitas kependudukan, nomor telepon, dan domisili Anda sesuai dengan KTP untuk verifikasi keanggotaan koperasi."}
             </p>
           </div>
 
@@ -262,10 +405,12 @@ function FormIndividuContent() {
               <span className="font-bold text-emerald-600">✓</span>
               <div>
                 <p className="font-semibold text-emerald-900">
-                  Data Individu Berhasil Disimpan!
+                  {isEditMode
+                    ? "Perubahan Data Individu Berhasil Disimpan!"
+                    : "Data Individu Berhasil Disimpan!"}
                 </p>
                 <p className="mt-0.5 text-emerald-700">
-                  Profil Anda telah berhasil ditautkan. Mengalihkan kembali ke dashboard...
+                  Profil Anda telah berhasil diperbarui. Mengalihkan kembali ke dashboard...
                 </p>
               </div>
             </div>
@@ -274,9 +419,22 @@ function FormIndividuContent() {
           <form onSubmit={handleSubmit} className="space-y-6" noValidate>
             {/* Bagian 1: Data Identitas Kependudukan */}
             <div className="space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                1. Data Identitas Kependudukan
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  1. Data Identitas Kependudukan
+                </h2>
+                {isEditMode && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+                    <span>🔒</span> Terkunci (Sesuai KTP)
+                  </span>
+                )}
+              </div>
+
+              {isEditMode && (
+                <div className="rounded-lg border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 text-[11px] text-slate-500 leading-relaxed">
+                  Identitas kependudukan bersifat permanen. Jika ada kekeliruan pada NIK, nama, atau tanggal lahir, silakan hubungi pengurus koperasi.
+                </div>
+              )}
 
               {/* Nama Depan & Belakang */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -290,14 +448,14 @@ function FormIndividuContent() {
                   <input
                     id="nama_depan"
                     type="text"
-                    disabled={isSubmitting || success}
+                    disabled={isEditMode || isSubmitting || success}
                     placeholder="Contoh: Budi"
                     value={formData.nama_depan}
                     onChange={(e) => {
                       setFormData({ ...formData, nama_depan: e.target.value });
                       if (error) setError(null);
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
                   />
                 </div>
 
@@ -312,14 +470,14 @@ function FormIndividuContent() {
                   <input
                     id="nama_belakang"
                     type="text"
-                    disabled={isSubmitting || success}
+                    disabled={isEditMode || isSubmitting || success}
                     placeholder="Contoh: Santoso"
                     value={formData.nama_belakang}
                     onChange={(e) => {
                       setFormData({ ...formData, nama_belakang: e.target.value });
                       if (error) setError(null);
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
                   />
                 </div>
               </div>
@@ -336,7 +494,7 @@ function FormIndividuContent() {
                   id="nik"
                   type="text"
                   maxLength={16}
-                  disabled={isSubmitting || success}
+                  disabled={isEditMode || isSubmitting || success}
                   placeholder="16 digit NIK sesuai KTP"
                   value={formData.nik}
                   onChange={(e) => {
@@ -344,11 +502,13 @@ function FormIndividuContent() {
                     setFormData({ ...formData, nik: val });
                     if (error) setError(null);
                   }}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
                 />
-                <p className="mt-1 text-[11px] text-slate-400">
-                  {formData.nik.length}/16 digit angka
-                </p>
+                {!isEditMode && (
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    {formData.nik.length}/16 digit angka
+                  </p>
+                )}
               </div>
 
               {/* Jenis Kelamin */}
@@ -358,7 +518,9 @@ function FormIndividuContent() {
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <label
-                    className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-medium cursor-pointer transition select-none ${
+                    className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-medium select-none ${
+                      isEditMode ? "cursor-not-allowed opacity-80" : "cursor-pointer"
+                    } transition ${
                       formData.jenis_kelamin === "L"
                         ? "border-slate-900 bg-slate-900 text-white"
                         : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -368,7 +530,7 @@ function FormIndividuContent() {
                       type="radio"
                       name="jenis_kelamin"
                       value="L"
-                      disabled={isSubmitting || success}
+                      disabled={isEditMode || isSubmitting || success}
                       checked={formData.jenis_kelamin === "L"}
                       onChange={() => {
                         setFormData({ ...formData, jenis_kelamin: "L" });
@@ -380,7 +542,9 @@ function FormIndividuContent() {
                   </label>
 
                   <label
-                    className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-medium cursor-pointer transition select-none ${
+                    className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-medium select-none ${
+                      isEditMode ? "cursor-not-allowed opacity-80" : "cursor-pointer"
+                    } transition ${
                       formData.jenis_kelamin === "P"
                         ? "border-slate-900 bg-slate-900 text-white"
                         : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -390,7 +554,7 @@ function FormIndividuContent() {
                       type="radio"
                       name="jenis_kelamin"
                       value="P"
-                      disabled={isSubmitting || success}
+                      disabled={isEditMode || isSubmitting || success}
                       checked={formData.jenis_kelamin === "P"}
                       onChange={() => {
                         setFormData({ ...formData, jenis_kelamin: "P" });
@@ -416,14 +580,14 @@ function FormIndividuContent() {
                   <input
                     id="tempat_lahir"
                     type="text"
-                    disabled={isSubmitting || success}
+                    disabled={isEditMode || isSubmitting || success}
                     placeholder="Contoh: Bandung"
                     value={formData.tempat_lahir}
                     onChange={(e) => {
                       setFormData({ ...formData, tempat_lahir: e.target.value });
                       if (error) setError(null);
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
                   />
                 </div>
 
@@ -437,13 +601,13 @@ function FormIndividuContent() {
                   <input
                     id="tanggal_lahir"
                     type="date"
-                    disabled={isSubmitting || success}
+                    disabled={isEditMode || isSubmitting || success}
                     value={formData.tanggal_lahir}
                     onChange={(e) => {
                       setFormData({ ...formData, tanggal_lahir: e.target.value });
                       if (error) setError(null);
                     }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
                   />
                 </div>
               </div>
@@ -463,6 +627,12 @@ function FormIndividuContent() {
                   </p>
                 </div>
               </div>
+
+              {isEditMode && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-[11px] text-amber-800 leading-relaxed">
+                  Nomor telepon saat ini sebagian disamarkan (*). Jika Anda tidak ingin mengubah nomor telepon, biarkan apa adanya. Jika ingin memperbarui, silakan ketik ulang nomor telepon baru secara lengkap.
+                </div>
+              )}
 
               <div className="space-y-3">
                 {teleponList.map((tel, idx) => (
@@ -536,9 +706,16 @@ function FormIndividuContent() {
 
             {/* Bagian 3: Alamat & Domisili */}
             <div className="space-y-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                3. Alamat & Domisili
-              </h2>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  3. Alamat & Domisili
+                </h2>
+                {isEditMode && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                    Dapat Diperbarui
+                  </span>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -642,8 +819,10 @@ function FormIndividuContent() {
                 {isSubmitting ? (
                   <span className="inline-flex items-center gap-2">
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    Menyimpan Data...
+                    {isEditMode ? "Memperbarui Data..." : "Menyimpan Data..."}
                   </span>
+                ) : isEditMode ? (
+                  "Simpan Perubahan Data"
                 ) : (
                   "Simpan Data Individu"
                 )}

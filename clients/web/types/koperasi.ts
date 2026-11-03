@@ -1,3 +1,5 @@
+import type { ApiSuccessResponse, ApiErrorResponse } from "./auth";
+
 export interface KoperasiPengurus {
   jabatan: string;
   nama: string;
@@ -37,3 +39,70 @@ export interface DataKeanggotaanKoperasi {
   pengawas: KoperasiPengawas[];
 }
 
+// Data koperasi publik dari GET /koperasi
+export interface KoperasiPublicData {
+  id_koperasi: number;
+  nama_koperasi: string;
+  bentuk: string;
+  jenis: string;
+  nomor_induk_koperasi: string;
+  no_badan_hukum: string;
+  tanggal_pendirian: string;
+  kota?: string | null;
+  kecamatan?: string | null;
+  desa?: string | null;
+  rt_rw?: string | null;
+  nomor_telpon: string;
+  email: string;
+  status: string;
+}
+
+export type KoperasiApiResponse =
+  | (ApiSuccessResponse<KoperasiPublicData> & { data: KoperasiPublicData })
+  | ApiErrorResponse;
+
+// Data keanggotaan user sendiri dari GET /me/anggota (T-944)
+export interface MeAnggotaData {
+  id_anggota: number;
+  no_anggota: string;
+  nama_jenis: string;
+  tanggal_masuk: string;
+  status_keanggotaan: string;
+  status_ratifikasi?: string | null;
+  unit_kerja?: string | null;
+}
+
+export type MeAnggotaApiResponse =
+  | (ApiSuccessResponse<MeAnggotaData | null> & { data?: MeAnggotaData | null })
+  | ApiErrorResponse;
+
+// Item jabatan anggota publik dari GET /jabatan-anggota
+export interface JabatanAnggotaItem {
+  id_anggota: number;
+  id_jabatan: number;
+  nama_jabatan: string;
+  nama_lengkap: string;
+  periode_mulai: string;
+  periode_selesai?: string | null;
+  no_sk?: string;
+  status: string;
+  status_ratifikasi?: string | null;
+}
+
+export type JabatanAnggotaApiResponse =
+  | (ApiSuccessResponse<{ data: JabatanAnggotaItem[]; meta?: { page: number; limit: number; total: number } }> & {
+      data: { data: JabatanAnggotaItem[]; meta?: { page: number; limit: number; total: number } };
+    })
+  | ApiErrorResponse;
+
+// Struktur organisasi dari GET /struktural
+export interface StrukturalItem {
+  id_jabatan: number;
+  nama_jabatan: string;
+  urutan?: number | null;
+  status: string;
+}
+
+export type StrukturalApiResponse =
+  | (ApiSuccessResponse<StrukturalItem[]> & { data: StrukturalItem[] })
+  | ApiErrorResponse;

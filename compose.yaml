@@ -6,6 +6,9 @@ services:
     container_name: koperasi-postgres
     env_file:
       - .env
+    environment:
+      - TZ=Asia/Jakarta
+      - PGTZ=Asia/Jakarta
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts:/docker-entrypoint-initdb.d:z
@@ -38,7 +41,7 @@ services:
       - koperasi-net
 
   minio:
-    image: minio/minio
+    image: pgsty/silo:latest
     container_name: koperasi-minio
     command: server /data --console-address ":9001"
     ports:
@@ -124,8 +127,7 @@ services:
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: koperasi-tunnel
-    # Ganti string token di bawah dengan token asli Anda yang belum disensor
-    command: tunnel --no-autoupdate run --token #change this fucking token
+    command: tunnel --no-autoupdate run --token
     restart: unless-stopped
     networks:
       - koperasi-net
@@ -133,7 +135,6 @@ services:
   quick-tunnel:
     image: cloudflare/cloudflared:latest
     container_name: koperasi-quick-tunnel
-    # 👇 Tembak langsung ke Nginx, tanpa token
     command: tunnel --url http://nginx:80
     restart: unless-stopped
     networks:

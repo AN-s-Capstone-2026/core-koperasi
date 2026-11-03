@@ -1,48 +1,182 @@
+# 📄User Management Ticket Document — FINAL v2 (Replacement)
 
-# 🎫 BAGIAN 2: Tickets untuk 2 Developer
+> **Versi:** 2.0 | **Tanggal:** 2026-10-27 | **Total endpoint:** 64 | **Tim:** 2 developer (Dev A + Dev B) | **Estimasi parallel:** ~2 minggu
 
-**Total endpoint:** 54 (setelah exclude 9 yang sudah done + 15 yang ditunda)
+**Dokumen ini menggantikan versi sebelumnya sepenuhnya.**
 
-| Dev | Fokus | Endpoints | Est |
-|---|---|---|---|
-| **Dev A** | Struktur & Akses | 31 | ~10 hari |
-| **Dev B** | Person Lifecycle | 23 | ~9 hari |
-
-**Fase:** Fase 8 → (Fase 9A ∥ Fase 9B) → Fase 10
+**Sumber revisi:** Dokumen BA `05-pengurus-endpoints` — tapi tetap menjaga prinsip arsitektur kita:
+- **Single koperasi** → no prefix `/koperasi/:idKoperasi/...`
+- **Pengurus = jabatan_anggota aktif** → tidak ada tabel baru
+- **Naming tetap "dokumen"** → bukan "berkas"
+- **`GET` idempoten** → perubahan state lewat `PATCH` eksplisit
 
 ---
 
-## 📦 FASE 8 — Foundation (Dev A, BLOCKING)
+# 📋 Daftar Isi
 
-**⚠️ Fase ini HARUS selesai sebelum Dev B bisa mulai.** Dev A kerjakan duluan (~2 hari).
+- [Konvensi Global](#konvensi-global)
+- [Fase 8 — Foundation](#fase-8--foundation-dev-a-blocking)
+- [Fase 9A — Dev A](#fase-9a--dev-a)
+- [Fase 9B — Dev B](#fase-9b--dev-b)
+- [Fase 10 — Integration](#fase-10--integration-both)
+- [Ringkasan Beban Kerja](#ringkasan-beban-kerja)
+- [Coordination Rules](#coordination-rules)
 
-### T-801: Permission Middleware
-**Owner:** Dev A | **Est:** 4 jam | **Depends:** tabel `permission`, `hak_akses_*`
+---
 
-**File baru:** `internal/middleware/permission.go`
+# 🌐 Konvensi Global
 
-```go
-// Fungsi: PermissionMiddleware(rdb, userRepo, kodePermission string) fiber.Handler
-// Cek: user yang login (dari auth middleware) punya permission `kodePermission`?
-// Kalau tidak → 403
+Berlaku untuk **semua endpoint**, tidak diulang di tiap ticket.
+
+## Response Format
+
+**Sukses dengan data:**
+```json
+{"success": true, "data": {...}}
 ```
 
-**Cara cek permission (gabungan 4 jalur):**
-1. Via jabatan aktif → `hak_akses_jabatan`
-2. Via jenis anggota → `jenis_anggota_permission`
-3. Via pengelola → `hak_akses_pengelola`
-4. Via exception → `hak_user_istimewa` (dengan filter tanggal)
+**Sukses tanpa data (aksi):**
+```json
+{"success": true, "message": "..."}
+```
 
-**Query:**
+**Error:**
+```json
+{"success": false, "error": {"code": "...", "message": "..."}}
+```
+
+## Autentikasi
+
+- Header: `Authorization: Bearer <access_token>`
+- `access_token` expired 15 menit
+- Setelah logout/password change → token di-revoke (blacklist Redis)
+
+## Masking
+
+Wajib mask di **semua response** yang menampilkan data pribadi:
+
+```go
+// NIK: 3201234567890123 → 3201********0123
+func maskNIK(nik string) string {
+    if len(nik) < 8 { return "***" }
+    return nik[:4] + "********" + nik[len(nik)-4:]
+}
+
+// Phone: +6281234567890 → +62812****7890
+func maskPhone(phone string) string {
+    if len(phone) < 8 { return "***" }
+    return phone[:6] + "****" + phone[len(phone)-4:]
+}
+
+// Email (audit only): budi@example.com → bu***@example.com
+func maskEmail(email string) string {
+    parts := strings.SplitN(email, "@", 2)
+    if len(parts) != 2 { return "***" }
+    if len(parts[0]) <= 2 { return "***@" + parts[1] }
+    return parts[0][:2] + "***@" + parts[1]
+}
+```
+
+## Audit Log
+
+**Wajib** dipanggil di setiap endpoint yang mengubah data via `AuditService.Log()`. Best-effort (tidak fail request).
+
+Field yang dicatat: `id_user`, `aksi`, `entitas`, `id_entitas`, `data_lama`, `data_baru`, `ip_address`, `user_agent`, `status` (Sukses/Gagal), `keterangan`.
+
+Aksi standar: `CREATE`, `UPDATE`, `DELETE`, `LOGIN`, `LOGOUT`, `APPROVE`, `GRANT`, `REVOKE`, `VIEW`.
+
+## Keputusan Log
+
+**Wajib** dipanggil untuk aksi organisasi via `KeputusanService.Record()`. Aksi yang butuh:
+- Approve pendaftaran anggota
+- Angkat/copot jabatan
+- Keluarkan anggota
+- Ubah jenis anggota
+- Angkat/berhentikan pengelola
+
+Semua tercatat dengan `status='sementara'` (menunggu ratifikasi Rapat Anggota).
+
+## Pagination
+
+Query param standar: `?page=1&limit=20` (default `page=1`, `limit=20`, max `limit=100`).
+
+Response **wajib** ada `meta`:
+```json
+{"data": [...], "meta": {"page": 1, "limit": 20, "total": 148}}
+```
+
+## Permission Check
+
+Middleware `RequirePermission(permSvc, "kode.permission")` setelah `AuthRequired`.
+
+**Kode permission yang dipakai** (dari seed):
+```
+user.view.all, user.manage,
+koperasi.update,
+jenis_anggota.manage,
+pendaftaran.review,
+anggota.view.all, anggota.manage, anggota.keluarkan,
+pengelola.view.all, pengelola.manage,
+struktural.manage,
+jabatan_anggota.assign,
+hak_akses.view, hak_akses.manage,
+audit_log.view,
+dokumen.verify
+```
+
+---
+
+# 📦 FASE 8 — Foundation (Dev A, BLOCKING)
+
+**⚠️ Fase ini HARUS selesai sebelum Dev B bisa mulai.** Dev A kerjakan duluan.
+
+**Total:** 6 ticket, ~2.5 hari, 4 endpoint (T-804, T-805, T-806 modify `/me` + login).
+
+---
+
+## T-801: Permission Middleware
+
+**Owner:** Dev A | **Est:** 4 jam | **Endpoints:** 0 (middleware) | **Depends:** tabel `permission`, `hak_akses_*`
+
+### Tujuan
+
+Middleware untuk cek apakah user punya permission tertentu. Dipakai di semua endpoint terproteksi (kecuali auth & profil sendiri).
+
+### File
+
+- **Baru:** `internal/repositories/permission_repo.go`
+- **Baru:** `internal/services/permission_service.go`
+- **Baru:** `internal/middleware/permission.go`
+- **Modif:** `cmd/api/main.go` (wire `permSvc`)
+- **Modif:** `internal/routes/routes.go` (tambah signature + test)
+
+### Interface
+
+```go
+// repositories/permission_repo.go
+func (r *PermissionRepository) UserHasPermission(ctx, idUser int, kode string) (bool, error)
+func (r *PermissionRepository) ListUserPermissions(ctx, idUser int) ([]string, error)
+
+// services/permission_service.go
+func (s *PermissionService) UserHasPermission(ctx, idUser int, kode string) (bool, error)  // with cache
+func (s *PermissionService) ListUserPermissions(ctx, idUser int) ([]string, error)         // with cache
+func (s *PermissionService) InvalidateCache(ctx, idUser int) error
+func (s *PermissionService) InvalidateCacheAll(ctx) error
+
+// middleware/permission.go
+func RequirePermission(permSvc *services.PermissionService, kode string) fiber.Handler
+```
+
+### Logika Cek (4 Jalur UNION)
+
 ```sql
 SELECT EXISTS (
-    -- Jalur 1: jabatan
+    -- Jalur 1: jabatan struktural
     SELECT 1 FROM jabatan_anggota ja
     JOIN anggota a ON a.id_anggota = ja.id_anggota
     JOIN users u ON u.id_individu = a.id_individu
     JOIN hak_akses_jabatan haj ON haj.id_jabatan = ja.id_jabatan
-    WHERE u.id_user = $1
-      AND haj.kode_permission = $2
+    WHERE u.id_user = $1 AND haj.kode_permission = $2
       AND ja.status = 'Aktif'
       AND CURRENT_DATE BETWEEN ja.periode_mulai AND COALESCE(ja.periode_selesai, '9999-12-31')
     UNION
@@ -68,89 +202,166 @@ SELECT EXISTS (
 )
 ```
 
-**Test:**
-- [ ] Admin (Ketua) bisa akses endpoint dengan `struktural.manage` → 200
-- [ ] Anggota biasa akses endpoint dengan `struktural.manage` → 403
-- [ ] Tanpa auth → 401
+### Cache
+
+- Key: `perm:user:<id_user>`
+- Value: JSON array `["user.view.all", ...]`
+- TTL: 5 menit
+- **Wajib di-invalidate** setelah: angkat jabatan, copot jabatan, ubah jenis anggota, assign/cabut permission
+
+### Error Response
+
+| Skenario | Response |
+|---|---|
+| Tanpa token | 401 `UNAUTHORIZED` |
+| Tidak punya permission | 403 `FORBIDDEN` |
+| Error internal | 500 `INTERNAL_ERROR` |
+
+### Test Cases
+
+- [ ] Admin (Ketua) akses endpoint `struktural.manage` → 200
+- [ ] Anggota biasa akses endpoint `struktural.manage` → 403 `FORBIDDEN`
+- [ ] Tanpa auth → 401 `UNAUTHORIZED`
+- [ ] Cache works — query DB hanya 1x per 5 menit untuk user yang sama
+- [ ] Setelah angkat jabatan → permission baru langsung berlaku (< 5 menit, setelah invalidate)
 
 ---
 
-### T-802: Audit Log Helper
-**Owner:** Dev A | **Est:** 3 jam | **Depends:** tabel `audit_log`
+## T-802: Audit Log Helper
 
-**File baru:** `internal/services/audit_service.go`
+**Owner:** Dev A | **Est:** 3 jam | **Endpoints:** 0 (helper) | **Depends:** tabel `audit_log`
+
+### Tujuan
+
+Helper untuk mencatat semua aksi ke `audit_log`. Best-effort — tidak fail request kalau audit gagal.
+
+### File
+
+- **Baru:** `internal/services/audit_service.go`
+- **Baru:** `internal/handlers/audit_helper.go` (masking helpers)
+- **Modif:** `cmd/api/main.go` (wire `auditSvc`)
+- **Modif:** `internal/handlers/auth_handler.go` (integrasi di 6 endpoint)
+- **Modif:** `internal/handlers/user_handler.go` (integrasi di 2 endpoint)
+
+### Interface
 
 ```go
 type AuditLogInput struct {
-    UserID    *int
-    Aksi      string      // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, APPROVE, GRANT, REVOKE
-    Entitas   string      // nama tabel
-    IDEntitas string
-    DataLama  any         // JSON
-    DataBaru  any         // JSON
-    IP        string
-    UserAgent string
-    Status    string      // 'Sukses' atau 'Gagal'
+    UserID     *int
+    Aksi       string  // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, APPROVE, GRANT, REVOKE, VIEW
+    Entitas    string  // nama tabel
+    IDEntitas  string  // PK baris yang disentuh
+    DataLama   any     // state sebelum (nil untuk CREATE)
+    DataBaru   any     // state sesudah (nil untuk DELETE)
+    IP         string
+    UserAgent  string
+    Status     string  // "Sukses" | "Gagal"
     Keterangan string
 }
 
-func (s *AuditService) Log(ctx context.Context, in AuditLogInput) error
+func (s *AuditService) Log(ctx context.Context, in AuditLogInput)
+// Best-effort. Kalau gagal, log ke stderr sebagai fallback.
 ```
 
-**Wajib dipanggil untuk aksi:**
-- Register, login, logout
-- Semua CREATE/UPDATE/DELETE pada tabel master
-- Approve/reject pendaftaran
-- Assign/cabut jabatan
-- Assign/cabut hak akses
-- Upload/verify dokumen
+### Integration Wajib (T-802 ini)
 
-**Test:**
-- [ ] Login tercatat di `audit_log`
-- [ ] Update profil tercatat dengan `data_lama` & `data_baru`
+Endpoint yang **sudah ada** dan wajib diintegrasikan:
+
+| Endpoint | Aksi | Entitas | Kapan |
+|---|---|---|---|
+| `POST /auth/register` (sukses) | CREATE | users | Setelah user dibuat |
+| `POST /auth/register` (gagal) | CREATE | users | Status='Gagal', keterangan error |
+| `POST /auth/verify-email` (sukses) | UPDATE | users | Setelah email verified |
+| `POST /auth/verify-email` (gagal) | UPDATE | users | Status='Gagal' |
+| `POST /auth/login` (sukses) | LOGIN | users | Setelah JWT generate |
+| `POST /auth/login` (gagal) | LOGIN | users | Status='Gagal', keterangan reason |
+| `POST /auth/logout` | LOGOUT | users | Setelah token revoke |
+| `POST /auth/forgot-password` | UPDATE | users | Keterangan = email masked |
+| `POST /auth/reset-password` (sukses) | UPDATE | users | Keterangan = "password reset" |
+| `POST /auth/reset-password` (gagal) | UPDATE | users | Status='Gagal' |
+| `POST /me/individu` | CREATE | individu | DataBaru = {nik: masked, nama, kota} |
+| `PATCH /me/individu` | UPDATE | individu | DataLama & DataBaru lengkap |
+
+### Test Cases
+
+- [ ] Login sukses → 1 baris `audit_log` dengan `aksi='LOGIN'`, `status='Sukses'`
+- [ ] Login gagal → 1 baris `audit_log` dengan `status='Gagal'`
+- [ ] Register sukses → 1 baris `CREATE users Sukses`
+- [ ] PATCH /me/individu → `data_lama` & `data_baru` terisi JSON
+- [ ] IP address & user-agent tercatat
 
 ---
 
-### T-803: Keputusan Helper
-**Owner:** Dev A | **Est:** 2 jam | **Depends:** tabel `keputusan`
+## T-803: Keputusan Helper
 
-**File baru:** `internal/services/keputusan_service.go`
+**Owner:** Dev A | **Est:** 2 jam | **Endpoints:** 0 (helper) | **Depends:** tabel `keputusan`
+
+### Tujuan
+
+Helper untuk mencatat keputusan organisasi (angkat, copot, approve, keluarkan). Wajib untuk aksi yang secara hukum butuh Rapat Anggota.
+
+### File
+
+- **Baru:** `internal/services/keputusan_service.go`
+- **Modif:** `cmd/api/main.go` (wire `keputusanSvc`)
+
+### Interface
 
 ```go
 type KeputusanInput struct {
-    Entitas    string    // 'anggota', 'jabatan_anggota', 'pendaftaran_anggota'
+    Entitas    string  // 'anggota', 'jabatan_anggota', 'pendaftaran_anggota', 'pengelola'
     IDEntitas  int
-    Jenis      string    // 'angkat', 'copot', 'approve', 'keluarkan', 'ubah_jenis'
-    Dasar      string    // 'bootstrap', 'pengurus', 'rapat'
-    IDPengurus *int
-    IDRapat    *int      // NULL dulu (modul rapat belum ada)
-    Status     string    // 'sementara', 'ratified', 'rejected'
+    Jenis      string  // 'angkat', 'copot', 'approve', 'keluarkan', 'ubah_jenis', 'berhentikan'
+    Dasar      string  // 'bootstrap', 'pengurus', 'rapat'
+    IDPengurus *int    // user yang memutuskan
+    IDRapat    *int    // NULL dulu (modul rapat belum ada)
+    Status     string  // 'sementara', 'ratified', 'rejected'
     Catatan    string
 }
 
-func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
+func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput)
+func (s *KeputusanService) Ratify(ctx context.Context, idKeputusan, idRapat int) error
+func (s *KeputusanService) Reject(ctx context.Context, idKeputusan, idRapat int, catatan string) error
 ```
 
-**Wajib dipanggil untuk:**
-- Approve pendaftaran anggota
-- Angkat jabatan anggota
-- Copot jabatan anggota
-- Keluarkan anggota
-- Ubah jenis anggota
+### Kapan Wajib Dipanggil
 
-**Test:**
-- [ ] Approve pendaftaran → 1 baris `keputusan` dengan `status='sementara'`
+- T-908 (angkat jabatan)
+- T-910 (copot jabatan)
+- T-941B (approve pendaftaran)
+- T-947 (ubah jenis anggota)
+- T-948 (keluarkan anggota)
+- T-952 (angkat pengelola)
+- T-954 (berhentikan pengelola)
+
+### Test Cases
+
+- [ ] Setelah T-941B selesai → 1 baris `keputusan` dengan `entitas='anggota'`, `dasar='pengurus'`, `status='sementara'`
+- [ ] `Ratify()` update status jadi `ratified` + link `id_rapat`
 
 ---
 
-### T-804: GET /koperasi (Public)
-**Owner:** Dev A | **Est:** 1 jam | **Depends:** tabel `koperasi`, seed data
+## T-804: GET /koperasi
 
-**Endpoint:** `GET /api/koperasi` — **Public** (tanpa auth)
+**Owner:** Dev A | **Est:** 1 jam | **Endpoint:** `GET /api/koperasi` | **Auth:** Public
 
-**Request:** Tidak ada.
+### Tujuan
 
-**Response 200:**
+Info koperasi untuk landing page & header. Sensitif (`npwp`, rekening) **tidak** dikirim.
+
+### File
+
+- **Baru:** `internal/repositories/koperasi_repo.go`
+- **Baru:** `internal/services/koperasi_service.go`
+- **Baru:** `internal/handlers/koperasi_handler.go`
+- **Modif:** `internal/routes/routes.go`
+
+### Request
+
+Tidak ada.
+
+### Response 200
+
 ```json
 {
   "success": true,
@@ -173,120 +384,236 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
 }
 ```
 
-**⚠️ Jangan return:** `npwp`, `nomor_rekening`, `nama_bank` (sensitif).
+### Tidak Return
 
-**Errors:**
+`npwp`, `nomor_rekening`, `nama_bank` — sensitif.
+
+### Error
+
 | Code | HTTP | When |
 |---|---|---|
 | `KOPERASI_NOT_FOUND` | 404 | Tabel kosong |
 | `INTERNAL_ERROR` | 500 | DB error |
 
-**Test:**
+### Test Cases
+
 - [ ] GET tanpa auth → 200
 - [ ] Field sensitif tidak muncul
+- [ ] Kalau tabel kosong → 404
 
 ---
 
-### T-805: POST /me/change-password
-**Owner:** Dev A | **Est:** 2 jam | **Depends:** endpoint auth (done)
+## T-805: POST /me/change-password
 
-**Endpoint:** `POST /api/me/change-password` — **Auth required**
+**Owner:** Dev A | **Est:** 2 jam | **Endpoint:** `POST /api/me/change-password` | **Auth:** Required
 
-**Request:**
+### Tujuan
+
+Ganti password dengan konfirmasi password lama. Setelah sukses, **revoke semua JWT** user.
+
+### File
+
+- **Modif:** `internal/services/user_service.go` (tambah `ChangePassword`)
+- **Modif:** `internal/handlers/user_handler.go` (tambah handler)
+- **Modif:** `internal/routes/routes.go`
+
+### Request
+
 ```json
 {
   "old_password": "rahasia123",
   "new_password": "baru12345"
 }
 ```
+
 | Field | Type | Req | Validasi |
 |---|---|---|---|
-| `old_password` | string | ✅ | Minimal 1 |
-| `new_password` | string | ✅ | Minimal 8, beda dari old |
+| `old_password` | string | ✅ | Min 1 karakter |
+| `new_password` | string | ✅ | Min 8 karakter, beda dari `old_password` |
 
-**Response 200:**
+### Response 200
+
 ```json
 {"success": true, "message": "password berhasil diubah, silakan login ulang"}
 ```
 
-**⚠️ Setelah ubah password:** semua JWT user ini di-revoke (blacklist semua `active_jti` & `refresh_jti`).
+### Aksi
 
-**Errors:**
+1. Verify `old_password` dengan hash di DB
+2. Hash `new_password` (Argon2id)
+3. UPDATE `users.password`
+4. **Revoke semua JWT user** — hapus `active_jti:*` & `refresh_jti:*` untuk user ini dari Redis
+5. Audit log: `UPDATE users`
+
+### Error
+
 | Code | HTTP | When |
 |---|---|---|
 | `MISSING_FIELD` | 400 | Field kosong |
-| `WEAK_PASSWORD` | 400 | new < 8 |
-| `SAME_PASSWORD` | 400 | new == old |
-| `INVALID_OLD_PASSWORD` | 401 | old salah |
+| `WEAK_PASSWORD` | 400 | `new_password` < 8 |
+| `SAME_PASSWORD` | 400 | `new_password == old_password` |
+| `INVALID_OLD_PASSWORD` | 401 | `old_password` salah |
 | `UNAUTHORIZED` | 401 | No token |
 
-**Test:**
-- [ ] Ubah password → 200, login lama 401
+### Test Cases
+
+- [ ] Change password sukses → 200, login lama → 401 (token revoked)
 - [ ] Old password salah → 401
-- [ ] Setelah ubah, semua token lama invalid
+- [ ] New password < 8 → 400
+- [ ] New == old → 400
+- [ ] Setelah change, semua token lama invalid (test dengan 2 device)
 
 ---
 
-### T-806: Add `Permission` ke JWT Response (Modify Existing)
-**Owner:** Dev A | **Est:** 2 jam | **Depends:** T-801
+## T-806: Enhanced `/me` & Login Response
 
-**Ubah endpoint `POST /auth/login` dan `GET /me`:** tambah field `permissions` di response.
+**Owner:** Dev A | **Est:** 3 jam | **Endpoint:** `GET /api/me` + `POST /api/auth/login` (modify) | **Auth:** Required (login: public)
 
-**Response baru `GET /me`:**
+### Tujuan
+
+Tambah field pengurus & permissions ke response `/me` & login. Agar frontend tidak perlu panggil `/me` terpisah setelah login.
+
+### File
+
+- **Modif:** `internal/services/user_service.go` (tambah `GetMeDetail`)
+- **Modif:** `internal/handlers/user_handler.go` (update `Me`)
+- **Modif:** `internal/handlers/auth_handler.go` (update `Login` response)
+- **Modif:** `internal/repositories/user_repo.go` (query join individu + jabatan)
+
+### Response `GET /me` 200
+
 ```json
 {
   "success": true,
   "data": {
     "id_user": 1,
     "email": "admin@koperasi.local",
+    "username": null,
+    "nama": "Admin Pertama",
     "status": "Aktif",
     "email_terverifikasi": true,
+    "is_pengurus": true,
     "permissions": [
       "user.view.all",
       "user.manage",
-      "jenis_anggota.manage",
-      "..."
+      "struktural.manage",
+      "audit_log.view"
     ],
     "jabatan": [
-      {"id_jabatan": 1, "nama_jabatan": "Ketua", "periode_mulai": "2026-01-01", "periode_selesai": "2028-12-31"}
-    ]
+      {
+        "id_jabatan": 1,
+        "nama_jabatan": "Ketua",
+        "periode_mulai": "2026-01-01",
+        "periode_selesai": "2028-12-31",
+        "status": "Aktif"
+      }
+    ],
+    "individu": {
+      "id_individu": 1,
+      "nama_depan": "Admin",
+      "nama_belakang": "Pertama",
+      "nik": "3201**********01",
+      "tempat_lahir": "Jakarta",
+      "tanggal_lahir": "1990-01-01",
+      "jenis_kelamin": "L",
+      "kota": "Jakarta",
+      "kecamatan": "Kebayoran Baru",
+      "desa": "Senayan",
+      "rt_rw": "001/001",
+      "no_telepon": ["+62812****1234"]
+    }
   }
 }
 ```
 
-**Query permission:** Sama seperti T-801 tapi return semua (bukan EXISTS).
+### Logika Field Baru
 
-**Test:**
-- [ ] Admin login → `permissions` = 16 codes
-- [ ] Anggota biasa login → `permissions` = []
+| Field | Cara Dapat |
+|---|---|
+| `nama` | `individu.nama_depan + " " + COALESCE(nama_belakang, "")` |
+| `is_pengurus` | `EXISTS(jabatan_anggota aktif)` |
+| `jabatan[]` | `SELECT jabatan_anggota WHERE CURRENT_DATE dalam periode AND status='Aktif'` |
+| `permissions[]` | `PermissionService.ListUserPermissions(userID)` |
+| `individu.nik` | **di-mask** |
+| `individu.no_telepon[]` | **di-mask** |
+
+### Response `POST /auth/login` 200 (Modify)
+
+Field `user` di response login ditambah field yang sama:
+
+```json
+{
+  "success": true,
+  "data": {
+    "access_token": "...",
+    "refresh_token": "...",
+    "user": {
+      "id_user": 1,
+      "email": "admin@koperasi.local",
+      "nama": "Admin Pertama",
+      "status": "Aktif",
+      "is_pengurus": true,
+      "jabatan": [...],
+      "permissions": [...]
+    }
+  }
+}
+```
+
+### Test Cases
+
+- [ ] Admin Ketua → `nama="Admin Pertama"`, `is_pengurus=true`, `jabatan` berisi Ketua, `permissions` = 16 codes
+- [ ] User baru (belum isi profil) → `nama=null`, `individu=null`, `is_pengurus=false`, `jabatan=[]`, `permissions=[]`
+- [ ] Anggota biasa (bukan pengurus) → `nama` terisi, `is_pengurus=false`, `jabatan=[]`
+- [ ] Login response punya field sama
+- [ ] NIK di-mask di response
 
 ---
 
-## 📦 FASE 9A — Dev A (Parallel dengan 9B)
+# 📦 FASE 9A — Dev A
 
-### Group 1: Jabatan & Struktural (10 endpoint, ~3 hari)
+**Parallel dengan Fase 9B (Dev B).** Mulai setelah Fase 8 selesai.
 
-**Depends:** T-801, T-802, T-803, tabel `jabatan`, `struktural`, `jabatan_anggota`, `anggota`
+**Total:** 32 endpoint, ~9 hari.
 
 ---
 
-#### T-901: GET /jabatan
-**Public** — katalog jabatan (read-only)
+## Group 1: Jabatan & Struktural (10 endpoint)
+
+**Depends:** T-801, T-802, T-803, tabel `jabatan`, `struktural`, `jabatan_anggota`, `anggota`.
+
+**File baru:** `internal/repositories/jabatan_repo.go`, `internal/services/jabatan_service.go`, `internal/handlers/jabatan_handler.go`.
+
+---
+
+### T-901: GET /jabatan
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** Public
+
+**Tujuan:** Katalog jabatan struktural (read-only).
 
 **Response 200:**
 ```json
 {
   "success": true,
   "data": [
-    {"id_jabatan": 1, "nama_jabatan": "Ketua", "tingkat": 1, "deskripsi": null}
+    {"id_jabatan": 1, "nama_jabatan": "Ketua", "tingkat": 1, "deskripsi": null},
+    {"id_jabatan": 2, "nama_jabatan": "Sekretaris", "tingkat": 2, "deskripsi": null}
   ]
 }
 ```
 
+**Test:**
+- [ ] Return 5 jabatan dari seed
+- [ ] Urut by `tingkat` asc
+
 ---
 
-#### T-902: GET /struktural
-**Public** — jabatan yang diaktifkan
+### T-902: GET /struktural
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** Public
+
+**Tujuan:** Jabatan yang diaktifkan di koperasi.
 
 **Response 200:**
 ```json
@@ -298,46 +625,109 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
 }
 ```
 
----
-
-#### T-903: POST /struktural
-**Auth + `struktural.manage`**
-
-**Request:** `{"id_jabatan": 6, "urutan": 6}`
-- `id_jabatan` harus ada di `jabatan`
-- Belum ada di `struktural`
-
-**Response 201:** data struktural baru
-**Errors:** `JABATAN_NOT_FOUND` 404, `STRUKTURAL_EXISTS` 409
+**Test:**
+- [ ] Return semua struktural (Aktif + Nonaktif)
+- [ ] Field `nama_jabatan` dari join `jabatan`
 
 ---
 
-#### T-904: PATCH /struktural/:id_jabatan
-**Auth + `struktural.manage`**
+### T-903: POST /struktural
 
-**Request:** `{"urutan": 3, "status": "Nonaktif"}`
-**Response 200:** data updated
-**Errors:** `STRUKTURAL_NOT_FOUND` 404
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `struktural.manage`
+
+**Request:**
+```json
+{"id_jabatan": 6, "urutan": 6}
+```
+
+| Field | Type | Req | Validasi |
+|---|---|---|---|
+| `id_jabatan` | int | ✅ | Harus ada di `jabatan` |
+| `urutan` | int | ❌ | Default 0 |
+
+**Aksi:** INSERT `struktural` (status='Aktif') + audit log.
+
+**Response 201:**
+```json
+{
+  "success": true,
+  "data": {
+    "id_jabatan": 6,
+    "nama_jabatan": "...",
+    "urutan": 6,
+    "status": "Aktif"
+  }
+}
+```
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `JABATAN_NOT_FOUND` | 404 |
+| `STRUKTURAL_EXISTS` | 409 |
+
+**Test:**
+- [ ] Insert baru → 201
+- [ ] Duplikat → 409
+- [ ] `id_jabatan` tidak ada → 404
+
+---
+
+### T-904: PATCH /struktural/:id_jabatan
+
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `struktural.manage`
+
+**Request (partial):**
+```json
+{"urutan": 3, "status": "Nonaktif"}
+```
+
+**Aksi:** UPDATE `struktural` + audit log.
 
 **Rule:** Nonaktifkan struktural **tidak boleh** kalau masih ada `jabatan_anggota` aktif dengan jabatan itu → return `HAS_ACTIVE_MEMBERS` 409.
 
+**Response 200:** data updated
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `STRUKTURAL_NOT_FOUND` | 404 |
+| `HAS_ACTIVE_MEMBERS` | 409 |
+
+**Test:**
+- [ ] Update urutan → 200
+- [ ] Nonaktifkan padahal ada pemegang aktif → 409
+- [ ] Nonaktifkan kalau tidak ada pemegang → 200
+
 ---
 
-#### T-905: DELETE /struktural/:id_jabatan
-**Auth + `struktural.manage`**
+### T-905: DELETE /struktural/:id_jabatan
 
-**Rule:** Sama — tolak kalau masih ada pemegang aktif.
-**Response 200:** `{"success": true, "message": "..."}`
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `struktural.manage`
+
+**Aksi:** Hapus dari `struktural`. **Rule sama dengan T-904** — tolak kalau masih ada pemegang aktif.
+
+**Response 200:**
+```json
+{"success": true, "message": "jabatan dinonaktifkan dari struktur"}
+```
+
+**Test:**
+- [ ] Hapus kalau tidak ada pemegang → 200
+- [ ] Hapus kalau ada pemegang aktif → 409
 
 ---
 
-#### T-906: GET /jabatan-anggota
-**Public** — list semua jabatan yang sedang/sudah dijabat
+### T-906: GET /jabatan-anggota
+
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** Public
+
+**Tujuan:** List semua jabatan yang sedang/sudah dijabat.
 
 **Query params:**
-- `?status=Aktif` (opsional): Aktif/Selesai/Dibatalkan
+- `?status=Aktif` — Aktif/Selesai/Dibatalkan (opsional)
 - `?id_jabatan=1` (opsional)
-- `?id_koperasi=1` (default: 1 — single koperasi)
+- `?page=1&limit=20`
 
 **Response 200:**
 ```json
@@ -355,24 +745,41 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
       "status": "Aktif",
       "status_ratifikasi": "sementara"
     }
-  ]
+  ],
+  "meta": {"page": 1, "limit": 20, "total": 5}
 }
 ```
 
-`status_ratifikasi` diambil dari tabel `keputusan` (join by entitas='jabatan_anggota').
+**Logika:**
+- `nama_lengkap` = join `individu`
+- `status_ratifikasi` = LEFT JOIN `keputusan` (entitas='jabatan_anggota', id_entitas=id_anggota)
+- `nik` **tidak** ditampilkan (public endpoint)
+
+**Test:**
+- [ ] Default return semua
+- [ ] Filter `?status=Aktif` works
+- [ ] `status_ratifikasi` terisi dari tabel keputusan
 
 ---
 
-#### T-907: GET /jabatan-anggota/:id_anggota/:id_jabatan
-**Public** — detail 1 pemegang jabatan
+### T-907: GET /jabatan-anggota/:id_anggota/:id_jabatan
 
-**Response 200:** sama seperti di atas tapi single.
-**Errors:** `NOT_FOUND` 404
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** Public
+
+**Response 200:** single object (sama struktur dengan T-906)
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `NOT_FOUND` | 404 |
 
 ---
 
-#### T-908: POST /jabatan-anggota
-**Auth + `jabatan_anggota.assign`** ⚠️ Butuh `struktural` aktif
+### T-908: POST /jabatan-anggota
+
+**Owner:** Dev A | **Est:** 3 jam | **Auth:** `jabatan_anggota.assign`
+
+**Tujuan:** Angkat anggota ke jabatan. **Catat keputusan** (angkat).
 
 **Request:**
 ```json
@@ -386,19 +793,29 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
 }
 ```
 
+| Field | Type | Req |
+|---|---|---|
+| `id_anggota` | int | ✅ |
+| `id_jabatan` | int | ✅ |
+| `periode_mulai` | date | ✅ |
+| `periode_selesai` | date | ❌ (null = masih menjabat) |
+| `no_sk` | string | ✅ |
+| `tanggal_sk` | date | ✅ |
+
 **Validasi:**
+
 | Rule | Error |
 |---|---|
 | `id_anggota` ada & `status_keanggotaan='Aktif'` | `ANGGOTA_NOT_ACTIVE` 400 |
 | `id_jabatan` aktif di `struktural` | `STRUKTURAL_NOT_ACTIVE` 400 |
-| Anggota belum menjabat posisi yang sama | `JABATAN_ALREADY_HELD` 409 |
+| Anggota belum menjabat jabatan yang sama (periode_selesai=NULL) | `JABATAN_ALREADY_HELD` 409 |
 | `periode_mulai <= periode_selesai` | `INVALID_PERIODE` 400 |
-| Ketua/Pengawas: minimal 1 pemegang aktif | (boleh multiple untuk Pengawas) |
 
-**Aksi:**
-1. INSERT `jabatan_anggota` (status='Aktif')
-2. INSERT `keputusan` (entitas='jabatan_anggota', jenis='angkat', dasar='pengurus', status='sementara')
-3. Log ke `audit_log`
+**Aksi (transaksional):**
+1. INSERT `jabatan_anggota` (status='Aktif' kalau periode_selesai=NULL, else 'Selesai')
+2. INSERT `keputusan` (entitas='jabatan_anggota', jenis='angkat', dasar='pengurus', status='sementara', id_pengurus=user ybs)
+3. **Invalidate permission cache** user ybs
+4. Audit log
 
 **Response 201:**
 ```json
@@ -407,6 +824,7 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
   "data": {
     "id_anggota": 2,
     "id_jabatan": 2,
+    "nama_jabatan": "Sekretaris",
     "status": "Aktif",
     "status_ratifikasi": "sementara",
     "catatan": "menunggu ratifikasi Rapat Anggota"
@@ -414,41 +832,80 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
 }
 ```
 
+**Error:**
+| Code | HTTP |
+|---|---|
+| `ANGGOTA_NOT_ACTIVE` | 400 |
+| `STRUKTURAL_NOT_ACTIVE` | 400 |
+| `INVALID_PERIODE` | 400 |
+| `JABATAN_ALREADY_HELD` | 409 |
+
+**Test:**
+- [ ] Angkat berhasil → `keputusan` tercatat
+- [ ] Anggota bukan aktif → 400
+- [ ] Jabatan tidak ada di struktural → 400
+- [ ] Anggota sudah pegang jabatan sama → 409
+- [ ] Setelah angkat, permission user berubah (cache invalidated)
+
 ---
 
-#### T-909: PATCH /jabatan-anggota/:id_anggota/:id_jabatan
-**Auth + `jabatan_anggota.assign`**
+### T-909: PATCH /jabatan-anggota/:id_anggota/:id_jabatan
 
-**Request:** `{"periode_selesai": "2030-12-31", "status": "Selesai"}`
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `jabatan_anggota.assign`
 
-**Rule:**
-- Bisa ubah periode/status
-- Kalau status='Selesai' atau 'Dibatalkan', catat ke `keputusan`
-
-**Response 200**
-
----
-
-#### T-910: DELETE /jabatan-anggota/:id_anggota/:id_jabatan
-**Auth + `jabatan_anggota.assign`** — Soft delete (status='Dibatalkan')
+**Request (partial):**
+```json
+{"periode_selesai": "2030-12-31", "status": "Selesai"}
+```
 
 **Aksi:**
+1. UPDATE `jabatan_anggota`
+2. Kalau status='Selesai' atau 'Dibatalkan' → catat `keputusan` (jenis='copot' atau tetap 'angkat' kalau cuma extend)
+3. **Invalidate permission cache**
+4. Audit log
+
+**Response 200:** data updated
+
+**Test:**
+- [ ] Extend periode → 200
+- [ ] Set status='Selesai' → keputusan tercatat
+- [ ] Cache invalidated
+
+---
+
+### T-910: DELETE /jabatan-anggota/:id_anggota/:id_jabatan
+
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `jabatan_anggota.assign`
+
+**Aksi (soft delete):**
 1. UPDATE `jabatan_anggota` set `status='Dibatalkan'`, `periode_selesai=CURRENT_DATE`
-2. INSERT `keputusan` (jenis='copot', status='sementara')
-3. Log audit
+2. INSERT `keputusan` (entitas='jabatan_anggota', jenis='copot', dasar='pengurus', status='sementara')
+3. **Invalidate permission cache**
+4. Audit log
 
-**Response 200:** `{"success": true, "message": "jabatan dicopot, menunggu ratifikasi rapat"}`
+**Response 200:**
+```json
+{"success": true, "message": "jabatan dicopot, menunggu ratifikasi rapat"}
+```
+
+**Test:**
+- [ ] Copot jabatan → status='Dibatalkan'
+- [ ] `keputusan` tercatat
+- [ ] Permission user hilang setelah copot (cache invalidated)
 
 ---
 
-### Group 2: Jenis Anggota (8 endpoint, ~2 hari)
+## Group 2: Jenis Anggota + Unit Kerja (9 endpoint)
 
-**Depends:** T-801, T-802, tabel `jenis_anggota`, `jenis_anggota_permission`
+**Depends:** T-801, T-802, tabel `jenis_anggota`, `jenis_anggota_permission`, `unit_kerja`.
+
+**File baru:** `internal/repositories/jenis_anggota_repo.go`, `internal/repositories/unit_kerja_repo.go`, `internal/handlers/jenis_anggota_handler.go`, `internal/handlers/unit_kerja_handler.go`.
 
 ---
 
-#### T-911: GET /jenis-anggota
-**Public** — list jenis anggota aktif
+### T-911: GET /jenis-anggota
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** Public
 
 **Response 200:**
 ```json
@@ -460,53 +917,113 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
 }
 ```
 
+**Filter:** Hanya `status='Aktif'`, urut `urutan` asc.
+
 ---
 
-#### T-912: GET /jenis-anggota/:id
-**Public**
+### T-911A: GET /unit-kerja (NEW — Read-Only)
 
-**Response 200:** detail + jumlah anggota dengan jenis ini
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** Required
+
+**Tujuan:** Dropdown "pilih unit kerja" saat tambah anggota. **Read-only** — tidak sentuh modul transaksi unit usaha.
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": [
+    {"id_unit_kerja": 1, "nama_unit": "Kantor Pusat", "jenis": "Kantor Pusat"}
+  ]
+}
+```
+
+**Filter:** Hanya `unit_kerja.status='Aktif'`.
+
+**⚠️ Scope:** Tidak ada endpoint CRUD unit. Tidak ada transaksi. Tidak ada SHU. Hanya baca untuk dropdown.
+
+**Test:**
+- [ ] Return unit aktif
+- [ ] Unit nonaktif tidak muncul
+- [ ] Tanpa auth → 401
+
+---
+
+### T-912: GET /jenis-anggota/:id
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** Public
+
+**Response 200:**
 ```json
 {
   "success": true,
   "data": {
     "id_jenis_anggota": 1,
     "nama_jenis": "Anggota Penuh",
+    "deskripsi": null,
+    "urutan": 1,
+    "status": "Aktif",
     "jumlah_anggota": 5
   }
 }
 ```
 
+**Error:** `NOT_FOUND` 404
+
 ---
 
-#### T-913: POST /jenis-anggota
-**Auth + `jenis_anggota.manage`**
+### T-913: POST /jenis-anggota
 
-**Request:** `{"nama_jenis": "Anggota Kehormatan", "urutan": 4, "deskripsi": "..."}`
-**Validasi:** nama_jenis unik per koperasi
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `jenis_anggota.manage`
+
+**Request:**
+```json
+{"nama_jenis": "Anggota Kehormatan", "urutan": 4, "deskripsi": "..."}
+```
+
+**Validasi:** `nama_jenis` unik per koperasi, `urutan` >= 1.
+
+**Aksi:** INSERT `jenis_anggota` (status='Aktif') + audit.
+
 **Response 201**
-**Errors:** `JENIS_EXISTS` 409, `MISSING_FIELD` 400
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `MISSING_FIELD` | 400 |
+| `JENIS_EXISTS` | 409 |
 
 ---
 
-#### T-914: PATCH /jenis-anggota/:id
-**Auth + `jenis_anggota.manage`**
+### T-914: PATCH /jenis-anggota/:id
 
-**Request:** `{"nama_jenis": "...", "urutan": 3, "status": "Nonaktif"}` (semua opsional)
-**Rule:** Nonaktifkan jenis → hanya bisa kalau tidak ada anggota aktif dengan jenis ini
-**Errors:** `HAS_ACTIVE_ANGGOTA` 409
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `jenis_anggota.manage`
+
+**Request (partial):**
+```json
+{"nama_jenis": "...", "urutan": 3, "status": "Nonaktif"}
+```
+
+**Rule:** Nonaktifkan jenis → tolak kalau masih ada anggota aktif dengan jenis ini (`HAS_ACTIVE_ANGGOTA` 409).
+
+**Response 200**
 
 ---
 
-#### T-915: DELETE /jenis-anggota/:id
-**Auth + `jenis_anggota.manage`** — Soft delete (status='Nonaktif')
+### T-915: DELETE /jenis-anggota/:id
 
-**Rule:** Sama seperti T-914
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `jenis_anggota.manage`
+
+**Aksi:** Soft delete (status='Nonaktif').
+
+**Rule:** Sama dengan T-914.
+
+**Response 200**
 
 ---
 
-#### T-916: GET /jenis-anggota/:id/permissions
-**Auth + `hak_akses.view`**
+### T-916: GET /jenis-anggota/:id/permissions
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.view`
 
 **Response 200:**
 ```json
@@ -520,76 +1037,117 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
 
 ---
 
-#### T-917: POST /jenis-anggota/:id/permissions
-**Auth + `jenis_anggota.manage`**
+### T-917: POST /jenis-anggota/:id/permissions
 
-**Request:** `{"kode_permission": "pendaftaran.review"}`
-**Validasi:** permission harus ada di tabel `permission`
-**Aksi:** INSERT `jenis_anggota_permission` + audit log
-**Errors:** `PERMISSION_NOT_FOUND` 404, `ALREADY_ASSIGNED` 409
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `jenis_anggota.manage`
 
----
+**Request:**
+```json
+{"kode_permission": "pendaftaran.review"}
+```
 
-#### T-918: DELETE /jenis-anggota/:id/permissions/:kode_permission
-**Auth + `jenis_anggota.manage`**
-**Aksi:** DELETE dari `jenis_anggota_permission` + audit
-**Errors:** `NOT_ASSIGNED` 404
+**Validasi:** `kode_permission` harus ada di `permission`.
 
----
+**Aksi:** INSERT `jenis_anggota_permission` + audit.
 
-### Group 3: Hak Akses (7 endpoint, ~2 hari)
-
-**Depends:** T-801, Group 1 (jabatan), Group 2 (jenis anggota)
+**Error:**
+| Code | HTTP |
+|---|---|
+| `PERMISSION_NOT_FOUND` | 404 |
+| `ALREADY_ASSIGNED` | 409 |
 
 ---
 
-#### T-919: GET /permissions
-**Auth + `hak_akses.view`** — list katalog permission
+### T-918: DELETE /jenis-anggota/:id/permissions/:kode_permission
 
-**Response 200:** list semua permission
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `jenis_anggota.manage`
+
+**Aksi:** DELETE + audit.
+
+**Error:** `NOT_ASSIGNED` 404
 
 ---
 
-#### T-920: GET /hak-akses/jabatan
-**Auth + `hak_akses.view`**
+## Group 3: Hak Akses (7 endpoint)
+
+**Depends:** T-801, Group 1, Group 2.
+
+**File baru:** `internal/repositories/hak_akses_repo.go`, `internal/services/hak_akses_service.go`, `internal/handlers/hak_akses_handler.go`.
+
+---
+
+### T-919: GET /permissions
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.view`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": [
+    {"kode_permission": "user.view.all", "modul": "user", "aksi": "view", "deskripsi": "..."}
+  ]
+}
+```
+
+**Test:** Return 16 permission dari seed.
+
+---
+
+### T-920: GET /hak-akses/jabatan
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.view`
 
 **Query:** `?id_jabatan=1`
 
-**Response 200:** list mapping jabatan → permission
+**Response 200:** list mapping jabatan → permission.
 
 ---
 
-#### T-921: POST /hak-akses/jabatan
-**Auth + `hak_akses.manage`**
+### T-921: POST /hak-akses/jabatan
 
-**Request:** `{"id_jabatan": 2, "kode_permission": "anggota.view.all"}`
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `hak_akses.manage`
+
+**Request:**
+```json
+{"id_jabatan": 2, "kode_permission": "anggota.view.all"}
+```
 
 **Aksi:**
-1. Cek `struktural` aktif untuk (id_koperasi, id_jabatan)
+1. Cek `struktural` aktif untuk `id_jabatan`
 2. INSERT `hak_akses_jabatan` (id_unit_kerja=NULL)
-3. Audit log
+3. **Invalidate permission cache** semua user dengan jabatan ini
+4. Audit
 
-**Errors:** `STRUKTURAL_NOT_ACTIVE` 400, `ALREADY_ASSIGNED` 409
+**Error:**
+| Code | HTTP |
+|---|---|
+| `STRUKTURAL_NOT_ACTIVE` | 400 |
+| `ALREADY_ASSIGNED` | 409 |
 
 ---
 
-#### T-922: DELETE /hak-akses/jabatan/:id_jabatan/:kode_permission
-**Auth + `hak_akses.manage`**
-**Aksi:** DELETE + audit
+### T-922: DELETE /hak-akses/jabatan/:id_jabatan/:kode_permission
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.manage`
+
+**Aksi:** DELETE + invalidate cache + audit.
 
 ---
 
-#### T-923: GET /hak-user-istimewa
-**Auth + `hak_akses.view`**
+### T-923: GET /hak-user-istimewa
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.view`
 
 **Query:** `?id_user=5` (opsional)
 
-**Response 200:** list exception grants
+**Response 200:** list exception grants.
 
 ---
 
-#### T-924: POST /hak-user-istimewa
-**Auth + `hak_akses.manage`**
+### T-924: POST /hak-user-istimewa
+
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `hak_akses.manage`
 
 **Request:**
 ```json
@@ -599,140 +1157,198 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
   "tanggal_mulai": "2026-10-15",
   "tanggal_selesai": "2026-10-20",
   "jenis": "delegasi",
-  "alasan": "Ketua cuti, Sekretaris delegasi"
+  "alasan": "Ketua cuti"
 }
 ```
 
 **Validasi:**
 - `id_user` ada & aktif
 - `kode_permission` ada
-- `tanggal_selesai >= tanggal_mulai` atau NULL (permanen untuk `jenis='system'`)
+- `tanggal_selesai >= tanggal_mulai` atau NULL (untuk `jenis='system'`)
 - `jenis` ∈ {delegasi, override, exception, system}
 
-**Aksi:** INSERT + audit
+**Aksi:** INSERT + invalidate cache + audit.
 
-**Errors:** `USER_NOT_FOUND` 404, `INVALID_DATES` 400
-
----
-
-#### T-925: DELETE /hak-user-istimewa/:id_hak
-**Auth + `hak_akses.manage`** — Soft delete (status='Dicabut')
-
----
-
-### Group 4: Admin & Audit (6 endpoint, ~1.5 hari)
+**Error:**
+| Code | HTTP |
+|---|---|
+| `USER_NOT_FOUND` | 404 |
+| `INVALID_DATES` | 400 |
 
 ---
 
-#### T-926: GET /users
-**Auth + `user.view.all`**
+### T-925: DELETE /hak-user-istimewa/:id_hak
 
-**Query:** `?status=Aktif&search=budi`
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.manage`
 
-**Response 200:** list user dengan pagination
+**Aksi:** Soft delete (status='Dicabut') + invalidate cache + audit.
+
+---
+
+## Group 4: Admin & Audit (6 endpoint)
+
+**Depends:** Group 1-3.
+
+**File baru:** `internal/repositories/admin_user_repo.go`, `internal/handlers/admin_user_handler.go`, `internal/handlers/audit_handler.go`.
+
+---
+
+### T-926: GET /users
+
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `user.view.all`
+
+**Query:** `?status=Aktif&search=budi&page=1&limit=20`
+
+**Response 200:**
 ```json
 {
   "success": true,
-  "data": {
-    "items": [{"id_user": 1, "email": "...", "status": "Aktif", "nama_lengkap": "..."}],
-    "total": 20,
-    "page": 1,
-    "limit": 20
-  }
+  "data": [
+    {"id_user": 1, "email": "admin@koperasi.local", "status": "Aktif", "nama_lengkap": "Admin Pertama"}
+  ],
+  "meta": {"page": 1, "limit": 20, "total": 20}
 }
 ```
 
-**Default:** `page=1`, `limit=20`, max `limit=100`
+**Test:**
+- [ ] Pagination works
+- [ ] Search works
 
 ---
 
-#### T-927: GET /users/:id
-**Auth + `user.view.all`**
+### T-927: GET /users/:id
 
-**Response 200:** detail user + individu + jabatan + roles
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `user.view.all`
+
+**Response 200:** detail user + individu + jabatan + roles.
 
 ---
 
-#### T-928: PATCH /users/:id
-**Auth + `user.manage`**
+### T-928: PATCH /users/:id
 
-**Request:** `{"status": "Locked"}` (hanya status)
-**Validasi:** status ∈ {Aktif, Nonaktif, Locked, Pending}
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `user.manage`
+
+**Request:**
+```json
+{"status": "Locked"}
+```
+
+**Validasi:** `status` ∈ {Aktif, Nonaktif, Locked, Pending}.
 
 **Rule:**
 - Tidak bisa ubah status self
-- Kalau status jadi 'Nonaktif' → revoke semua JWT user
+- Kalau jadi `Nonaktif`/`Locked` → revoke semua JWT user
 
 **Response 200**
-**Errors:** `CANNOT_MODIFY_SELF` 400
+
+**Error:** `CANNOT_MODIFY_SELF` 400
 
 ---
 
-#### T-929: PATCH /koperasi
-**Auth + `koperasi.update`**
+### T-929: PATCH /koperasi
 
-**Request (semua opsional):**
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `koperasi.update`
+
+**Request (partial):**
+```json
+{"nama_koperasi": "...", "kota": "...", "nomor_telpon": "...", "email": "..."}
+```
+
+**Rule:** Field sensitif (`npwp`, `no_badan_hukum`, `nomor_rekening`) **tidak bisa** diubah via endpoint ini.
+
+**Aksi:** UPDATE + audit (data_lama & data_baru).
+
+**Response 200**
+
+---
+
+### T-930: GET /audit-log
+
+**Owner:** Dev A | **Est:** 1.5 jam | **Auth:** `audit_log.view`
+
+**Query:** `?id_user=1&entitas=anggota&aksi=UPDATE&tanggal_dari=2026-10-01&tanggal_sampai=2026-10-15&page=1&limit=50`
+
+**Response 200:**
 ```json
 {
-  "nama_koperasi": "...",
-  "alamat": "...",
-  "nomor_telpon": "...",
-  "email": "..."
+  "success": true,
+  "data": [
+    {
+      "id_log": 100,
+      "id_user": 1,
+      "aksi": "UPDATE",
+      "entitas": "anggota",
+      "id_entitas": "5",
+      "status": "Sukses",
+      "ip_address": "192.168.1.1",
+      "timestamp": "2026-10-15T10:00:00Z"
+    }
+  ],
+  "meta": {"page": 1, "limit": 50, "total": 1234}
 }
 ```
 
-**Rule:** Field sensitif (`npwp`, `no_badan_hukum`, `nomor_rekening`) **tidak bisa diubah** via endpoint ini (butuh proses lain).
-
-**Response 200**
-
----
-
-#### T-930: GET /audit-log
-**Auth + `audit_log.view`**
-
-**Query:** `?id_user=1&entitas=anggota&tanggal_dari=2026-10-01&tanggal_sampai=2026-10-15&page=1&limit=50`
-
-**Response 200:** paginated list
+**Test:**
+- [ ] Filter tanggal works
+- [ ] Pagination works
 
 ---
 
-#### T-931: GET /audit-log/:id
-**Auth + `audit_log.view`**
+### T-931: GET /audit-log/:id
 
-**Response 200:** detail 1 log dengan `data_lama` & `data_baru`
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `audit_log.view`
+
+**Response 200:** detail dengan `data_lama` & `data_baru` lengkap.
+
+**Error:** `NOT_FOUND` 404
 
 ---
 
-## 📦 FASE 9B — Dev B (Parallel dengan 9A)
+# 📦 FASE 9B — Dev B
 
-### Group 5: Dokumen Upload (5 endpoint, ~3 hari)
+**Parallel dengan Fase 9A.** Mulai setelah Fase 8 selesai.
 
-**Depends:** T-801, T-802, tabel `dokumen`, MinIO client
+**Total:** 25 endpoint, ~10 hari.
 
-**Setup MinIO client:**
-- Package: `internal/storage/minio.go`
+---
+
+## Group 5: Dokumen (5 endpoint)
+
+**Depends:** T-801, T-802, tabel `dokumen`, MinIO client.
+
+**Setup MinIO:**
+- **File baru:** `internal/storage/minio.go`
 - Bucket: `koperasi-docs`
 - Folder: `dokumen/<id_individu>/<tahun>/<bulan>/`
+- Signed URL expired: 1 jam
+
+**File baru:** `internal/repositories/dokumen_repo.go`, `internal/services/dokumen_service.go`, `internal/handlers/dokumen_handler.go`.
 
 ---
 
-#### T-932: POST /dokumen/upload
-**Auth required** (semua user login)
+### T-932: POST /dokumen/upload
+
+**Owner:** Dev B | **Est:** 4 jam | **Auth:** Required
+
+**Tujuan:** Upload dokumen (KTP, KK, dll) ke MinIO.
 
 **Request:** `multipart/form-data`
+
 | Field | Type | Req | Validasi |
 |---|---|---|---|
-| `file` | binary | ✅ | Max 5MB; format: jpg, jpeg, png, pdf |
+| `file` | binary | ✅ | Max 5MB; jpg/jpeg/png/pdf |
 | `jenis` | string | ✅ | KTP, KK, Pas_Foto, Surat_Kerja, Slip_Gaji, NPWP, Lainnya |
 | `tujuan` | string | ✅ | pendaftaran, akses_layanan, profil |
 | `id_pendaftaran` | int | ❌ | Wajib kalau `tujuan='pendaftaran'` |
 
 **Aksi:**
-1. User harus punya `id_individu` (sudah isi profil)
-2. Upload ke MinIO → dapat `path_minio`
-3. Hitung `hash_file` (SHA-256)
-4. INSERT `dokumen` (status='Pending', status_aktif=TRUE)
-5. Audit log
+1. Cek user punya `id_individu`
+2. Cek max 5 dokumen aktif per individu
+3. Upload ke MinIO → dapat `path_minio`
+4. Hitung SHA-256 file
+5. INSERT `dokumen` (status='Pending', status_aktif=TRUE)
+6. Kalau ada dokumen `jenis` sama + aktif → set lama `status_aktif=FALSE`
+7. Audit log
 
 **Response 201:**
 ```json
@@ -742,28 +1358,34 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
     "id_dokumen": 1,
     "jenis": "KTP",
     "status": "Pending",
-    "url_preview": "https://minio.../dokumen/...?X-Amz-Signature=..."  // signed URL, expired 1 jam
+    "url_preview": "https://minio.../signed?expires=1h"
   }
 }
 ```
 
-**Errors:**
+**Error:**
 | Code | HTTP | When |
 |---|---|---|
 | `PROFILE_INCOMPLETE` | 400 | User belum punya `id_individu` |
 | `FILE_TOO_LARGE` | 400 | > 5MB |
 | `INVALID_FORMAT` | 400 | bukan jpg/jpeg/png/pdf |
-| `MAX_DOKUMEN_EXCEEDED` | 409 | sudah 5 dokumen aktif per individu |
-| `PENDAFTARAN_NOT_FOUND` | 404 | `id_pendaftaran` tidak ada / bukan milik user |
+| `MAX_DOKUMEN_EXCEEDED` | 409 | sudah 5 dokumen aktif |
+| `PENDAFTARAN_NOT_FOUND` | 404 | `id_pendaftaran` tidak valid |
 
-**Rule tambahan:**
-- 1 individu max 5 dokumen `status_aktif=TRUE` (bisa hapus dulu)
-- Kalau ada dokumen dengan `jenis` sama + `status_aktif=TRUE`, upload baru otomatis set yang lama `status_aktif=FALSE`
+**Test:**
+- [ ] Upload KTP sukses → 201
+- [ ] File > 5MB → 400
+- [ ] Format .exe → 400
+- [ ] Dokumen ke-6 → 409
+- [ ] Upload jenis sama → lama jadi `status_aktif=FALSE`
 
 ---
 
-#### T-933: GET /dokumen/:id
-**Auth required** — hanya pemilik atau pengurus dengan `dokumen.verify`
+### T-933: GET /dokumen/:id
+
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** Required
+
+**Rule akses:** pemilik atau pengurus dengan `dokumen.verify`.
 
 **Response 200:**
 ```json
@@ -774,58 +1396,74 @@ func (s *KeputusanService) Record(ctx context.Context, in KeputusanInput) error
     "jenis": "KTP",
     "status": "Diterima",
     "status_aktif": true,
-    "url_preview": "https://...", // signed URL 1 jam
+    "url_preview": "https://minio.../signed?expires=1h",
     "catatan_verifikasi": null,
     "tanggal_verifikasi": "2026-10-15T10:00:00Z"
   }
 }
 ```
 
-**Errors:** `NOT_FOUND` 404, `FORBIDDEN` 403 (bukan pemilik & bukan pengurus)
+**Error:** `NOT_FOUND` 404, `FORBIDDEN` 403
 
 ---
 
-#### T-934: DELETE /dokumen/:id
-**Auth required** — hanya pemilik, hanya kalau `status='Pending'`
+### T-934: DELETE /dokumen/:id
 
-**Rule:** Kalau status sudah `Diterima`/`Ditolak`, tidak bisa hapus (harus upload baru)
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** Required
 
-**Aksi:** Delete file di MinIO + DELETE row
-**Response 200**
+**Rule:** Hanya pemilik, hanya kalau `status='Pending'`.
 
-**Errors:** `CANNOT_DELETE_VERIFIED` 400, `FORBIDDEN` 403
+**Aksi:** Delete file di MinIO + DELETE row + audit.
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `FORBIDDEN` | 403 |
+| `CANNOT_DELETE_VERIFIED` | 400 |
 
 ---
 
-#### T-935: GET /dokumen
-**Auth required** — list dokumen milik sendiri
+### T-935: GET /dokumen
+
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** Required
+
+**Tujuan:** List dokumen milik sendiri.
 
 **Query:** `?jenis=KTP&status_aktif=true`
 
-**Response 200:** list dokumen milik user (dengan signed URL)
+**Response 200:** list dokumen dengan `url_preview` signed.
 
 ---
 
-#### T-936: POST /dokumen/:id/verify
-**Auth + `dokumen.verify`**
+### T-936: POST /dokumen/:id/verify
 
-**Request:** `{"status": "Diterima", "catatan": "..."}`
-- `status` ∈ {Diterima, Ditolak}
-- `catatan` **wajib** kalau `status='Ditolak'`
+**Owner:** Dev B | **Est:** 1.5 jam | **Auth:** `dokumen.verify`
 
-**Aksi:**
-1. UPDATE `dokumen` (status, catatan, diverifikasi_oleh, tanggal_verifikasi)
-2. Audit log
+**Request:**
+```json
+{"status": "Diterima", "catatan": "OK"}
+```
 
-**Response 200**
+| Field | Type | Req |
+|---|---|---|
+| `status` | string | ✅ (Diterima/Ditolak) |
+| `catatan` | string | ✅ kalau status='Ditolak' |
 
-**Errors:** `ALREADY_VERIFIED` 400, `CATATAN_REQUIRED` 400
+**Aksi:** UPDATE `dokumen` (status, catatan, diverifikasi_oleh, tanggal_verifikasi) + audit.
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `ALREADY_VERIFIED` | 400 |
+| `CATATAN_REQUIRED` | 400 |
 
 ---
 
-### Group 6: Pendaftaran Anggota (7 endpoint, ~3 hari)
+## Group 6: Pendaftaran Anggota (10 endpoint — termasuk 3 split)
 
-**Depends:** T-801, T-802, T-803, Group 5 (dokumen), tabel `pendaftaran_anggota`
+**Depends:** T-801, T-802, T-803, Group 5 (dokumen), tabel `pendaftaran_anggota`.
+
+**File baru:** `internal/repositories/pendaftaran_repo.go`, `internal/services/pendaftaran_service.go`, `internal/handlers/pendaftaran_handler.go`.
 
 **State machine:**
 ```
@@ -836,29 +1474,28 @@ Draft → Submitted → In_Review → Approved
 
 ---
 
-#### T-937: POST /pendaftaran-anggota
-**Auth required**
+### T-937: POST /pendaftaran-anggota
+
+**Owner:** Dev B | **Est:** 3 jam | **Auth:** Required
 
 **Request:**
 ```json
-{
-  "id_jenis_anggota": 1
-}
+{"id_jenis_anggota": 1}
 ```
 
 **Validasi (KETAT):**
 | Rule | Error |
 |---|---|
-| User sudah punya `id_individu` | `PROFILE_INCOMPLETE` 400 |
-| Profil lengkap: nik, tempat_lahir, tanggal_lahir, jenis_kelamin, kota, kecamatan, desa, rt_rw semua terisi | `PROFILE_INCOMPLETE` 400 |
-| Minimal 1 no telepon | `NO_TELEPON` 400 |
+| User punya `id_individu` | `PROFILE_INCOMPLETE` 400 |
+| Profil lengkap: nik, tempat_lahir, tanggal_lahir, jenis_kelamin, kota, kecamatan, desa, rt_rw | `PROFILE_INCOMPLETE` 400 |
+| Min 1 no telepon | `NO_TELEPON` 400 |
 | `id_jenis_anggota` ada & aktif | `JENIS_NOT_FOUND` 404 |
-| Belum ada pendaftaran aktif (status ∈ {Draft, Submitted, In_Review, Revision}) untuk user ini | `PENDAFTARAN_EXISTS` 409 |
-| Sudah punya dokumen KTP `status='Diterima'` & `status_aktif=TRUE` | `DOKUMEN_KTP_REQUIRED` 400 |
-| Sudah punya dokumen KK `status='Diterima'` & `status_aktif=TRUE` | `DOKUMEN_KK_REQUIRED` 400 |
+| Belum ada pendaftaran aktif (Draft/Submitted/In_Review/Revision) | `PENDAFTARAN_EXISTS` 409 |
+| Dokumen KTP `Diterima` & `status_aktif=TRUE` | `DOKUMEN_KTP_REQUIRED` 400 |
+| Dokumen KK `Diterima` & `status_aktif=TRUE` | `DOKUMEN_KK_REQUIRED` 400 |
 
 **Aksi:**
-1. Generate `no_pendaftaran` (format: `REG-<YYYYMMDD>-<5digit random>`)
+1. Generate `no_pendaftaran` (format `REG-YYYYMMDD-NNNNN` — 5 digit random)
 2. INSERT `pendaftaran_anggota` (status='Draft')
 3. Audit log
 
@@ -875,122 +1512,312 @@ Draft → Submitted → In_Review → Approved
 }
 ```
 
+**Error:**
+| Code | HTTP |
+|---|---|
+| `PROFILE_INCOMPLETE` | 400 |
+| `NO_TELEPON` | 400 |
+| `DOKUMEN_KTP_REQUIRED` | 400 |
+| `DOKUMEN_KK_REQUIRED` | 400 |
+| `JENIS_NOT_FOUND` | 404 |
+| `PENDAFTARAN_EXISTS` | 409 |
+
 ---
 
-#### T-938: GET /pendaftaran-anggota
-**Auth required**
+### T-938: GET /pendaftaran-anggota
 
-**Rule:**
-- **User biasa:** hanya lihat milik sendiri
-- **Pengurus (`pendaftaran.review`):** lihat semua
+**Owner:** Dev B | **Est:** 2 jam | **Auth:** Required
+
+**Rule akses:**
+- User biasa → hanya milik sendiri
+- Pengurus (`pendaftaran.review`) → semua
 
 **Query:** `?status=Submitted&page=1&limit=20`
 
-**Response 200:** paginated list
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id_pendaftaran": 41,
+      "no_pendaftaran": "REG-20261015-00041",
+      "nama_pendaftar": "Siti Aminah",
+      "email": "siti@example.com",
+      "id_jenis_anggota": 1,
+      "nama_jenis": "Anggota Penuh",
+      "tanggal_submit": "2026-10-17T09:12:00Z",
+      "status": "Submitted"
+    }
+  ],
+  "meta": {"page": 1, "limit": 20, "total": 148}
+}
+```
+
+**Test:**
+- [ ] User biasa → hanya milik sendiri
+- [ ] Pengurus → semua
+- [ ] Filter status works
+- [ ] Pagination works
 
 ---
 
-#### T-939: GET /pendaftaran-anggota/:id
-**Auth required**
+### T-939: GET /pendaftaran-anggota/:id
 
-**Rule:** pemilik atau pengurus
+**Owner:** Dev B | **Est:** 2 jam | **Auth:** Required
+
+**Rule akses:** pemilik atau pengurus (`pendaftaran.review`)
+
+**⚠️ PENTING: Endpoint ini TIDAK boleh ubah state. Harus idempoten & cacheable.**
 
 **Response 200:**
 ```json
 {
   "success": true,
   "data": {
-    "id_pendaftaran": 1,
-    "no_pendaftaran": "REG-...",
+    "id_pendaftaran": 41,
+    "no_pendaftaran": "REG-20261015-00041",
     "status": "Submitted",
     "id_jenis_anggota": 1,
     "nama_jenis": "Anggota Penuh",
-    "tanggal_submit": "2026-10-15T10:00:00Z",
+    "nama_pendaftar": "Siti Aminah",
+    "email": "siti@example.com",
+    "nik": "3201**********12",
+    "tempat_lahir": "Bandung",
+    "tanggal_lahir": "1995-04-12",
+    "jenis_kelamin": "P",
+    "kota": "Bandung",
+    "kecamatan": "Coblong",
+    "desa": "Dago",
+    "rt_rw": "003/007",
+    "no_telepon": "+62812****1234",
+    "tanggal_submit": "2026-10-17T09:12:00Z",
+    "tanggal_verifikasi": null,
     "catatan_pengurus": null,
+    "diverifikasi_oleh": null,
     "dokumen": [
-      {"id_dokumen": 1, "jenis": "KTP", "status": "Diterima", "url_preview": "..."}
+      {
+        "id_dokumen": 88,
+        "jenis": "KTP",
+        "nama_file": "ktp.pdf",
+        "ukuran_byte": 812345,
+        "mime_type": "application/pdf",
+        "status": "Diterima",
+        "url_preview": "https://minio.../signed?expires=1h"
+      }
     ]
   }
 }
 ```
 
+**⚠️ Masking:** `nik` & `no_telepon` **wajib di-mask**.
+
+**Test:**
+- [ ] Tidak ada perubahan state (bandingkan sebelum/sesudah GET)
+- [ ] NIK & phone di-mask
+- [ ] User biasa akses milik orang lain → 403
+- [ ] Pengurus akses semua → 200
+
 ---
 
-#### T-940: POST /pendaftaran-anggota/:id/submit
-**Auth required** — pemilik, status='Draft' atau 'Revision'
+### T-940: POST /pendaftaran-anggota/:id/submit
+
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** Required (pemilik)
+
+**Rule:** Hanya pemilik, status harus `Draft` atau `Revision`.
 
 **Aksi:**
-1. Validasi dokumen wajib sudah lengkap (KTP & KK `Diterima`)
-2. UPDATE status → 'Submitted', set `tanggal_submit`
+1. Validasi semua dokumen wajib `Diterima`
+2. UPDATE status → `Submitted` + set `tanggal_submit`
 3. Audit log
 
-**Response 200**
+**Response 200:** `{"success": true, "message": "pendaftaran disubmit"}`
 
-**Errors:** `INVALID_STATUS` 400, `DOKUMEN_INCOMPLETE` 400
+**Error:**
+| Code | HTTP |
+|---|---|
+| `INVALID_STATUS` | 400 |
+| `DOKUMEN_INCOMPLETE` | 400 |
 
 ---
 
-#### T-941: PATCH /pendaftaran-anggota/:id
-**Auth + `pendaftaran.review`** (kecuali Draft & Revision)
+### 🆕 T-941A: PATCH /pendaftaran-anggota/:id/status (NEW — Split dari T-941)
 
-**Request (pengurus):**
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** `pendaftaran.review`
+
+**Tujuan:** Ubah status ke `In_Review` (dipanggil frontend saat pengurus **membuka** detail formulir). Dipisah dari `GET` agar `GET` idempoten.
+
+**Request:**
+```json
+{"status": "In_Review"}
+```
+
+**Validasi:**
+| Rule | Error |
+|---|---|
+| `status` harus `In_Review` | `INVALID_STATUS` 400 |
+| Status saat ini harus `Submitted` | `INVALID_STATUS_TRANSITION` 409 |
+
+**Aksi:**
+1. UPDATE `pendaftaran_anggota` set `status='In_Review'`, `diverifikasi_oleh=<pengurus_id>`
+2. Audit log
+
+**Response 200:** `{"success": true, "message": "status diubah ke In_Review"}`
+
+**Test:**
+- [ ] `Submitted → In_Review` → 200
+- [ ] `Draft → In_Review` → 409
+- [ ] `In_Review → In_Review` → 409
+
+---
+
+### 🆕 T-941B: POST /pendaftaran-anggota/:id/setujui (NEW — Split dari T-941)
+
+**Owner:** Dev B | **Est:** 3 jam | **Auth:** `pendaftaran.review`
+
+**Tujuan:** Approve pendaftaran → buat `anggota` baru + catat keputusan.
+
+**Request:** Body kosong `{}`.
+
+**Validasi:**
+| Rule | Error |
+|---|---|
+| Status saat ini = `In_Review` | `INVALID_STATUS_TRANSITION` 409 |
+| Semua dokumen `Diterima` & `status_aktif=TRUE` | `DOKUMEN_INCOMPLETE` 400 |
+| Individu belum jadi anggota di koperasi ini | `ALREADY_MEMBER` 409 |
+
+**Aksi (transaksional):**
+```sql
+BEGIN;
+
+-- 1. Generate no_anggota
+SELECT COALESCE(MAX(CAST(SUBSTRING(no_anggota FROM 3) AS INT)), 0) + 1
+FROM anggota WHERE id_koperasi = 1;
+-- → A-0002
+
+-- 2. INSERT anggota
+INSERT INTO anggota (
+    id_koperasi, id_individu, id_jenis_anggota, no_anggota,
+    tanggal_masuk, status_keanggotaan
+) VALUES (1, <id_individu>, <id_jenis_anggota>, 'A-0002', CURRENT_DATE, 'Aktif')
+RETURNING id_anggota;
+
+-- 3. UPDATE pendaftaran
+UPDATE pendaftaran_anggota
+SET status='Approved', id_anggota=<new_id>,
+    tanggal_verifikasi=NOW(), diverifikasi_oleh=<pengurus_id>
+WHERE id_pendaftaran=<id>;
+
+COMMIT;
+```
+
+**Setelah commit (best-effort):**
+1. `KeputusanService.Record()` — entitas='anggota', id_entitas=<new_id>, jenis='approve', dasar='pengurus', status='sementara'
+2. Audit log: `APPROVE pendaftaran_anggota`
+3. Kirim notifikasi email ke user (kalau `SMTP_HOST` aktif)
+
+**Response 200:**
 ```json
 {
-  "status": "Approved",  // atau Rejected / Revision
-  "catatan_pengurus": "Dokumen kurang jelas"
+  "success": true,
+  "message": "Pendaftaran disetujui",
+  "data": {
+    "id_anggota": 5,
+    "no_anggota": "A-0002",
+    "status_ratifikasi": "sementara",
+    "catatan": "menunggu ratifikasi Rapat Anggota"
+  }
 }
 ```
 
-**Validasi per transisi:**
+**Error:**
+| Code | HTTP |
+|---|---|
+| `INVALID_STATUS_TRANSITION` | 409 |
+| `DOKUMEN_INCOMPLETE` | 400 |
+| `ALREADY_MEMBER` | 409 |
 
-| Dari | Ke | Rule |
-|---|---|---|
-| Submitted | In_Review | (otomatis saat pengurus buka detail, atau via endpoint ini) |
-| In_Review | Approved | Semua dokumen wajib `Diterima`; `catatan_pengurus` optional |
-| In_Review | Rejected | `catatan_pengurus` **wajib** (min 10 char) |
-| In_Review | Revision | `catatan_pengurus` **wajib** (min 10 char) |
-
-**Aksi APPROVED:**
-1. UPDATE status → 'Approved'
-2. Generate `no_anggota` (format: `A-<4digit>`, cek max)
-3. INSERT `anggota` (id_jenis_anggota dari pendaftaran, status='Aktif', tanggal_masuk=NOW)
-4. UPDATE `pendaftaran_anggota.id_anggota` = new id
-5. INSERT `keputusan` (entitas='anggota', jenis='approve', dasar='pengurus', status='sementara')
-6. Audit log
-
-**Aksi REJECTED/REVISION:**
-1. UPDATE status + catatan + diverifikasi_oleh + tanggal_verifikasi
-2. Audit log
-
-**Response 200**
-
-**Errors:** `INVALID_TRANSITION` 400, `CATATAN_REQUIRED` 400, `DOKUMEN_INCOMPLETE` 400
+**Test:**
+- [ ] Approve sukses → anggota baru dibuat + keputusan tercatat
+- [ ] Approve kalau status bukan In_Review → 409
+- [ ] Approve kalau dokumen belum lengkap → 400
+- [ ] Approve kalau sudah anggota → 409
+- [ ] Setelah approve, user bisa login & lihat `/me/anggota`
 
 ---
 
-#### T-942: DELETE /pendaftaran-anggota/:id
-**Auth required** — pemilik, status ∈ {Draft, Submitted, Revision}
+### 🆕 T-941C: POST /pendaftaran-anggota/:id/tolak (NEW — Split dari T-941)
 
-**Rule:** Tidak bisa hapus kalau sudah Approved
-**Aksi:** DELETE row (cascade hapus dokumen terkait)
+**Owner:** Dev B | **Est:** 1.5 jam | **Auth:** `pendaftaran.review`
+
+**Tujuan:** Reject pendaftaran dengan alasan.
+
+**Request:**
+```json
+{"alasan": "Berkas KTP tidak terbaca"}
+```
+
+**Validasi:**
+| Rule | Error |
+|---|---|
+| `alasan` wajib, min 1 karakter | `MISSING_FIELD` 400 |
+| Status saat ini = `In_Review` | `INVALID_STATUS_TRANSITION` 409 |
+
+**Aksi:**
+1. UPDATE `pendaftaran_anggota` set `status='Rejected'`, `catatan_pengurus=<alasan>`, `diverifikasi_oleh`, `tanggal_verifikasi=NOW()`
+2. Audit log: `APPROVE pendaftaran_anggota` (keterangan = rejected)
+3. Kirim notifikasi ke user (opsional)
+
+**Response 200:** `{"success": true, "message": "Pendaftaran ditolak"}`
+
+**Test:**
+- [ ] Reject dengan alasan → 200
+- [ ] Reject tanpa alasan → 400
+- [ ] Reject kalau status bukan In_Review → 409
 
 ---
 
-#### T-943: GET /pendaftaran-anggota/:id/riwayat
-**Auth + `pendaftaran.review`** — audit trail pendaftaran
+### T-942: DELETE /pendaftaran-anggota/:id
 
-**Response 200:** list `audit_log` yang terkait pendaftaran ini
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** Required (pemilik)
+
+**Rule:** Hanya pemilik, status ∈ {Draft, Submitted, Revision}.
+
+**Aksi:** DELETE row + cascade hapus dokumen terkait. Audit log.
+
+**Error:** `CANNOT_DELETE` 400 (kalau sudah Approved)
 
 ---
 
-### Group 7: Anggota Management (6 endpoint, ~2 hari)
+### T-943: GET /pendaftaran-anggota/:id/riwayat
+
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** `pendaftaran.review`
+
+**Tujuan:** Audit trail pendaftaran.
+
+**Response 200:** list `audit_log` yang terkait pendaftaran ini.
+
+**Test:**
+- [ ] Return semua event (create, submit, review, approve)
+- [ ] Urut by timestamp desc
 
 ---
 
-#### T-944: GET /me/anggota
-**Auth required** — status keanggotaan sendiri
+## Group 7: Anggota Management (6 endpoint)
 
-**Response 200:**
+**Depends:** T-801, T-802, T-803, Group 6.
+
+**File baru:** `internal/repositories/anggota_repo.go`, `internal/services/anggota_service.go`, `internal/handlers/anggota_handler.go`.
+
+---
+
+### T-944: GET /me/anggota
+
+**Owner:** Dev B | **Est:** 30 menit | **Auth:** Required
+
+**Tujuan:** Status keanggotaan user sendiri.
+
+**Response 200 (sudah anggota):**
 ```json
 {
   "success": true,
@@ -1005,95 +1832,287 @@ Draft → Submitted → In_Review → Approved
 }
 ```
 
-Kalau belum jadi anggota → `{"success": true, "data": null}`
+**Response 200 (belum anggota):**
+```json
+{"success": true, "data": null}
+```
 
 ---
 
-#### T-945: GET /anggota
-**Auth + `anggota.view.all`**
+### T-945: GET /anggota
 
-**Query:** `?status=Aktif&id_jenis_anggota=1&search=budi&page=1&limit=20`
+**Owner:** Dev B | **Est:** 2 jam | **Auth:** `anggota.view.all`
 
-**Response 200:** paginated list + jumlah per jenis
+**Query:**
+- `?q=budi` — cari nama / no_anggota / NIK
+- `?status=Aktif`
+- `?id_jenis_anggota=1`
+- `?page=1&limit=20`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id_anggota": 7,
+      "no_anggota": "A-0002",
+      "nama": "Siti Aminah",
+      "nik": "3201**********12",
+      "nama_jenis": "Anggota Penuh",
+      "nama_unit": "Kantor Pusat",
+      "status_keanggotaan": "Aktif",
+      "tanggal_masuk": "2026-03-01"
+    }
+  ],
+  "meta": {"page": 1, "limit": 20, "total": 148}
+}
+```
+
+**⚠️ Perubahan v2:**
+- Format flat (`data: []`, bukan `data: {items, ringkasan}`)
+- `meta` pagination wajib
+- `nik` di-mask
+- `nama_unit` boleh null
+
+**Test:**
+- [ ] Search `q` works
+- [ ] Filter status works
+- [ ] Pagination works
+- [ ] Anggota `Keluar` tetap muncul
+
+---
+
+### T-946: GET /anggota/:id
+
+**Owner:** Dev B | **Est:** 2 jam | **Auth:** `anggota.view.all`
+
+**Response 200:**
 ```json
 {
   "success": true,
   "data": {
-    "items": [...],
-    "total": 50,
-    "page": 1,
-    "limit": 20,
-    "ringkasan": {"Anggota Penuh": 40, "Anggota Luar Biasa": 10}
+    "id_anggota": 7,
+    "id_individu": 22,
+    "no_anggota": "A-0002",
+    "tanggal_masuk": "2026-03-01",
+    "tanggal_keluar": null,
+    "status_keanggotaan": "Aktif",
+    "id_jenis_anggota": 1,
+    "nama_jenis": "Anggota Penuh",
+    "id_unit_kerja": 1,
+    "nama_unit": "Kantor Pusat",
+    "dapat_mengubah": true,
+    "status_ratifikasi": "sementara",
+    "individu": {
+      "nama_depan": "Siti",
+      "nama_belakang": "Aminah",
+      "nik": "3201**********12",
+      "tempat_lahir": "Bandung",
+      "tanggal_lahir": "1994-06-12",
+      "jenis_kelamin": "P",
+      "status_hidup": "Hidup",
+      "kota": "Bandung",
+      "kecamatan": "Coblong",
+      "desa": "Dago",
+      "rt_rw": "003/007",
+      "no_telepon": ["+62812****1234"]
+    },
+    "jabatan": [
+      {
+        "id_jabatan": 2,
+        "nama_jabatan": "Sekretaris",
+        "periode_mulai": "2026-04-01",
+        "periode_selesai": null,
+        "no_sk": "12/SK/KSP/2026",
+        "tanggal_sk": "2026-03-28",
+        "status": "Aktif"
+      }
+    ],
+    "dokumen": [
+      {
+        "id_dokumen": 88,
+        "jenis": "KTP",
+        "nama_file": "ktp.pdf",
+        "ukuran_byte": 812345,
+        "mime_type": "application/pdf",
+        "status": "Diterima",
+        "url_preview": "https://minio.../signed?expires=1h"
+      }
+    ]
   }
+}
+```
+
+**Field baru v2:**
+- `dapat_mengubah` — boolean (user punya `anggota.manage`?)
+- `dokumen[]` — dokumen dari pendaftaran
+- `status_ratifikasi` — dari tabel `keputusan`
+
+**⚠️ Masking:** NIK & phone di-mask.
+
+**Test:**
+- [ ] Admin dengan `anggota.manage` → `dapat_mengubah=true`
+- [ ] Admin tanpa `anggota.manage` → `dapat_mengubah=false`
+- [ ] Masked NIK & phone
+- [ ] `jabatan[]` & `dokumen[]` boleh kosong
+
+---
+
+### T-947: PATCH /anggota/:id (EXPAND)
+
+**Owner:** Dev B | **Est:** 2 jam | **Auth:** `anggota.manage`
+
+**Request (partial update, semua opsional):**
+```json
+{
+  "no_anggota": "A-0002",
+  "id_jenis_anggota": 2,
+  "status_keanggotaan": "Keluar",
+  "tanggal_masuk": "2026-03-01",
+  "tanggal_keluar": "2026-10-17",
+  "id_unit_kerja": null
+}
+```
+
+**Field boleh diubah:**
+
+| Field | Validasi |
+|---|---|
+| `no_anggota` | Unik per koperasi |
+| `id_jenis_anggota` | Harus ada & aktif |
+| `status_keanggotaan` | Enum: Aktif/Tidak Aktif/Calon/Keluar |
+| `tanggal_masuk` | Date, <= hari ini |
+| `tanggal_keluar` | **Wajib** kalau status='Keluar'; tidak boleh < tanggal_masuk |
+| `id_unit_kerja` | Boleh null; harus ada & aktif kalau diisi |
+
+**Aksi:**
+1. Update field yang dikirim
+2. Kalau `id_jenis_anggota` berubah → `KeputusanService.Record()` jenis='ubah_jenis'
+3. **Invalidate permission cache** user ybs (jenis anggota berubah → permission bisa berubah)
+4. Audit log (data_lama & data_baru)
+
+**⚠️ Rule:** Kalau `status_keanggotaan` diubah jadi `'Keluar'` via endpoint ini, **sarankan frontend pakai `DELETE /anggota/:id`** (T-948) yang lebih proper (revoke JWT, keputusan tercatat). Atau kalau tetap pakai endpoint ini, tetap lakukan hal yang sama.
+
+**Response 200:** data bentuk T-946 (terbaru)
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `VALIDATION_ERROR` | 400 |
+| `ANGGOTA_NOT_FOUND` | 404 |
+| `NO_ANGGOTA_DUPLICATE` | 409 |
+
+**Test:**
+- [ ] Update 1 field → field lain tidak berubah
+- [ ] Ubah jenis → `keputusan` dibuat
+- [ ] Set status='Keluar' tanpa `tanggal_keluar` → 400
+- [ ] `no_anggota` duplikat → 409
+- [ ] Ubah jenis → permission user berubah (cache invalidated)
+
+---
+
+### T-948: DELETE /anggota/:id
+
+**Owner:** Dev B | **Est:** 1.5 jam | **Auth:** `anggota.keluarkan`
+
+**Tujuan:** Soft delete — keluarkan anggota (menunggu ratifikasi rapat).
+
+**Validasi:**
+| Rule | Error |
+|---|---|
+| Tidak bisa keluarkan kalau masih pegang jabatan aktif | `HAS_ACTIVE_JABATAN` 409 |
+| Tidak bisa keluarkan diri sendiri | `CANNOT_REMOVE_SELF` 400 |
+
+**Aksi (transaksional):**
+1. UPDATE `anggota` set `status_keanggotaan='Keluar'`, `tanggal_keluar=CURRENT_DATE`
+2. INSERT `keputusan` (entitas='anggota', jenis='keluarkan', dasar='pengurus', status='sementara', catatan='menunggu ratifikasi rapat')
+3. **Revoke semua JWT** user ini (Redis)
+4. **Invalidate permission cache**
+5. Audit log
+
+**Response 200:**
+```json
+{"success": true, "message": "anggota dikeluarkan, menunggu ratifikasi rapat"}
+```
+
+**Error:**
+| Code | HTTP |
+|---|---|
+| `CANNOT_REMOVE_SELF` | 400 |
+| `HAS_ACTIVE_JABATAN` | 409 |
+
+**Test:**
+- [ ] Keluarkan anggota tanpa jabatan → 200
+- [ ] Keluarkan anggota dengan jabatan aktif → 409
+- [ ] Keluarkan diri sendiri → 400
+- [ ] Setelah keluar, JWT user invalid
+- [ ] `keputusan` tercatat
+
+---
+
+### T-949: GET /anggota/:id/riwayat
+
+**Owner:** Dev B | **Est:** 30 menit | **Auth:** `anggota.view.all`
+
+**Tujuan:** Audit trail anggota.
+
+**Response 200:** list `audit_log` terkait anggota ini + `keputusan` terkait.
+
+**Test:**
+- [ ] Return event create, update, approve, jabatan assign, dll
+- [ ] Urut by timestamp desc
+
+---
+
+## Group 8: Pengelola (5 endpoint)
+
+**Depends:** T-801, T-802, T-803, tabel `pengelola`.
+
+**File baru:** `internal/repositories/pengelola_repo.go`, `internal/services/pengelola_service.go`, `internal/handlers/pengelola_handler.go`.
+
+---
+
+### T-950: GET /pengelola
+
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** `pengelola.view.all`
+
+**Query:** `?status=Aktif&id_unit_kerja=1&page=1&limit=20`
+
+**Response 200:**
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id_karyawan": 1,
+      "nip": "K-0001",
+      "nama": "Andi Wijaya",
+      "posisi_fungsional": "Staf Keuangan",
+      "nama_unit": "Kantor Pusat",
+      "status": "Aktif",
+      "tanggal_masuk_kerja": "2026-01-01"
+    }
+  ],
+  "meta": {"page": 1, "limit": 20, "total": 15}
 }
 ```
 
 ---
 
-#### T-946: GET /anggota/:id
-**Auth + `anggota.view.all`**
+### T-951: GET /pengelola/:id
 
-**Response 200:** detail lengkap + individu + jabatan + riwayat status
+**Owner:** Dev B | **Est:** 30 menit | **Auth:** `pengelola.view.all`
 
----
+**Response 200:** detail + individu + posisi.
 
-#### T-947: PATCH /anggota/:id
-**Auth + `anggota.manage`**
-
-**Request:** `{"id_jenis_anggota": 2}` (hanya ubah jenis, status via endpoint lain)
-
-**Rule:**
-- Ubah jenis → catat `keputusan` (jenis='ubah_jenis')
-- Log audit
-
-**Response 200**
+**Error:** `NOT_FOUND` 404
 
 ---
 
-#### T-948: DELETE /anggota/:id
-**Auth + `anggota.keluarkan`** — Soft delete (status='Keluar')
+### T-952: POST /pengelola
 
-**Validasi:**
-- Tidak bisa keluarkan kalau masih pegang jabatan aktif → `HAS_ACTIVE_JABATAN` 409
-- Tidak bisa keluarkan diri sendiri → `CANNOT_REMOVE_SELF` 400
-
-**Aksi:**
-1. UPDATE `anggota` set `status_keanggotaan='Keluar'`, `tanggal_keluar=CURRENT_DATE`
-2. INSERT `keputusan` (jenis='keluarkan', dasar='pengurus', status='sementara', catatan='menunggu ratifikasi rapat')
-3. Revoke semua JWT user ini
-4. Audit log
-
-**Response 200:** `{"success": true, "message": "anggota dikeluarkan, menunggu ratifikasi rapat"}`
-
----
-
-#### T-949: GET /anggota/:id/riwayat
-**Auth + `anggota.view.all`** — audit trail anggota
-
----
-
-### Group 8: Pengelola (5 endpoint, ~1.5 hari)
-
----
-
-#### T-950: GET /pengelola
-**Auth + `pengelola.view.all`**
-
-**Query:** `?status=Aktif&id_unit_kerja=1&page=1&limit=20`
-
-**Response 200:** paginated
-
----
-
-#### T-951: GET /pengelola/:id
-**Auth + `pengelola.view.all`**
-
-**Response 200:** detail + individu + posisi
-
----
-
-#### T-952: POST /pengelola
-**Auth + `pengelola.manage`**
+**Owner:** Dev B | **Est:** 2 jam | **Auth:** `pengelola.manage`
 
 **Request:**
 ```json
@@ -1108,7 +2127,7 @@ Kalau belum jadi anggota → `{"success": true, "data": null}`
 
 **Validasi:**
 - `id_individu` ada
-- Belum jadi pengelola di koperasi ini (`UNIQUE (id_individu, id_koperasi)`)
+- Belum jadi pengelola di koperasi ini (UNIQUE `id_individu, id_koperasi`)
 - `nip` unik per koperasi
 - `id_unit_kerja` (kalau diisi) ada & aktif
 
@@ -1119,76 +2138,124 @@ Kalau belum jadi anggota → `{"success": true, "data": null}`
 
 **Response 201**
 
+**Error:**
+| Code | HTTP |
+|---|---|
+| `INDIVIDU_NOT_FOUND` | 404 |
+| `PENGELOLA_EXISTS` | 409 |
+| `NIP_DUPLICATE` | 409 |
+| `UNIT_NOT_FOUND` | 404 |
+
 ---
 
-#### T-953: PATCH /pengelola/:id
-**Auth + `pengelola.manage`**
+### T-953: PATCH /pengelola/:id
 
-**Request:** `{"posisi_fungsional": "Supervisor", "id_unit_kerja": 2, "status": "Cuti"}` (semua opsional)
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** `pengelola.manage`
+
+**Request (partial):**
+```json
+{"posisi_fungsional": "Supervisor", "id_unit_kerja": 2, "status": "Cuti"}
+```
+
+**Aksi:** UPDATE + audit.
 
 **Response 200**
 
 ---
 
-#### T-954: DELETE /pengelola/:id
-**Auth + `pengelola.manage`** — Soft delete
+### T-954: DELETE /pengelola/:id
 
-**Aksi:**
+**Owner:** Dev B | **Est:** 1 jam | **Auth:** `pengelola.manage`
+
+**Aksi (soft delete):**
 1. UPDATE `pengelola` set `status='Resign'`, `tanggal_keluar_kerja=CURRENT_DATE`
-2. Hapus semua `hak_akses_pengelola` untuk pengelola ini
-3. INSERT `keputusan` (jenis='berhentikan')
-4. Revoke JWT user ini
+2. DELETE semua `hak_akses_pengelola` untuk pengelola ini
+3. INSERT `keputusan` (entitas='pengelola', jenis='berhentikan', dasar='pengurus', status='sementara')
+4. **Revoke JWT** user ini (kalau dia bukan anggota aktif)
 5. Audit log
 
 **Response 200**
 
 ---
 
-## 📦 FASE 10 — Integration (Both, ~2 hari)
+# 📦 FASE 10 — Integration (Both)
 
-### T-955: GET /hak-akses/pengelola (Dev A, after Dev B's T-950)
-**Depends:** T-952 (pengelola ada)
+**Depends:** Fase 9A + 9B selesai.
 
-**Auth + `hak_akses.view`**
+**Total:** 3 endpoint + 1 test end-to-end, ~2 hari.
+
+---
+
+## T-955: GET /hak-akses/pengelola
+
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `hak_akses.view`
+
 **Query:** `?id_karyawan=5`
-**Response 200:** list mapping pengelola → permission
+
+**Response 200:** list mapping pengelola → permission.
+
+**Depends:** T-952 (pengelola ada).
 
 ---
 
-### T-956: POST /hak-akses/pengelola (Dev A)
-**Auth + `hak_akses.manage`**
+## T-956: POST /hak-akses/pengelola
 
-**Request:** `{"id_karyawan": 5, "kode_permission": "dokumen.verify"}`
-**Aksi:** INSERT `hak_akses_pengelola` + audit
+**Owner:** Dev A | **Est:** 1 jam | **Auth:** `hak_akses.manage`
+
+**Request:**
+```json
+{"id_karyawan": 5, "kode_permission": "dokumen.verify"}
+```
+
+**Aksi:** INSERT `hak_akses_pengelola` + invalidate cache + audit.
+
+**Error:** `PENGELOLA_NOT_FOUND` 404, `ALREADY_ASSIGNED` 409
 
 ---
 
-### T-957: DELETE /hak-akses/pengelola/:id_karyawan/:kode_permission (Dev A)
-**Auth + `hak_akses.manage`**
+## T-957: DELETE /hak-akses/pengelola/:id_karyawan/:kode_permission
+
+**Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.manage`
+
+**Aksi:** DELETE + invalidate cache + audit.
 
 ---
 
-### T-958: End-to-End Test (Both)
+## T-958: End-to-End Test
 
-**Skenario lengkap:**
-1. Register user baru (email)
-2. Verify email
-3. Login
-4. Isi profil lengkap (POST /me/individu)
-5. Upload KTP + KK (POST /dokumen/upload)
-6. Pengurus (admin) verify dokumen
-7. User ajukan pendaftaran (POST /pendaftaran-anggota)
-8. Submit pendaftaran
-9. Pengurus approve → user jadi anggota
-10. User cek `GET /me/anggota` → status='Aktif', ratifikasi='sementara'
-11. Admin angkat user jadi Bendahara
-12. User login ulang → cek `GET /me` → jabatan='Bendahara', permissions sesuai
+**Owner:** Both | **Est:** 1 hari
 
-**Acceptance:**
-- [ ] Semua step 200/201
-- [ ] `audit_log` punya entry untuk setiap aksi
-- [ ] `keputusan` punya entry untuk approve & angkat jabatan
-- [ ] `access_layanan` (kalau ada) default kosong
+### Skenario Lengkap
+
+1. Register user baru (email) → `POST /auth/register`
+2. Verify email → klik link di email (atau `POST /auth/verify-email`)
+3. Login → dapat JWT
+4. Isi profil lengkap → `POST /me/individu` (dengan no_telepon)
+5. Upload KTP → `POST /dokumen/upload` (jenis=KTP)
+6. Upload KK → `POST /dokumen/upload` (jenis=KK)
+7. Admin login, verify dokumen → `POST /dokumen/:id/verify` (x2)
+8. User ajukan pendaftaran → `POST /pendaftaran-anggota`
+9. User submit → `POST /pendaftaran-anggota/:id/submit`
+10. Admin buka detail → `PATCH /pendaftaran-anggota/:id/status` (In_Review)
+11. Admin approve → `POST /pendaftaran-anggota/:id/setujui`
+12. User cek `GET /me/anggota` → status='Aktif', ratifikasi='sementara'
+13. Admin angkat user jadi Bendahara → `POST /jabatan-anggota`
+14. User login ulang → `GET /me` → `jabatan` berisi Bendahara, `permissions` sesuai
+
+### Acceptance Checklist
+
+- [ ] Semua step return 200/201
+- [ ] `audit_log` punya entry untuk setiap aksi (minimal 15 entries)
+- [ ] `keputusan` punya entry untuk:
+  - Approve pendaftaran (1 baris)
+  - Angkat jabatan (1 baris)
+- [ ] `GET /me` return field baru: `nama`, `is_pengurus`, `jabatan[]`, `permissions[]`
+- [ ] `GET /anggota` return `meta` pagination
+- [ ] `GET /anggota/:id` return `dapat_mengubah`, `dokumen[]`, masked NIK
+- [ ] `GET /pendaftaran-anggota/:id` return data pribadi masked + dokumen
+- [ ] NIK & phone di-mask di semua response yang menampilkan
+- [ ] Setelah approve, `anggota` baru punya `no_anggota` valid (A-XXXX)
+- [ ] Setelah angkat jabatan, permission user berubah (cache invalidated)
 
 ---
 
@@ -1196,39 +2263,76 @@ Kalau belum jadi anggota → `{"success": true, "data": null}`
 
 | Fase | Owner | Endpoints | Estimasi |
 |---|---|---|---|
-| Fase 8 | Dev A | 4 (+3 modify) | 2 hari |
+| **Fase 8** | Dev A | 4 (+3 modify) | 2.5 hari |
 | Fase 9A — Jabatan | Dev A | 10 | 3 hari |
-| Fase 9A — Jenis Anggota | Dev A | 8 | 2 hari |
+| Fase 9A — Jenis Anggota + Unit | Dev A | 9 | 2.5 hari |
 | Fase 9A — Hak Akses | Dev A | 7 | 2 hari |
 | Fase 9A — Admin & Audit | Dev A | 6 | 1.5 hari |
-| **Dev A Total** | | **35** | **~10.5 hari** |
+| **Dev A Total** | | **36** | **~11.5 hari** |
 | Fase 9B — Dokumen | Dev B | 5 | 3 hari |
-| Fase 9B — Pendaftaran | Dev B | 7 | 3 hari |
-| Fase 9B — Anggota | Dev B | 6 | 2 hari |
+| Fase 9B — Pendaftaran | Dev B | 10 | 5 hari |
+| Fase 9B — Anggota | Dev B | 6 | 2.5 hari |
 | Fase 9B — Pengelola | Dev B | 5 | 1.5 hari |
-| **Dev B Total** | | **23** | **~9.5 hari** |
-| Fase 10 | Both | 3 | 2 hari |
-| **Grand Total** | | **61** | **~2 minggu (parallel)** |
+| **Dev B Total** | | **26** | **~12 hari** |
+| **Fase 10** | Both | 3 + 1 test | 2 hari |
+| **Grand Total** | | **65** | **~2 minggu (parallel)** |
+
+**Catatan:** Total endpoint termasuk test end-to-end (T-958). Endpoint fungsional = **64**.
 
 ---
 
 # 🎯 Coordination Rules
 
-1. **Dev A blocking** — Fase 8 harus selesai sebelum Dev B bisa mulai. Dev A kerjakan Fase 8 dulu, baru Dev B mulai.
+1. **Dev A blocking** — Fase 8 (T-801, T-802, T-803) selesai dulu sebelum Dev B mulai.
 
 2. **Tidak boleh cross-edit file:**
-   - Dev A: `handlers/{auth,user,koperasi,jabatan,jenis_anggota,hak_akses,audit,admin_user}_handler.go`
-   - Dev B: `handlers/{dokumen,pendaftaran,anggota,pengelola}_handler.go`
-   - Shared: `services/{audit,keputusan}_service.go` (Dev A buat, keduanya pakai)
+   - **Dev A:** `handlers/{auth,user,koperasi,jabatan,jenis_anggota,hak_akses,audit,admin_user,unit_kerja}_handler.go`
+   - **Dev B:** `handlers/{dokumen,pendaftaran,anggota,pengelola}_handler.go`
+   - **Shared:** `services/{audit,keputusan}_service.go` (Dev A buat, keduanya pakai), `repositories/{user,individu,token}_repo.go`
 
-3. **Response format** — semua pakai `pkg/response` (sudah ada).
+3. **Response format** — semua pakai `pkg/response`.
 
-4. **Audit log** — setiap aksi WAJIB log via helper T-802. Jangan manual.
+4. **Audit log** — wajib via `AuditService.Log()`, jangan manual.
 
-5. **Keputusan log** — setiap aksi organisasi (angkat, copot, approve, keluarkan) WAJIB catat via helper T-803.
+5. **Keputusan log** — wajib via `KeputusanService.Record()` untuk aksi organisasi (lihat T-803).
 
-6. **Test cases** — setiap ticket punya test case minimal 3 (happy path, error 1, error 2).
+6. **Masking** — NIK & phone di response yang menampilkan data pribadi (lihat helper di Konvensi Global).
 
-7. **Daily sync** — 15 menit pagi hari untuk cek progress & blocker.
+7. **Cache invalidation** — wajib panggil `PermissionService.InvalidateCache(idUser)` setelah:
+   - Angkat/copot jabatan
+   - Ubah jenis anggota
+   - Assign/cabut permission (jabatan/jenis/pengelola/user)
+   - Keluarkan anggota
+   - Berhentikan pengelola
+
+8. **Test cases** — minimal 3 per ticket (happy path, error 1, error 2).
+
+9. **Daily sync** — 15 menit pagi untuk cek progress & blocker.
+
+10. **Code review** — setiap PR minimal 1 reviewer (Dev A ↔ Dev B).
 
 ---
+
+# 📋 Pertanyaan untuk BA (Paralel, non-blocking)
+
+Kirim sambil Dev A & B mulai kerja:
+
+1. **Path prefix** — BA pakai `/koperasi/:idKoperasi/...`. Kita single koperasi → `/anggota`, `/pendaftaran-anggota`, dll. **OK atau perlu alias?** (Kalau perlu alias, tambah ~15 menit per endpoint.)
+
+2. **Endpoint user-facing** (register → isi profil → upload KTP → ajukan pendaftaran) — apakah sudah cover di dokumen BA lain, atau ini sudah cukup dari dokumen kita?
+
+3. **Syarat pendaftaran statis** — kapan-kapan pengurus mau ubah syarat (misal tambah "Surat Keterangan Kerja")? Kalau iya, harus deploy ulang frontend? Atau ke depan mau dinamis (tabel `syarat_dokumen`)?
+
+**Jawaban tidak block implementation.** Asumsi saat ini:
+- No prefix URL
+- Endpoint user-facing sudah ada di API kita
+- Syarat pendaftaran statis (KTP wajib, tidak ada syarat dinamis)
+
+---
+
+# 📄 Versi Dokumen
+
+| Versi | Tanggal | Perubahan |
+|---|---|---|
+| 1.0 | 2026-10-14 | Dokumen awal, 61 endpoint |
+| 2.0 | 2026-10-27 | **Revisi BA:** T-806 enhanced, T-911A baru (unit-kerja read-only), T-938/939/945/946/947 revisi format + masking, T-941 dipisah jadi T-941A/B/C. **65 endpoint.** |

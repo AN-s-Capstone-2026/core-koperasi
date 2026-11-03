@@ -22,17 +22,23 @@ type UserService struct {
 	pool         *pgxpool.Pool
 	userRepo     *repositories.UserRepository
 	individuRepo *repositories.IndividuRepository
+	jabatanRepo  *repositories.JabatanRepository
+	permSvc      *PermissionService
 }
 
 func NewUserService(
 	pool *pgxpool.Pool,
 	userRepo *repositories.UserRepository,
 	individuRepo *repositories.IndividuRepository,
+	jabatanRepo *repositories.JabatanRepository,
+	permSvc *PermissionService,
 ) *UserService {
 	return &UserService{
 		pool:         pool,
 		userRepo:     userRepo,
 		individuRepo: individuRepo,
+		jabatanRepo:  jabatanRepo,
+		permSvc:      permSvc,
 	}
 }
 
@@ -224,4 +230,135 @@ func (s *UserService) GetIndividu(ctx context.Context, idIndividu int) (*Individ
 		RTRW:         ind.RTRW,
 		NoTelepon:    telepons,
 	}, nil
+}
+
+
+// ============================================================
+// MeDetail — response untuk GET /me & login
+// ============================================================
+
+type MeDetail struct {
+	IDUser             int             `json:"id_user"`
+	Email              *string         `json:"email"`
+	Username           *string         `json:"username"`
+	Nama               *string         `json:"nama"`
+	Status             string          `json:"status"`
+	EmailTerverifikasi bool            `json:"email_terverifikasi"`
+	IsPengurus         bool            `json:"is_pengurus"`
+	Permissions        []string        `json:"permissions"`
+	Jabatan            []repositories.JabatanAktifDTO `json:"jabatan"`
+	Individu           *IndividuMasked `json:"individu,omitempty"`
+}
+
+type IndividuMasked struct {
+	IDIndividu   int      `json:"id_individu"`
+	NamaDepan    string   `json:"nama_depan"`
+	NamaBelakang *string  `json:"nama_belakang"`
+	NIK          string   `json:"nik"`
+	TempatLahir  *string  `json:"tempat_lahir,omitempty"`
+	TanggalLahir *string  `json:"tanggal_lahir,omitempty"`
+	JenisKelamin *string  `json:"jenis_kelamin,omitempty"`
+	Kota         *string  `json:"kota,omitempty"`
+	Kecamatan    *string  `json:"kecamatan,omitempty"`
+	Desa         *string  `json:"desa,omitempty"`
+	RTRW         *string  `json:"rt_rw,omitempty"`
+	NoTelepon    []string `json:"no_telepon"`
+}
+
+// GetMeDetail — compose data lengkap user untuk /me & login response.
+func (s *UserService) GetMeDetail(ctx context.Context, userID int) (*MeDetail, error) {
+	u, err := s.userRepo.FindByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	detail := &MeDetail{
+		IDUser:             u.ID,
+		Email:              u.Email,
+		Username:           u.Username,
+		Status:             u.Status,
+		EmailTerverifikasi: u.EmailTerverifikasi,
+		Jabatan:            []repositories.JabatanAktifDTO{},
+		Permissions:        []string{},
+	}
+
+	// Permissions (dari 4 jalur)
+	if perms, err := s.permSvc.ListUserPermissions(ctx, userID); err == nil {
+		detail.Permissions = perms
+	}
+
+	// Kalau user punya individu
+	if u.IDIndividu != nil {
+		ind, err := s.individuRepo.FindByID(ctx, *u.IDIndividu)
+		if err == nil {
+			// Nama lengkap
+			nama := ind.NamaDepan
+			if ind.NamaBelakang != nil && *ind.NamaBelakang != "" {
+				nama = nama + " " + *ind.NamaBelakang
+			}
+			detail.Nama = &nama
+
+			// Telepon (masked)
+			telepons, _ := s.individuRepo.FindTelepon(ctx, *u.IDIndividu)
+			maskedTelepons := make([]string, len(telepons))
+			for i, p := range telepons {
+				maskedTelepons[i] = maskPhone(p)
+			}
+
+			// Masked individu
+			tglLahir := ""
+			if !ind.TanggalLahir.IsZero() {
+				tglLahir = ind.TanggalLahir.Format("2006-01-02")
+			}
+			jk := ind.JenisKelamin
+
+			detail.Individu = &IndividuMasked{
+				IDIndividu:   ind.ID,
+				NamaDepan:    ind.NamaDepan,
+				NamaBelakang: ind.NamaBelakang,
+				NIK:          maskNIK(ind.NIK),
+				TempatLahir:  strPtrIfNotEmpty(ind.TempatLahir),
+				TanggalLahir: strPtrIfNotEmpty(tglLahir),
+				JenisKelamin: strPtrIfNotEmpty(jk),
+				Kota:         strPtrIfNotEmpty(ind.Kota),
+				Kecamatan:    strPtrIfNotEmpty(ind.Kecamatan),
+				Desa:         strPtrIfNotEmpty(ind.Desa),
+				RTRW:         strPtrIfNotEmpty(ind.RTRW),
+				NoTelepon:    maskedTelepons,
+			}
+
+			// Jabatan aktif
+			if jabatan, err := s.jabatanRepo.ListActiveByIndividu(ctx, *u.IDIndividu); err == nil {
+				detail.Jabatan = jabatan
+				detail.IsPengurus = len(jabatan) > 0
+			}
+		}
+	}
+
+	return detail, nil
+}
+
+// ============================================================
+// Private helpers (duplikasi dari handlers, karena beda package)
+// ============================================================
+
+func maskNIK(nik string) string {
+	if len(nik) < 8 {
+		return "***"
+	}
+	return nik[:4] + "********" + nik[len(nik)-4:]
+}
+
+func maskPhone(phone string) string {
+	if len(phone) < 8 {
+		return "***"
+	}
+	return phone[:6] + "****" + phone[len(phone)-4:]
+}
+
+func strPtrIfNotEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

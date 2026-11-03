@@ -113,6 +113,16 @@ Dari folder `services/api`, jalankan tes/build Go:
 go test ./...
 ```
 
+Docker builder untuk API menggunakan Go 1.26 agar cocok dengan deklarasi
+`go 1.26.0` di `services/api/go.mod`. Jika build menampilkan
+`go.mod requires go >= 1.26.0` sementara builder berjalan dengan Go 1.25,
+periksa versi `FROM golang:...` pada `services/api/Dockerfile`, lalu dari root
+repository jalankan:
+
+```powershell
+docker compose build api
+```
+
 Tes tersebut telah dijalankan setelah implementasi; semua package berhasil
 dikompilasi. Belum ada tes integrasi otomatis khusus yang menjalankan
 PostgreSQL dan MinIO, jadi hasil compile tidak membuktikan koneksi storage atau

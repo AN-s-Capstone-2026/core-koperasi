@@ -67,7 +67,14 @@ export default function LoginPage() {
       localStorage.setItem("refresh_token", result.data.refresh_token);
 
       setLoginSuccess(true);
-      router.push("/dashboard");
+
+      // Arahkan langsung ke dashboard anggota jika server menyatakan user adalah anggota koperasi
+      const isAnggota =
+        result.data.user?.is_anggota === true ||
+        (Array.isArray(result.data.user?.jabatan) &&
+          result.data.user.jabatan.length > 0);
+
+      router.push(isAnggota ? "/dashboard/anggota" : "/dashboard");
     } catch (err) {
       setError("Tidak dapat terhubung ke server");
       setIsSubmitting(false);
@@ -82,7 +89,7 @@ export default function LoginPage() {
           <h2 className="text-xl font-semibold tracking-tight text-slate-900">
             Masuk ke Akun Koperasi
           </h2>
-              <p className="mt-1.5 text-sm text-slate-500">
+          <p className="mt-1.5 text-sm text-slate-500">
             Gunakan <span className="font-medium text-slate-700">Gmail</span>{" "}
             yang terdaftar pada akun User Anda.
           </p>
@@ -102,7 +109,7 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {/*  Gmail */}
           <div>
-             <label
+            <label
               htmlFor="identifier"
               className="block text-xs font-medium text-slate-700 mb-1.5"
             >
@@ -133,11 +140,11 @@ export default function LoginPage() {
                 Password <span className="text-red-500">*</span>
               </label>
               <Link
-  href="/forgot-password"
-  className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
->
-  Lupa password?
-</Link>
+                href="/forgot-password"
+                className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+              >
+                Lupa password?
+              </Link>
             </div>
             <div className="relative">
               <input

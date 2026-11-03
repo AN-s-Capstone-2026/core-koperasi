@@ -32,7 +32,7 @@ export function useDashboardSession(
   const [user, setUser] = useState<MeResponseData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const roles = useRoleTersedia();
+  const roles = useRoleTersedia(user);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -59,7 +59,10 @@ export function useDashboardSession(
         if (cancelled) return;
         // Jika berada di Dashboard Umum tetapi backend menyatakan sudah anggota,
         // otomatis arahkan ke Dashboard Anggota (/dashboard/anggota).
-        if (area === "umum" && data.is_anggota === true) {
+        const isAnggota =
+          data.is_anggota === true ||
+          (Array.isArray(data.jabatan) && data.jabatan.length > 0);
+        if (area === "umum" && isAnggota) {
           router.replace("/dashboard/anggota");
           return;
         }

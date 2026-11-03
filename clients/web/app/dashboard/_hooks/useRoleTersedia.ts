@@ -3,19 +3,29 @@
 import { useEffect, useState } from "react";
 
 import { fetchMyPengurus } from "@/lib/pengurus";
-import { turunkanRole } from "@/lib/roles";
+import { turunkanRole, turunkanRoleDariUser } from "@/lib/roles";
+import type { MeResponseData } from "@/types/auth";
 import type { RoleInfo } from "@/types/role";
 
 /**
  * Daftar peran yang sah bagi user login, untuk dashboard utama.
  *
- * Sengaja "gagal tertutup": bila token tidak ada, request gagal, atau server
- * menolak, hasilnya daftar kosong sehingga Switch Role tidak tampil. Fitur
- * ini tidak pernah menebak peran, dan tidak menangani redirect login (itu
- * sudah dikerjakan halaman dashboard sendiri).
+ * Mengambil peran dari respons `GET /me` (field jabatan, is_pengurus)
+ * dan memadukannya dengan `GET /me/pengurus` bila tersedia.
  */
-export function useRoleTersedia(): RoleInfo[] {
-  const [roles, setRoles] = useState<RoleInfo[]>([]);
+export function useRoleTersedia(currentUser?: MeResponseData | null): RoleInfo[] {
+  const [roles, setRoles] = useState<RoleInfo[]>(() =>
+    currentUser ? turunkanRoleDariUser(currentUser) : [],
+  );
+
+  useEffect(() => {
+    if (currentUser) {
+      const fromUser = turunkanRoleDariUser(currentUser);
+      if (fromUser.length > 0) {
+        setRoles(fromUser);
+      }
+    }
+  }, [currentUser]);
 
   useEffect(() => {
     const token = localStorage.getItem("access_token");
@@ -26,16 +36,22 @@ export function useRoleTersedia(): RoleInfo[] {
     fetchMyPengurus(token)
       .then((result) => {
         if (batal) return;
-        setRoles(result.success ? turunkanRole(result.data ?? []) : []);
+        if (result.success && result.data && result.data.length > 0) {
+          setRoles(turunkanRole(result.data));
+        } else if (currentUser) {
+          setRoles(turunkanRoleDariUser(currentUser));
+        }
       })
       .catch(() => {
-        if (!batal) setRoles([]);
+        if (!batal && currentUser) {
+          setRoles(turunkanRoleDariUser(currentUser));
+        }
       });
 
     return () => {
       batal = true;
     };
-  }, []);
+  }, [currentUser]);
 
   return roles;
 }

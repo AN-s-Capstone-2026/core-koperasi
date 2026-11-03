@@ -8,6 +8,29 @@ interface IndividuViewProps {
   formHref?: string;
 }
 
+function formatTanggalIndonesia(tanggalStr?: string | null): string {
+  if (!tanggalStr) return "-";
+  try {
+    const d = new Date(tanggalStr);
+    if (isNaN(d.getTime())) return tanggalStr;
+    return d.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  } catch {
+    return tanggalStr;
+  }
+}
+
+function formatJenisKelamin(jk?: string | null): string {
+  if (!jk) return "-";
+  const lower = jk.toLowerCase();
+  if (jk === "L" || lower === "laki-laki" || lower === "l") return "Laki-laki";
+  if (jk === "P" || lower === "perempuan" || lower === "p") return "Perempuan";
+  return jk;
+}
+
 export default function IndividuView({
   user,
   formHref = "/dashboard/individu",
@@ -64,6 +87,24 @@ export default function IndividuView({
                   </p>
                 </div>
                 <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Jenis Kelamin
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5">
+                    {formatJenisKelamin(user.individu.jenis_kelamin)}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Tempat, Tanggal Lahir
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5">
+                    {user.individu.tempat_lahir
+                      ? `${user.individu.tempat_lahir}, ${formatTanggalIndonesia(user.individu.tanggal_lahir)}`
+                      : formatTanggalIndonesia(user.individu.tanggal_lahir)}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 sm:col-span-2 lg:col-span-2">
                   <p className="text-[11px] font-medium text-slate-500">
                     Nomor Telepon
                   </p>

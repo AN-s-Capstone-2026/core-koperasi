@@ -16,14 +16,18 @@ export interface LoginFormData {
   rememberMe: boolean;
 }
 
+export interface UserJabatanAktif {
+  id_jabatan: number;
+  nama_jabatan: string;
+  periode_mulai: string;
+  periode_selesai?: string | null;
+  status: string;
+}
+
 export interface LoginResponseData {
   access_token: string;
   refresh_token: string;
-  user: {
-    id_user: string;
-    email: string;
-    status: string;
-  };
+  user: MeResponseData;
 }
 
 export interface ApiSuccessResponse<T = undefined> {
@@ -85,10 +89,13 @@ export interface IndividuDetailData {
   nama_depan: string;
   nama_belakang?: string | null;
   nik: string;
-  kota: string;
-  kecamatan?: string;
-  desa?: string;
-  rt_rw?: string;
+  tempat_lahir?: string | null;
+  tanggal_lahir?: string | null;
+  jenis_kelamin?: "L" | "P" | string | null;
+  kota?: string | null;
+  kecamatan?: string | null;
+  desa?: string | null;
+  rt_rw?: string | null;
   no_telepon?: string[];
 }
 
@@ -96,8 +103,12 @@ export interface MeResponseData {
   id_user: number;
   email: string | null;
   username: string | null;
-  status: "Aktif" | "Nonaktif" | "Locked" | "Pending";
+  nama?: string | null;
+  status: "Aktif" | "Nonaktif" | "Locked" | "Pending" | string;
   email_terverifikasi: boolean;
+  is_pengurus?: boolean;
+  permissions?: string[];
+  jabatan?: UserJabatanAktif[];
   individu?: IndividuDetailData | null;
   is_anggota?: boolean;
 }
@@ -130,3 +141,33 @@ export type CreateIndividuApiResponse =
       data: CreateIndividuResponseData;
     })
   | ApiErrorResponse;
+
+export interface UpdateIndividuPayload {
+  kota?: string;
+  kecamatan?: string;
+  desa?: string;
+  rt_rw?: string;
+  no_telepon?: string[];
+}
+
+export interface UpdateIndividuResponseData {
+  id_individu: number;
+  kota?: string;
+  kecamatan?: string;
+  desa?: string;
+  rt_rw?: string;
+  no_telepon?: string[];
+}
+
+export type UpdateIndividuApiResponse =
+  | (ApiSuccessResponse<UpdateIndividuResponseData> & {
+      data: UpdateIndividuResponseData;
+    })
+  | ApiErrorResponse;
+
+export interface ChangePasswordPayload {
+  old_password: string;
+  new_password: string;
+}
+
+export type ChangePasswordApiResponse = ApiSuccessResponse | ApiErrorResponse;

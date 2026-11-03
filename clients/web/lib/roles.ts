@@ -1,3 +1,4 @@
+import type { MeResponseData } from "@/types/auth";
 import type { PengurusRingkas } from "@/types/pengurus";
 import type { Role, RoleInfo } from "@/types/role";
 
@@ -53,5 +54,38 @@ export function turunkanRole(daftar: PengurusRingkas[]): RoleInfo[] {
   if (adaPengawas && !adaPengurus) {
     hasil.push({ role: "Pengawas", href: ROLE_HOME.Pengawas });
   }
+  return hasil;
+}
+
+/**
+ * Turunkan daftar peran dari respons GET /me (MeResponseData).
+ * Menggunakan field `jabatan`, `is_pengurus`, dan `is_anggota`.
+ */
+export function turunkanRoleDariUser(user: MeResponseData | null): RoleInfo[] {
+  if (!user) return [];
+
+  const jabatanAktif = (user.jabatan ?? []).filter((j) => j.status === "Aktif");
+  const isAnggota = Boolean(user.is_anggota || jabatanAktif.length > 0);
+
+  const adaPengurus = Boolean(
+    user.is_pengurus ||
+      jabatanAktif.some((j) => !adalahJabatanPengawas(j.nama_jabatan)),
+  );
+  const adaPengawas = jabatanAktif.some((j) =>
+    adalahJabatanPengawas(j.nama_jabatan),
+  );
+
+  const hasil: RoleInfo[] = [];
+
+  if (isAnggota) {
+    hasil.push({ role: "Anggota", href: ROLE_HOME.Anggota });
+  }
+  if (adaPengurus) {
+    hasil.push({ role: "Pengurus", href: ROLE_HOME.Pengurus });
+  }
+  if (adaPengawas && !adaPengurus) {
+    hasil.push({ role: "Pengawas", href: ROLE_HOME.Pengawas });
+  }
+
   return hasil;
 }

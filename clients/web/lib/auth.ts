@@ -8,6 +8,10 @@ import type {
   ResetPasswordApiResponse,
   CreateIndividuPayload,
   CreateIndividuApiResponse,
+  UpdateIndividuPayload,
+  UpdateIndividuApiResponse,
+  ChangePasswordPayload,
+  ChangePasswordApiResponse,
 } from "@/types/auth";
 
 export const API_BASE_URL =
@@ -115,6 +119,38 @@ export async function createIndividu(
   });
 
   return (await response.json()) as CreateIndividuApiResponse;
+}
+
+export async function updateIndividu(
+  payload: UpdateIndividuPayload,
+  accessToken: string,
+): Promise<UpdateIndividuApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/me/individu`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return (await response.json()) as UpdateIndividuApiResponse;
+}
+
+export async function changePassword(
+  payload: ChangePasswordPayload,
+  accessToken: string,
+): Promise<ChangePasswordApiResponse> {
+  const response = await fetch(`${API_BASE_URL}/me/change-password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  return (await response.json()) as ChangePasswordApiResponse;
 }
 
 export async function logoutUser(accessToken: string): Promise<void> {

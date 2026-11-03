@@ -40,7 +40,14 @@ export default function DashboardShell({
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, roles, isLoggingOut, handleLogout } = session;
-  const inisial = (user?.email ?? "U").charAt(0).toUpperCase();
+  const namaTampil =
+    user?.nama ||
+    (user?.individu
+      ? `${user.individu.nama_depan} ${user.individu.nama_belakang || ""}`.trim()
+      : null) ||
+    user?.username ||
+    "Pengguna";
+  const inisial = (namaTampil || user?.email || "U").charAt(0).toUpperCase();
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
@@ -119,8 +126,8 @@ export default function DashboardShell({
               {inisial}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-slate-900">
-                {user?.username ?? "Pengguna"}
+              <p className="truncate text-xs font-medium text-slate-900" title={namaTampil}>
+                {namaTampil}
               </p>
               <p className="truncate text-[11px] text-slate-500">
                 {user?.email ?? "—"}

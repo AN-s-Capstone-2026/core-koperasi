@@ -128,11 +128,13 @@ bahwa seluruh acceptance Fase 8 telah lulus. Contohnya, periksa apakah route
 Dev A yang sedang dikerjakan sudah terdaftar dan tesnya berhasil. Minta Dev A
 mengonfirmasi status tes, bukan menyalin atau mengubah implementasinya.
 
-Pada snapshot repo yang diperiksa saat panduan ini ditulis, `routes.go` masih
-menampilkan route auth dan `/me`, belum route kelompok Dev B. Jadi endpoint
-Dev B tetap perlu ditambahkan ke router. Route Fase 8 lain yang disebut ticket
-juga perlu diverifikasi langsung sebelum menganggap seluruh Fase 8 sudah
-terintegrasi; konfirmasi ini bukan tugas untuk membuat ulang helper Dev A.
+Catatan historis: pada snapshot repo saat panduan ini pertama ditulis,
+`routes.go` belum menampilkan route kelompok Dev B. Status aktual implementasi
+Kelompok B pada sesi pengerjaan terakhir dicatat di bagian
+"Catatan pengerjaan Kelompok B" di akhir dokumen ini. Route Fase 8 lain yang
+disebut ticket tetap perlu diverifikasi langsung sebelum menganggap seluruh
+Fase 8 sudah terintegrasi; konfirmasi ini bukan tugas untuk membuat ulang
+helper Dev A.
 
 ### Kesepakatan file agar tidak bentrok
 
@@ -887,3 +889,203 @@ Contoh: “T-932 — API dapat dijangkau tetapi bucket tidak ada; belum menemuka
 cara membuat bucket dalam Compose. Butuh keputusan infra tentang image/bucket
 MinIO yang dipakai.” Dengan begitu Dev A atau reviewer bisa membantu tanpa
 harus mengulang semua langkahmu.
+
+---
+
+## 11. Catatan pengerjaan Kelompok B
+
+Bagian ini mencatat perubahan yang sudah dikerjakan pada sesi implementasi
+terakhir. Cakupannya adalah **Kelompok B — Pendaftaran anggota (T-937–T-943,
+termasuk T-941A/B/C)**, bukan seluruh Fase 9B. Khusus penyebutan "T-914/b/c"
+sebelumnya, implementasi mengikuti T-941A/B/C karena itulah tiket pecahan
+review dan keputusan pendaftaran pada dokumen proyek.
+
+### Yang sudah diimplementasikan
+
+- Membuat model/DTO, repository, service, dan handler pendaftaran.
+- Menambahkan route dan dependency injection untuk endpoint pendaftaran:
+  membuat draft, list, detail, submit, mulai review, setujui, tolak, hapus,
+  dan baca riwayat.
+- Menerapkan validasi profil, jenis anggota aktif, KTP/KK yang diterima,
+  kepemilikan data, batas transisi status, masking NIK/telepon, pagination,
+  serta signed URL dokumen pada detail.
+- Menjalankan approval dengan transaksi PostgreSQL untuk membuat anggota,
+  mengubah status pendaftaran, dan merekam keputusan. Nomor anggota dibuat
+  sambil mengunci baris koperasi untuk mencegah bentrok ketika approval
+  bersamaan.
+- Menambahkan audit untuk aksi perubahan, dukungan email opsional bila SMTP
+  dikonfigurasi, serta cleanup object MinIO terkait saat pendaftaran dihapus.
+- Memperbarui OpenAPI dan menambahkan tes unit untuk validasi profil,
+  generator nomor pendaftaran, serta masking.
+- Mengubah schema dan menambahkan migrasi untuk mengizinkan pendaftaran baru
+  setelah pendaftaran sebelumnya berstatus terminal, dengan tetap membatasi
+  satu pendaftaran aktif per individu.
+
+Rincian kontrak endpoint dan langkah uji manual ada di
+[`docs/api/07-implementasi-kelompok-b-pendaftaran.md`](docs/api/07-implementasi-kelompok-b-pendaftaran.md).
+
+### File utama yang berubah
+
+- `services/api/internal/models/pendaftaran.go`
+- `services/api/internal/repositories/pendaftaran_repo.go`
+- `services/api/internal/services/pendaftaran_service.go`
+- `services/api/internal/handlers/pendaftaran_handler.go`
+- `services/api/internal/services/pendaftaran_service_test.go`
+- `services/api/internal/routes/routes.go`
+- `services/api/cmd/api/main.go`
+- `openapi.yaml`
+- `scripts/01-init-db.sql`
+- `scripts/04-pendaftaran-aktif-index.sql`
+- `docs/api/07-implementasi-kelompok-b-pendaftaran.md`
+
+### Validasi dan batas pengujian
+
+Pemeriksaan terakhir menunjukkan `go test ./...`, `go vet ./...`,
+`git diff --check`, parsing YAML OpenAPI, dan pemeriksaan referensi `$ref`
+lokal berhasil. Tes unit layanan yang tersedia lulus; output `[no test files]`
+pada package lain hanya menunjukkan package tersebut dikompilasi tanpa tes.
+
+Belum dilakukan tes integrasi/e2e dengan PostgreSQL, MinIO, maupun SMTP yang
+berjalan. Karena itu, keberhasilan build dan tes unit **belum membuktikan**
+seluruh query, permission, audit, signed URL, transaksi, atau alur endpoint
+berhasil saat runtime. Migrasi `scripts/04-pendaftaran-aktif-index.sql` harus
+diterapkan pada database existing sebelum menguji pendaftaran ulang; volume
+database tidak perlu dihapus.
+
+Kelompok A–D sekarang telah memiliki implementasi endpoint dan dokumentasi.
+Integrasi akhir T-958 tetap belum dijalankan: acceptance tersebut memerlukan
+service lokal yang berjalan dan koordinasi dengan Dev A. Karena itu, jangan
+menandai seluruh Definition of Done Dev B selesai sebelum migrasi, tes runtime,
+dan acceptance T-958 selesai.
+
+## 12. Catatan pengerjaan Kelompok C dan D
+
+Implementasi lanjutan pada sesi berikutnya mencakup T-944–T-949 (anggota),
+T-950–T-954 (pengelola), dan T-955–T-957 (assignment permission pengelola).
+Rincian route, aturan yang diterapkan, migrasi, validasi, serta batas
+pengujiannya ada di
+[`docs/api/08-implementasi-kelompok-c-d.md`](docs/api/08-implementasi-kelompok-c-d.md).
+
+Perubahan utama meliputi repository/service/handler kedua kelompok, route
+berbasis permission, OpenAPI, pencatatan audit dan keputusan, invalidasi cache
+permission, serta pencabutan JTI access/refresh lewat Redis pada tindakan
+pengeluaran/berhenti sesuai aturan ticket. T-955–T-957 ditambahkan pada
+repository/handler hak akses yang sudah ada agar assignment permission
+pengelola dapat digunakan dan diuji. Kolom `anggota.id_unit_kerja`
+ditambahkan untuk menyimpan assignment unit; database existing perlu
+menjalankan `scripts/05-anggota-unit-kerja.sql`.
+
+Pemeriksaan unit dan kompilasi bukan pengganti tes runtime. T-958 (register,
+profil, dokumen, approval, anggota, pengangkatan jabatan, pemeriksaan hak
+akses, dan audit minimal 15 event) belum dijalankan dengan PostgreSQL, Redis,
+MinIO, data uji, dan konfigurasi lengkap Dev A. Jalankan migrasi yang berlaku
+pada database lokal dan ikuti uji manual di dokumentasi masing-masing sebelum
+menyatakan fase ini selesai.
+
+## 13. Refresher: apa yang berubah dan bagaimana membacanya
+
+Bagian ini adalah peta belajar, bukan klaim bahwa sistem sudah lulus tes
+integrasi. Mulai dari alur satu request; kamu tidak perlu memahami semua file
+Go sekaligus.
+
+### Gambaran alur satu endpoint
+
+Contoh: pengurus mengeluarkan anggota lewat `DELETE /anggota/7`.
+
+```text
+HTTP request
+  → routes.go: cek login dan permission anggota.keluarkan
+  → anggota_handler.go: baca ID 7 dan ubah hasil ke HTTP response
+  → anggota_service.go: terapkan aturan bisnis dan urutan transaksi
+  → anggota_repo.go: jalankan SQL PostgreSQL dengan parameter
+  → PostgreSQL / Redis: simpan status, keputusan, cache dan token
+```
+
+- **Route** menentukan URL, method HTTP, middleware, dan fungsi handler.
+- **Middleware** menghentikan request sebelum handler bila token atau
+  permission tidak sesuai.
+- **Handler** adalah perbatasan HTTP: membaca parameter/body, mengubah error
+  menjadi status HTTP, dan membentuk response JSON.
+- **Service** menentukan apa yang boleh dilakukan menurut aturan bisnis.
+- **Repository** berbicara dengan database; nilai dari request dikirim sebagai
+  parameter SQL, bukan ditempel ke teks query.
+- **Model/DTO** menentukan bentuk data yang dikirim keluar sebagai JSON.
+- **OpenAPI** menjelaskan kontrak endpoint untuk Swagger/pengguna API; file
+  OpenAPI sendiri tidak menjalankan endpoint.
+
+### Apa yang dikerjakan pada Kelompok C
+
+- `GET /me/anggota` membaca anggota yang terkait dengan user login. Jika
+  belum menjadi anggota, response-nya tetap sukses dengan `data: null`.
+- `GET /anggota` mencari dan memfilter daftar; `page` dan `limit` membatasi
+  jumlah hasil. NIK di response disamarkan.
+- `GET /anggota/:id` menampilkan detail individu, jabatan, dan dokumen.
+  URL dokumen dibuat sebagai signed URL sementara; NIK dan nomor telepon
+  disamarkan.
+- `PATCH /anggota/:id` hanya mengubah field yang dikirim. Nilai
+  `id_unit_kerja: null` berarti hapus relasi unit, berbeda dengan field yang
+  tidak dikirim (yang berarti jangan ubah).
+- `DELETE /anggota/:id` adalah **soft delete**: row tidak dibuang, status
+  menjadi `Keluar`. Sebelum itu, aturan menolak pengeluaran diri sendiri dan
+  anggota yang masih memegang jabatan aktif.
+- Riwayat menggabungkan catatan audit dan keputusan, bukan menghapus atau
+  mengganti catatan lama.
+
+### Apa yang dikerjakan pada Kelompok D
+
+- `GET /pengelola` dan `GET /pengelola/:id` membaca data pengelola.
+- `POST /pengelola` membuat record pengelola dan keputusan pengangkatan dalam
+  satu transaksi database.
+- `PATCH /pengelola/:id` mengubah posisi, unit, atau status tanpa mengubah
+  field lain yang tidak dikirim.
+- `DELETE /pengelola/:id` adalah soft delete: status menjadi `Resign`,
+  permission khusus pengelola dicabut, dan keputusan pemberhentian disimpan.
+- T-955–T-957 membaca, menetapkan, dan mencabut permission pengelola. Cache
+  permission dihapus supaya perubahan izin tidak menunggu cache kedaluwarsa.
+
+### Mengapa ada transaksi, audit, cache, dan revoke token?
+
+- **Transaksi** mengelompokkan perubahan database yang harus berhasil
+  bersama-sama. Misalnya status anggota menjadi Keluar dan keputusan
+  pengeluaran harus tersimpan bersama; jika satu gagal sebelum commit,
+  perubahan database dibatalkan.
+- **Audit** menjawab “siapa melakukan apa dan kapan”. Audit bukan pengganti
+  data utama, dan tidak otomatis membatalkan perubahan bila pencatatan audit
+  gagal (helper audit saat ini best-effort).
+- **Cache permission** mempercepat pemeriksaan hak akses. Setelah hak berubah,
+  cache perlu dihapus agar pembacaan berikutnya menghitung ulang izin.
+- **Revoke token** membuat token login yang masih berlaku ditolak. Ini berbeda
+  dari mengubah status anggota di PostgreSQL: kedua tindakan perlu berhasil
+  agar user yang dikeluarkan tidak terus memakai sesi lama.
+- **MinIO signed URL** adalah tautan sementara ke file, bukan isi file dan
+  bukan transaksi database.
+
+### Cara belajar perubahan tanpa membaca semuanya sekaligus
+
+1. Baca satu route di `services/api/internal/routes/routes.go`, lalu cari
+   method handler yang disebut di route tersebut.
+2. Ikuti method itu ke service, lalu repository. Fokus pada satu alur, misalnya
+   `DELETE /anggota/:id`; abaikan endpoint lain dahulu.
+3. Cocokkan body dan response dengan tabel endpoint di
+   [`docs/api/08-implementasi-kelompok-c-d.md`](docs/api/08-implementasi-kelompok-c-d.md)
+   dan `openapi.yaml`.
+4. Baca tes `anggota_handler_test.go` atau `anggota_service_test.go`.
+   Tes unit yang ada saat ini memeriksa beberapa parsing/validasi/masking;
+   tes itu **belum** membuktikan query PostgreSQL, permission nyata, atau
+   seluruh rangkaian endpoint.
+5. Setelah memahami satu perubahan, baru lanjut ke endpoint pasangannya:
+   misalnya lihat detail pengelola → ubah pengelola → berhentikan pengelola.
+
+Perintah untuk memeriksa kompilasi dan tes unit tetap:
+
+```powershell
+Set-Location services/api
+go test ./...
+```
+
+Output `[no test files]` berarti package itu berhasil dikompilasi tetapi tidak
+memiliki tes otomatis. Untuk benar-benar menyatakan alur selesai, masih perlu
+menerapkan migrasi `scripts/04-pendaftaran-aktif-index.sql` dan
+`scripts/05-anggota-unit-kerja.sql` pada database existing, membangun ulang API,
+lalu menguji T-958 dengan PostgreSQL, Redis, MinIO, akun uji, dan koordinasi
+Dev A. Jangan memakai data anggota atau dokumen pribadi sungguhan untuk latihan.

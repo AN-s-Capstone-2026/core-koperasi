@@ -20,6 +20,7 @@ import (
 	"koperasi-api/internal/routes"
 	"koperasi-api/internal/services"
 	"koperasi-api/internal/storage"
+	"koperasi-api/pkg/mail"
 )
 
 func main() {
@@ -56,6 +57,9 @@ func main() {
 	unitKerjaRepo := repositories.NewUnitKerjaRepository(pool)
 	hakAksesRepo := repositories.NewHakAksesRepository(pool)
 	dokumenRepo := repositories.NewDokumenRepository(pool)
+	pendaftaranRepo := repositories.NewPendaftaranRepository(pool)
+	anggotaRepo := repositories.NewAnggotaRepository(pool)
+	pengelolaRepo := repositories.NewPengelolaRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
@@ -64,11 +68,24 @@ func main() {
 	auditSvc := services.NewAuditService(pool)
 	keputusanSvc := services.NewKeputusanService(pool)
 	dokumenSvc := services.NewDokumenService(pool, dokumenRepo, objectStorage)
+	var pendaftaranMailer *mail.Sender
+	if cfg.SMTPHost != "" {
+		pendaftaranMailer = mail.NewSender(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPassword, cfg.SMTPFrom)
+	}
+	pendaftaranSvc := services.NewPendaftaranService(
+		pool, pendaftaranRepo, objectStorage, keputusanSvc, pendaftaranMailer,
+	)
+	anggotaSvc := services.NewAnggotaService(pool, anggotaRepo, objectStorage, keputusanSvc, permSvc, authSvc)
+	pengelolaSvc := services.NewPengelolaService(pool, pengelolaRepo, keputusanSvc, permSvc)
+	pengelolaSvc.SetTokenRevoker(authSvc)
 
 	_ = keputusanSvc
 
 	// Handler
 	dokumenHandler := handlers.NewDokumenHandler(dokumenSvc, permSvc, auditSvc)
+	pendaftaranHandler := handlers.NewPendaftaranHandler(pendaftaranSvc, permSvc, auditSvc)
+	anggotaHandler := handlers.NewAnggotaHandler(anggotaSvc, permSvc, auditSvc)
+	pengelolaHandler := handlers.NewPengelolaHandler(pengelolaSvc, auditSvc)
 	authHandler := handlers.NewAuthHandler(authSvc, userSvc, auditSvc)
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
 	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo)
@@ -103,12 +120,22 @@ func main() {
 
 	// Routes
 	routes.Register(
-		app, authHandler, userHandler,
-		koperasiHandler, jabatanHandler,
-		jenisAnggotaHandler, unitKerjaHandler, hakAksesHandler,
-		authSvc, permSvc, rdb,
+		app,
+		authHandler,
+		userHandler,
+		koperasiHandler,
+		jabatanHandler,
+		jenisAnggotaHandler,
+		unitKerjaHandler,
+		hakAksesHandler,
+		dokumenHandler,
+		pendaftaranHandler,
+		anggotaHandler,
+		pengelolaHandler,
+		authSvc,
+		permSvc,
+		rdb,
 	)
-	routes.Register(app, authHandler, userHandler, dokumenHandler, authSvc, permSvc, rdb)
 
 	// Signal & listen
 	quit := make(chan os.Signal, 1)

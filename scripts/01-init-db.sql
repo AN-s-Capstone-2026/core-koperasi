@@ -166,6 +166,7 @@ CREATE TABLE anggota (
     id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
     id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE RESTRICT,
     id_jenis_anggota INT NOT NULL REFERENCES jenis_anggota(id_jenis_anggota) ON DELETE RESTRICT,
+    id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE SET NULL,
     no_anggota VARCHAR(50) NOT NULL,
     tanggal_masuk DATE NOT NULL,
     tanggal_keluar DATE,
@@ -190,9 +191,12 @@ CREATE TABLE pendaftaran_anggota (
     tanggal_verifikasi TIMESTAMPTZ,
     id_anggota INT UNIQUE REFERENCES anggota(id_anggota) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (id_individu)
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX uq_pendaftaran_anggota_individu_aktif
+    ON pendaftaran_anggota(id_individu)
+    WHERE status IN ('Draft', 'Submitted', 'In_Review', 'Revision');
 
 
 -- =====================================================================

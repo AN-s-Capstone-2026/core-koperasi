@@ -98,11 +98,14 @@ func VerifyPassword(password, encoded string) (bool, error) {
 
 	// 4. Decode salt & hash
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
-	if err != nil {
+	if err != nil || len(salt) == 0 {
 		return false, ErrInvalidHash
 	}
 	storedHash, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil {
+	if err != nil || len(storedHash) == 0 {
+		return false, ErrInvalidHash
+	}
+	if p.Parallelism == 0 || p.Iterations == 0 || p.Memory < 8*uint32(p.Parallelism) {
 		return false, ErrInvalidHash
 	}
 	p.KeyLength = uint32(len(storedHash))

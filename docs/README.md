@@ -1,5 +1,9 @@
 # Documentation Koperasi Core System
 
+## Testing
+
+- [Panduan test Go API](./testing/go-testing.md)
+
 ## API
 
 - [Implementasi Kelompok A - Dokumen (T-932-T-936)](./api/06-implementasi-kelompok-a-dokumen.md)

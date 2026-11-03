@@ -5,6 +5,28 @@
 -- Jalankan: psql -U koperasi -d koperasi -f scripts/init-db.sql
 -- =====================================================================
 
+--1.
+--note
+--Dipakai untuk 1 koperasi saja ini
+--berarti dilanjutkan sampai ke simpanan pokok, wajib, sukarela
+
+--2.
+--Untuk Next -> Asignment role, pencatatan transaksi dan juga simpanan (simpanan dulu) -> bisa melihat anggota mana aja yang belum melihat simpanan wajib
+--Dashboard tagihan anggota -> pengurus (Yang masih ada tagihan siapa aja biar traceable)
+
+--3.
+--Pencatatan transaksi, dan perhitungan tagihan -> pengurus
+--setting nominal simpanan wajib dan pokok -> pengurus (Ada konfigurasi simpanan pokok itu berapa, wajib berapa -> landasan pelunasan hitungan simpanan pokok dan wajib)
+--note simpanan wajib itu tiap bulan dan bentuknya kayak arisan
+--Jadi masing-masing anggota itu punya data simpanan wajibnya tapi bisa dibayarnya terserah anggotanya mau berapa bulan sekaligus
+--Bahkan bisa bayar beberapa bulan kedepan (?) Berarti harus bisa memfasilitasi pembayaran yang fluid
+--kita bikin pas sebulan aja (minimal) atau lebih 
+--interfacenya bisa ambil inspirasi tabel buku arisan misalnya (nama, tagihan, bulan, status bayar, tanggal bayar, dll)
+
+--nanti perputaran uangnya di shu (belakangan)
+
+--Flow untuk simpanan untuk UI UX juga di posting @Daffa 
+--Pencatatan Transaksi = Nama, nomor anggota, lalu disimpan transaksi nya (untuk audit transaksi)
 
 -- =====================================================================
 -- RUMPUN 1: KOPERASI & UNIT USAHA
@@ -34,7 +56,7 @@ CREATE TABLE koperasi (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
-
+-- unit usaha
 CREATE TABLE unit_kerja (
     id_unit_kerja SERIAL PRIMARY KEY,
     id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
@@ -144,6 +166,7 @@ CREATE TABLE anggota (
     id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
     id_individu INT NOT NULL REFERENCES individu(id_individu) ON DELETE RESTRICT,
     id_jenis_anggota INT NOT NULL REFERENCES jenis_anggota(id_jenis_anggota) ON DELETE RESTRICT,
+    id_unit_kerja INT REFERENCES unit_kerja(id_unit_kerja) ON DELETE SET NULL,
     no_anggota VARCHAR(50) NOT NULL,
     tanggal_masuk DATE NOT NULL,
     tanggal_keluar DATE,
@@ -168,9 +191,12 @@ CREATE TABLE pendaftaran_anggota (
     tanggal_verifikasi TIMESTAMPTZ,
     id_anggota INT UNIQUE REFERENCES anggota(id_anggota) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (id_individu)
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE UNIQUE INDEX uq_pendaftaran_anggota_individu_aktif
+    ON pendaftaran_anggota(id_individu)
+    WHERE status IN ('Draft', 'Submitted', 'In_Review', 'Revision');
 
 
 -- =====================================================================

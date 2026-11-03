@@ -52,6 +52,12 @@ tags:
     description: Registrasi, login, verifikasi, reset password
   - name: User
     description: Profil user & individu (butuh login)
+  - name: Pendaftaran
+    description: Pendaftaran calon anggota koperasi
+  - name: Anggota
+    description: Data dan riwayat anggota koperasi
+  - name: Pengelola
+    description: Data pegawai/pengelola koperasi
 
 # =====================================================================
 # PATHS
@@ -533,6 +539,929 @@ paths:
                   code: INDIVIDU_NOT_FOUND
                   message: profil belum ada, gunakan POST untuk membuat
 
+  # ===================================================================
+  # DOKUMEN
+  # ===================================================================
+  /dokumen/upload:
+    post:
+      tags: [User]
+      summary: Upload dokumen pendukung
+      description: Mengunggah dokumen seperti KTP, KK, atau surat pendukung ke storage MinIO.
+      operationId: uploadDokumen
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, jenis, tujuan]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                jenis:
+                  type: string
+                  example: KTP
+                tujuan:
+                  type: string
+                  example: pendaftaran
+                id_pendaftaran:
+                  type: integer
+                  example: 12
+      responses:
+        '201':
+          description: Dokumen berhasil diupload
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DokumenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Maksimal dokumen aktif tercapai
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /dokumen:
+    get:
+      tags: [User]
+      summary: List dokumen milik user login
+      operationId: listDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: jenis
+          schema:
+            type: string
+          required: false
+        - in: query
+          name: status_aktif
+          schema:
+            type: boolean
+          required: false
+      responses:
+        '200':
+          description: Daftar dokumen pemilik
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DokumenResponse'
+
+  /dokumen/{id}:
+    get:
+      tags: [User]
+      summary: Ambil detail dokumen
+      operationId: getDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Detail dokumen
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/DokumenResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [User]
+      summary: Hapus dokumen pending
+      operationId: deleteDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Dokumen berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: Dokumen tidak bisa dihapus karena sudah diverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /dokumen/{id}/verify:
+    post:
+      tags: [User]
+      summary: Verifikasi dokumen
+      operationId: verifyDokumen
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [Diterima, Ditolak]
+                catatan:
+                  type: string
+                  example: Data sudah sesuai
+      responses:
+        '200':
+          description: Dokumen berhasil diverifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # ===================================================================
+  # PENDAFTARAN ANGGOTA
+  # ===================================================================
+  /hak-akses/pengelola:
+    get:
+      tags: [Pengelola]
+      summary: Lihat permission yang ditetapkan untuk pengelola
+      operationId: listHakAksesPengelola
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: id_karyawan
+          schema: { type: integer, minimum: 1 }
+          description: Opsional; tanpa parameter ini semua permission pengelola ditampilkan.
+      responses:
+        '200':
+          description: Daftar mapping pengelola dan permission
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id_karyawan: { type: integer }
+                            nip: { type: string }
+                            nama: { type: string }
+                            kode_permission: { type: string }
+                            modul: { type: string }
+                            aksi: { type: string }
+                            deskripsi: { type: string }
+                            tanggal_ditetapkan: { type: string, format: date }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Pengelola]
+      summary: Tetapkan permission kepada pengelola
+      operationId: assignHakAksesPengelola
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_karyawan, kode_permission]
+              properties:
+                id_karyawan: { type: integer, minimum: 1 }
+                kode_permission: { type: string }
+      responses:
+        '201':
+          description: Permission berhasil ditetapkan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Pengelola aktif tidak ditemukan
+        '409':
+          description: Permission sudah ditetapkan
+
+  /hak-akses/pengelola/{id_karyawan}/{kode_permission}:
+    delete:
+      tags: [Pengelola]
+      summary: Cabut permission pengelola
+      operationId: revokeHakAksesPengelola
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: path
+          name: id_karyawan
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - in: path
+          name: kode_permission
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Permission berhasil dicabut
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pendaftaran-anggota:
+    post:
+      tags: [Pendaftaran]
+      summary: Buat draft pendaftaran anggota
+      operationId: createPendaftaranAnggota
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_jenis_anggota]
+              properties:
+                id_jenis_anggota:
+                  type: integer
+                  example: 1
+      responses:
+        '201':
+          description: Draft berhasil dibuat
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PendaftaranDraftResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Pendaftaran]
+      summary: List pendaftaran milik sendiri atau seluruhnya bagi reviewer
+      operationId: listPendaftaranAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: string
+            enum: [Draft, Submitted, In_Review, Approved, Rejected, Revision]
+        - in: query
+          name: page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Daftar pendaftaran dan metadata pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendaftaranListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /pendaftaran-anggota/{id}:
+    get:
+      tags: [Pendaftaran]
+      summary: Lihat detail pendaftaran
+      description: NIK dan nomor telepon dimasking. GET tidak mengubah status.
+      operationId: getPendaftaranAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Detail pendaftaran
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PendaftaranDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Pendaftaran]
+      summary: Hapus draft atau pendaftaran yang belum diputuskan
+      operationId: deletePendaftaranAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Pendaftaran berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pendaftaran-anggota/{id}/submit:
+    post:
+      tags: [Pendaftaran]
+      summary: Kirim pendaftaran untuk direview
+      operationId: submitPendaftaranAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Pendaftaran disubmit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pendaftaran-anggota/{id}/status:
+    patch:
+      tags: [Pendaftaran]
+      summary: Tandai pendaftaran sedang direview
+      operationId: setPendaftaranInReview
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [In_Review]
+      responses:
+        '200':
+          description: Status berubah ke In_Review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /pendaftaran-anggota/{id}/setujui:
+    post:
+      tags: [Pendaftaran]
+      summary: Setujui pendaftaran dan buat anggota
+      operationId: approvePendaftaranAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Kirim object kosong.
+      responses:
+        '200':
+          description: Pendaftaran disetujui dan anggota dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendaftaranApprovalResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /pendaftaran-anggota/{id}/tolak:
+    post:
+      tags: [Pendaftaran]
+      summary: Tolak pendaftaran dengan alasan
+      operationId: rejectPendaftaranAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alasan]
+              properties:
+                alasan:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '200':
+          description: Pendaftaran ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /pendaftaran-anggota/{id}/riwayat:
+    get:
+      tags: [Pendaftaran]
+      summary: Lihat audit trail pendaftaran
+      operationId: getPendaftaranRiwayat
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Riwayat aktivitas terbaru lebih dahulu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PendaftaranAuditItem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /me/anggota:
+    get:
+      tags: [Anggota]
+      summary: Lihat status keanggotaan user login
+      operationId: getMyMembership
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Data anggota atau null jika belum menjadi anggota
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        nullable: true
+                        type: object
+                        properties:
+                          id_anggota: { type: integer }
+                          no_anggota: { type: string }
+                          nama_jenis: { type: string }
+                          tanggal_masuk: { type: string, format: date }
+                          status_keanggotaan: { type: string }
+                          status_ratifikasi: { type: string, nullable: true }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /anggota:
+    get:
+      tags: [Anggota]
+      summary: Cari dan filter anggota
+      operationId: listAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [Aktif, Tidak Aktif, Calon, Keluar] }
+        - in: query
+          name: id_jenis_anggota
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Daftar anggota dengan pagination
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id_anggota: { type: integer }
+                            no_anggota: { type: string }
+                            nama: { type: string }
+                            nik: { type: string, description: NIK dimasking }
+                            nama_jenis: { type: string }
+                            nama_unit: { type: string, nullable: true }
+                            status_keanggotaan: { type: string }
+                            tanggal_masuk: { type: string, format: date }
+                      meta:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /anggota/{id}:
+    get:
+      tags: [Anggota]
+      summary: Lihat detail anggota
+      operationId: getAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Detail keanggotaan, individu, jabatan, dan dokumen
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        description: NIK dan nomor telepon dimasking; URL dokumen bertanda tangan.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Anggota]
+      summary: Perbarui data keanggotaan
+      operationId: updateAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                no_anggota: { type: string, maxLength: 50 }
+                id_jenis_anggota: { type: integer, minimum: 1 }
+                status_keanggotaan: { type: string, enum: [Aktif, Tidak Aktif, Calon, Keluar] }
+                tanggal_masuk: { type: string, format: date }
+                tanggal_keluar: { type: string, format: date, nullable: true }
+                id_unit_kerja: { type: integer, nullable: true }
+      responses:
+        '200':
+          description: Data anggota terbaru
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Nomor anggota duplikat atau masih memiliki jabatan aktif
+    delete:
+      tags: [Anggota]
+      summary: Keluarkan anggota secara soft delete
+      operationId: removeAnggota
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Keanggotaan ditutup dan menunggu ratifikasi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Anggota masih memiliki jabatan aktif
+
+  /anggota/{id}/riwayat:
+    get:
+      tags: [Anggota]
+      summary: Lihat audit dan keputusan anggota
+      operationId: getAnggotaRiwayat
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Riwayat aktivitas terbaru lebih dahulu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: { type: object }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /pengelola:
+    get:
+      tags: [Pengelola]
+      summary: Cari dan filter pengelola
+      operationId: listPengelola
+      security:
+        - BearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [Aktif, Nonaktif, Cuti, Resign] }
+        - in: query
+          name: id_unit_kerja
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Daftar pengelola dengan pagination
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id_karyawan: { type: integer }
+                            nip: { type: string }
+                            nama: { type: string }
+                            posisi_fungsional: { type: string }
+                            nama_unit: { type: string, nullable: true }
+                            status: { type: string }
+                            tanggal_masuk_kerja: { type: string, format: date }
+                      meta:
+                        type: object
+                        properties:
+                          page: { type: integer }
+                          limit: { type: integer }
+                          total: { type: integer }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Pengelola]
+      summary: Angkat individu sebagai pengelola
+      operationId: createPengelola
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id_individu, nip, posisi_fungsional, tanggal_masuk_kerja]
+              properties:
+                id_individu: { type: integer, minimum: 1 }
+                nip: { type: string, maxLength: 30 }
+                posisi_fungsional: { type: string, maxLength: 50 }
+                id_unit_kerja: { type: integer, nullable: true }
+                tanggal_masuk_kerja: { type: string, format: date }
+      responses:
+        '201':
+          description: Pengelola berhasil diangkat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Individu sudah menjadi pengelola atau NIP sudah digunakan
+
+  /pengelola/{id}:
+    get:
+      tags: [Pengelola]
+      summary: Lihat detail pengelola
+      operationId: getPengelola
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Detail pengelola dan data individu
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data: { type: object }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Pengelola]
+      summary: Perbarui posisi, unit, atau status pengelola
+      operationId: updatePengelola
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                posisi_fungsional: { type: string, maxLength: 50 }
+                id_unit_kerja: { type: integer, nullable: true }
+                status: { type: string, enum: [Aktif, Nonaktif, Cuti] }
+      responses:
+        '200':
+          description: Data pengelola terbaru
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Pengelola]
+      summary: Berhentikan pengelola secara soft delete
+      operationId: resignPengelola
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PendaftaranID'
+      responses:
+        '200':
+          description: Pengelola berstatus Resign
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 # =====================================================================
 # COMPONENTS
 # =====================================================================
@@ -551,6 +1480,15 @@ components:
         ```
         Authorization: Bearer <access_token>
         ```
+
+  parameters:
+    PendaftaranID:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: integer
+        minimum: 1
 
   # ===================================================================
   # SCHEMAS
@@ -811,6 +1749,213 @@ components:
             type: string
           example: ["081234567890"]
 
+    DokumenResponse:
+      type: object
+      properties:
+        id_dokumen:
+          type: integer
+          example: 1
+        jenis:
+          type: string
+          example: KTP
+        status:
+          type: string
+          example: Pending
+        status_aktif:
+          type: boolean
+          example: true
+        url_preview:
+          type: string
+          format: uri
+          example: https://minio.local/koperasi-docs/dokumen/1/2026/11/uuid.jpg?X-Amz-Algorithm=...
+        catatan_verifikasi:
+          type: string
+          nullable: true
+          example: Data sudah sesuai
+        tanggal_verifikasi:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-10-15T10:00:00Z"
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-10-15T09:00:00Z"
+
+    PendaftaranDraftResponse:
+      type: object
+      properties:
+        id_pendaftaran:
+          type: integer
+        no_pendaftaran:
+          type: string
+          example: REG-20261015-00001
+        status:
+          type: string
+          enum: [Draft]
+        id_jenis_anggota:
+          type: integer
+
+    PendaftaranListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendaftaranListItem'
+        meta:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+
+    PendaftaranListItem:
+      type: object
+      properties:
+        id_pendaftaran:
+          type: integer
+        no_pendaftaran:
+          type: string
+        nama_pendaftar:
+          type: string
+        email:
+          type: string
+          nullable: true
+        id_jenis_anggota:
+          type: integer
+        nama_jenis:
+          type: string
+        tanggal_submit:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          enum: [Draft, Submitted, In_Review, Approved, Rejected, Revision]
+
+    PendaftaranDetail:
+      allOf:
+        - $ref: '#/components/schemas/PendaftaranListItem'
+        - type: object
+          properties:
+            nik:
+              type: string
+              description: NIK yang sudah dimasking
+            tempat_lahir:
+              type: string
+              nullable: true
+            tanggal_lahir:
+              type: string
+              format: date
+              nullable: true
+            jenis_kelamin:
+              type: string
+              nullable: true
+            kota:
+              type: string
+              nullable: true
+            kecamatan:
+              type: string
+              nullable: true
+            desa:
+              type: string
+              nullable: true
+            rt_rw:
+              type: string
+              nullable: true
+            no_telepon:
+              type: string
+              description: Nomor telepon utama yang sudah dimasking
+            tanggal_verifikasi:
+              type: string
+              format: date-time
+              nullable: true
+            catatan_pengurus:
+              type: string
+              nullable: true
+            diverifikasi_oleh:
+              type: integer
+              nullable: true
+            dokumen:
+              type: array
+              items:
+                $ref: '#/components/schemas/PendaftaranDocument'
+
+    PendaftaranDocument:
+      type: object
+      properties:
+        id_dokumen:
+          type: integer
+        jenis:
+          type: string
+        nama_file:
+          type: string
+        ukuran_byte:
+          type: integer
+          format: int64
+        mime_type:
+          type: string
+        status:
+          type: string
+        url_preview:
+          type: string
+          format: uri
+
+    PendaftaranApprovalResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Pendaftaran disetujui
+        data:
+          type: object
+          properties:
+            id_anggota:
+              type: integer
+            no_anggota:
+              type: string
+            status_ratifikasi:
+              type: string
+              example: sementara
+            catatan:
+              type: string
+
+    PendaftaranAuditItem:
+      type: object
+      properties:
+        id_log:
+          type: integer
+          format: int64
+        id_user:
+          type: integer
+          nullable: true
+        aksi:
+          type: string
+        data_lama:
+          type: object
+          nullable: true
+        data_baru:
+          type: object
+          nullable: true
+        status:
+          type: string
+        keterangan:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
   # ===================================================================
   # RESPONSES (reusable)
   # ===================================================================
@@ -855,6 +2000,27 @@ components:
                 error:
                   code: INVALID_TOKEN
                   message: token tidak valid atau kadaluarsa
+
+    Forbidden:
+      description: Tidak memiliki akses ke resource
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Resource tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Conflict:
+      description: Konflik status atau resource sudah ada
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
 
     RateLimit:
       description: Terlalu banyak percobaan

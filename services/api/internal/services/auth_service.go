@@ -6,16 +6,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"time"
+	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"koperasi-api/internal/config"
 	"koperasi-api/internal/models"
 	"koperasi-api/internal/repositories"
 	"koperasi-api/pkg/hash"
-	"koperasi-api/pkg/mail"
 	"koperasi-api/pkg/jwt"
+	"koperasi-api/pkg/mail"
 
 	"github.com/redis/go-redis/v9"
 )
@@ -31,6 +32,7 @@ var (
 	ErrInvalidOldPassword = errors.New("invalid old password")
 	ErrSamePassword       = errors.New("new password same as old")
 )
+
 // AuthService — pusat logika autentikasi.
 type AuthService struct {
 	userRepo  *repositories.UserRepository
@@ -139,7 +141,6 @@ func (s *AuthService) VerifyEmail(ctx context.Context, rawToken string) (int, er
 	return t.IDUser, nil
 }
 
-
 // LoginInput — data untuk login.
 type LoginInput struct {
 	Identity string // email atau username
@@ -152,6 +153,7 @@ type LoginOutput struct {
 	RefreshToken string       `json:"refresh_token"`
 	User         *models.User `json:"user"`
 }
+
 // Login — verifikasi kredensial & generate JWT.
 func (s *AuthService) Login(ctx context.Context, in LoginInput) (*LoginOutput, error) {
 	// 1. Cari user by email/username
@@ -399,6 +401,13 @@ func (s *AuthService) ChangePassword(ctx context.Context, in ChangePasswordInput
 
 // revokeAllUserTokens — hapus semua jti aktif milik user dari Redis.
 func (s *AuthService) revokeAllUserTokens(ctx context.Context, userID int) {
+	if err := s.RevokeAllUserTokens(ctx, userID); err != nil {
+		log.Printf("[AUTH] revoke all user tokens failed for user %d: %v", userID, err)
+	}
+}
+
+// RevokeAllUserTokens invalidates all access and refresh JWTs issued for a user.
+func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int) error {
 	// Scan pola active_jti:* dan refresh_jti:* yang value-nya = userID
 	patterns := []string{"active_jti:*", "refresh_jti:*"}
 	for _, pattern := range patterns {
@@ -407,17 +416,28 @@ func (s *AuthService) revokeAllUserTokens(ctx context.Context, userID int) {
 			key := iter.Val()
 			val, err := s.rdb.Get(ctx, key).Result()
 			if err != nil {
-				continue
+				if errors.Is(err, redis.Nil) {
+					continue
+				}
+				return err
 			}
 			// Cek value = userID (dalam string)
 			if val == strconv.Itoa(userID) {
-				_ = s.rdb.Del(ctx, key).Err()
+				if err := s.rdb.Del(ctx, key).Err(); err != nil {
+					return err
+				}
 				// Tandai revoked untuk access token
 				if strings.HasPrefix(key, "active_jti:") {
 					jti := strings.TrimPrefix(key, "active_jti:")
-					_ = s.rdb.Set(ctx, "revoked_jti:"+jti, 1, s.cfg.JWTAccessTTL).Err()
+					if err := s.rdb.Set(ctx, "revoked_jti:"+jti, 1, s.cfg.JWTAccessTTL).Err(); err != nil {
+						return err
+					}
 				}
 			}
 		}
+		if err := iter.Err(); err != nil {
+			return err
+		}
 	}
+	return nil
 }

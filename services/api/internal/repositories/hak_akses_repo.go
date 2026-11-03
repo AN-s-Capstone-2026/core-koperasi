@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,14 +24,91 @@ type PermissionFullDTO struct {
 }
 
 type HakAksesJabatanDTO struct {
-	IDKoperasi     int    `json:"id_koperasi"`
-	IDJabatan      int    `json:"id_jabatan"`
-	NamaJabatan    string `json:"nama_jabatan"`
-	KodePermission string `json:"kode_permission"`
-	Modul          string `json:"modul"`
-	Aksi           string `json:"aksi"`
-	Deskripsi      string `json:"deskripsi"`
+	IDKoperasi        int    `json:"id_koperasi"`
+	IDJabatan         int    `json:"id_jabatan"`
+	NamaJabatan       string `json:"nama_jabatan"`
+	KodePermission    string `json:"kode_permission"`
+	Modul             string `json:"modul"`
+	Aksi              string `json:"aksi"`
+	Deskripsi         string `json:"deskripsi"`
 	TanggalDitetapkan string `json:"tanggal_ditetapkan"`
+}
+
+type HakAksesPengelolaDTO struct {
+	IDKaryawan        int    `json:"id_karyawan"`
+	NIP               string `json:"nip"`
+	Nama              string `json:"nama"`
+	KodePermission    string `json:"kode_permission"`
+	Modul             string `json:"modul"`
+	Aksi              string `json:"aksi"`
+	Deskripsi         string `json:"deskripsi"`
+	TanggalDitetapkan string `json:"tanggal_ditetapkan"`
+}
+
+func (r *HakAksesRepository) ListPengelolaPermission(ctx context.Context, idKaryawan int) ([]HakAksesPengelolaDTO, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT p.id_karyawan, p.nip, TRIM(CONCAT_WS(' ', i.nama_depan, i.nama_belakang)),
+		       h.kode_permission, pm.modul, pm.aksi, pm.deskripsi,
+		       TO_CHAR(h.tanggal_ditetapkan, 'YYYY-MM-DD')
+		FROM hak_akses_pengelola h
+		JOIN pengelola p ON p.id_karyawan=h.id_karyawan
+		JOIN individu i ON i.id_individu=p.id_individu
+		JOIN permission pm ON pm.kode_permission=h.kode_permission
+		WHERE ($1=0 OR h.id_karyawan=$1)
+		ORDER BY p.id_karyawan, pm.modul, pm.aksi`, idKaryawan)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]HakAksesPengelolaDTO, 0)
+	for rows.Next() {
+		var item HakAksesPengelolaDTO
+		if err := rows.Scan(&item.IDKaryawan, &item.NIP, &item.Nama, &item.KodePermission,
+			&item.Modul, &item.Aksi, &item.Deskripsi, &item.TanggalDitetapkan); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
+func (r *HakAksesRepository) ActivePengelolaExists(ctx context.Context, idKaryawan int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pengelola WHERE id_karyawan=$1 AND status='Aktif')`, idKaryawan).Scan(&exists)
+	return exists, err
+}
+
+func (r *HakAksesRepository) UserIDByPengelola(ctx context.Context, idKaryawan int) (int, error) {
+	var userID int
+	err := r.db.QueryRow(ctx, `
+		SELECT u.id_user FROM pengelola p
+		JOIN users u ON u.id_individu=p.id_individu
+		WHERE p.id_karyawan=$1 LIMIT 1`, idKaryawan).Scan(&userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return userID, err
+}
+
+func (r *HakAksesRepository) HasPengelolaPermission(ctx context.Context, idKaryawan int, code string) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM hak_akses_pengelola WHERE id_karyawan=$1 AND kode_permission=$2)`, idKaryawan, code).Scan(&exists)
+	return exists, err
+}
+
+func (r *HakAksesRepository) AssignPengelolaPermission(ctx context.Context, idKaryawan, userID int, code string) error {
+	_, err := r.db.Exec(ctx, `
+		INSERT INTO hak_akses_pengelola (id_karyawan, kode_permission, ditetapkan_oleh, tanggal_ditetapkan)
+		VALUES ($1,$2,$3,CURRENT_DATE)`, idKaryawan, code, userID)
+	return err
+}
+
+func (r *HakAksesRepository) RevokePengelolaPermission(ctx context.Context, idKaryawan int, code string) (bool, error) {
+	tag, err := r.db.Exec(ctx, `DELETE FROM hak_akses_pengelola WHERE id_karyawan=$1 AND kode_permission=$2`, idKaryawan, code)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // ============================================================

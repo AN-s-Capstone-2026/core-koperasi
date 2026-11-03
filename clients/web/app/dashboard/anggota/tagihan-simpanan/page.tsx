@@ -19,7 +19,10 @@ export default function DashboardAnggotaTagihanSimpananPage() {
       title="Tagihan & Simpanan"
       subtitle="Pantau tagihan simpanan wajib/pokok dan saldo simpanan sukarela Anda"
     >
-      <TagihanSimpananView />
+      <TagihanSimpananView
+        idKoperasi={session.user?.id_koperasi ?? null}
+        idAnggota={session.user?.id_anggota ?? null}
+      />
     </AnggotaShell>
   );
 }

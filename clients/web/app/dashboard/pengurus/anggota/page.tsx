@@ -10,6 +10,7 @@ import {
   FullPageSpinner,
   InlineSpinner,
   KeanggotaanBadge,
+  PengurusBadge,
 } from "../_components/PengurusStates";
 import { usePengurusSession } from "../_hooks/usePengurusSession";
 import { formatTanggal } from "../_utils/format";
@@ -74,10 +75,10 @@ export default function DaftarAnggotaPage() {
       const token = localStorage.getItem("access_token");
       if (!token) return;
 
-      const hasil = await fetchOpsiJenisAnggota(token, idKoperasi);
-      if (batal || !hasil.success) return;
+      const jenis = await fetchOpsiJenisAnggota(token, idKoperasi);
+      if (batal || !jenis.success) return;
 
-      setOpsiJenis(hasil.data ?? []);
+      setOpsiJenis(jenis.data ?? []);
     })();
 
     return () => {
@@ -342,7 +343,6 @@ export default function DaftarAnggotaPage() {
                       "No. Anggota",
                       "Nama",
                       "Jenis",
-                      "Unit Kerja",
                       "Status",
                       "Tanggal Masuk",
                       "",
@@ -366,18 +366,24 @@ export default function DaftarAnggotaPage() {
                         {item.no_anggota}
                       </td>
                       <td className="px-6 py-4">
-                        <p className="text-xs font-medium text-slate-900">
-                          {item.nama}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="text-xs font-medium text-slate-900">
+                            {item.nama}
+                          </p>
+                          {item.status_pengurus === true && (
+                            <PengurusBadge
+                              jabatan={(item.jabatan_aktif ?? []).map(
+                                (j) => j.nama_jabatan,
+                              )}
+                            />
+                          )}
+                        </div>
                         <p className="text-[11px] font-mono text-slate-500">
                           {item.nik ?? "—"}
                         </p>
                       </td>
                       <td className="px-6 py-4 text-xs text-slate-600 whitespace-nowrap">
                         {item.nama_jenis}
-                      </td>
-                      <td className="px-6 py-4 text-xs text-slate-600 whitespace-nowrap">
-                        {item.nama_unit ?? "—"}
                       </td>
                       <td className="px-6 py-4">
                         <KeanggotaanBadge status={item.status_keanggotaan} />
@@ -386,12 +392,14 @@ export default function DaftarAnggotaPage() {
                         {formatTanggal(item.tanggal_masuk)}
                       </td>
                       <td className="px-6 py-4 text-right">
-                        <Link
-                          href={`/dashboard/pengurus/anggota/${item.id_anggota}`}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
-                        >
-                          Detail
-                        </Link>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <Link
+                            href={`/dashboard/pengurus/anggota/${item.id_anggota}`}
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            Detail
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}

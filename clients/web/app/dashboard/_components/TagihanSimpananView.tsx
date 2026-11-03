@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  fetchSimpananSukarelaMock,
-  fetchTagihanAnggotaMock,
+  DUMMY_DATA_DASHBOARD_ANGGOTA,
+  fetchDataDashboardAnggota,
   formatRupiah,
   formatTanggalIndo,
+  type DataDashboardAnggota,
+  type GalatDataAnggota,
 } from "@/lib/tagihan-simpanan";
 import type {
   DataSimpananSukarelaAnggota,
@@ -17,8 +19,95 @@ import type {
 
 type ActiveTab = "tagihan" | "simpanan-sukarela";
 type FilterStatusTagihan = "Semua" | "Belum Lunas" | "Lunas";
-type FilterJenisTransaksi = "Semua" | "Setor" | "Tarik";
 
+/**
+ * Perilaku dialog bersama untuk dua modal detail di halaman ini.
+ *
+ * Menangani Esc untuk menutup, mengunci fokus di dalam panel, dan
+ * mengembalikan fokus ke elemen pemicu saat ditutup. Karena aturan lint
+ * melarang ref melintasi batas hook, ref dibuat di dalam komponen ini dan
+ * diteruskan sebagai prop ke `DialogDetail`.
+ */
+function DialogDetail({
+  judulId,
+  labelTutup,
+  onTutup,
+  children,
+}: {
+  judulId: string;
+  labelTutup: string;
+  onTutup: () => void;
+  children: ReactNode;
+}) {
+  const panelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    const fokusAwal = panel?.querySelector<HTMLElement>("[data-autofocus]");
+    (fokusAwal ?? panel)?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onTutup();
+        return;
+      }
+      if (event.key !== "Tab" || !panel) return;
+
+      const fokusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+      if (fokusable.length === 0) return;
+
+      const pertama = fokusable[0];
+      const terakhir = fokusable[fokusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === pertama) {
+        event.preventDefault();
+        terakhir.focus();
+      } else if (!event.shiftKey && document.activeElement === terakhir) {
+        event.preventDefault();
+        pertama.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onTutup]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto"
+      onClick={onTutup}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={judulId}
+        tabIndex={-1}
+        className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xl space-y-5 my-8 outline-none"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
+          {children}
+          <button
+            type="button"
+            data-autofocus
+            onClick={onTutup}
+            className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+            aria-label={labelTutup}
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 function badgeStatusTagihan(status: StatusTagihan) {
   switch (status) {
     case "Lunas":
@@ -47,22 +136,32 @@ function dotStatusTagihan(status: StatusTagihan) {
   }
 }
 
-export default function TagihanSimpananView() {
+export default function TagihanSimpananView({
+  idKoperasi,
+  idAnggota,
+}: {
+  /** Identitas sesi; `null` membuat halaman memakai data contoh, bukan menebak. */
+  idKoperasi: number | null;
+  idAnggota: number | null;
+}) {
   const [activeTab, setActiveTab] = useState<ActiveTab>("tagihan");
-  const [simulasiKosong, setSimulasiKosong] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [galat, setGalat] = useState<GalatDataAnggota | null>(null);
+  /** Naikkan untuk memuat ulang dari server. */
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // State data dari Mock API
-  const [dataTagihan, setDataTagihan] =
-    useState<RingkasanTagihanAnggota | null>(null);
-  const [dataSimpanan, setDataSimpanan] =
-    useState<DataSimpananSukarelaAnggota | null>(null);
+  // Data dari S8 + S10 (fallback DUMMY_* bila gagal)
+  const [dataDashboard, setDataDashboard] =
+    useState<DataDashboardAnggota | null>(null);
+
+  const dataTagihan: RingkasanTagihanAnggota | null =
+    dataDashboard?.ringkasan ?? null;
+  const dataSimpanan: DataSimpananSukarelaAnggota | null =
+    dataDashboard?.simpanan_sukarela ?? null;
 
   // Filter state
   const [filterTagihan, setFilterTagihan] =
     useState<FilterStatusTagihan>("Semua");
-  const [filterTransaksi, setFilterTransaksi] =
-    useState<FilterJenisTransaksi>("Semua");
 
   // Modal detail state
   const [selectedTagihan, setSelectedTagihan] =
@@ -71,23 +170,41 @@ export default function TagihanSimpananView() {
     useState<TransaksiSimpananSukarela | null>(null);
 
   useEffect(() => {
-    let mounted = true;
-    setLoading(true);
+    let batal = false;
 
-    Promise.all([
-      fetchTagihanAnggotaMock(simulasiKosong),
-      fetchSimpananSukarelaMock(simulasiKosong),
-    ]).then(([resTagihan, resSimpanan]) => {
-      if (!mounted) return;
-      setDataTagihan(resTagihan);
-      setDataSimpanan(resSimpanan);
+    const identitasKurang =
+      idKoperasi === null || idAnggota === null;
+    const token = localStorage.getItem("access_token");
+    const kodeGalat = identitasKurang
+      ? "IDENTITAS_TIDAK_LENGKAP"
+      : "UNAUTHORIZED";
+
+    void (async () => {
+      const hasil = !identitasKurang && token
+        ? await fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
+        : {
+            success: false,
+            data: DUMMY_DATA_DASHBOARD_ANGGOTA,
+            error: {
+              code: kodeGalat,
+              message:
+                identitasKurang
+                  ? "Identitas keanggotaan belum tersedia pada sesi ini. Data yang tampil adalah contoh."
+                  : "Sesi berakhir. Silakan login ulang untuk melihat data terbaru.",
+            },
+          };
+
+      if (batal) return;
+
+      setDataDashboard(hasil.data);
+      setGalat(hasil.success ? null : hasil.error);
       setLoading(false);
-    });
+    })();
 
     return () => {
-      mounted = false;
+      batal = true;
     };
-  }, [simulasiKosong]);
+  }, [idKoperasi, idAnggota, reloadKey]);
 
   const daftarTagihanTersaring =
     dataTagihan?.daftar_tagihan.filter((item) => {
@@ -96,63 +213,47 @@ export default function TagihanSimpananView() {
       return true;
     }) ?? [];
 
-  const daftarTransaksiTersaring =
-    dataSimpanan?.riwayat.filter((trx) => {
-      if (filterTransaksi === "Setor") return trx.jenis === "Setor";
-      if (filterTransaksi === "Tarik") return trx.jenis === "Tarik";
-      return true;
-    }) ?? [];
+  // Penarikan ditunda (Q4): seluruh riwayat adalah setoran.
+  const daftarTransaksi = dataSimpanan?.riwayat ?? [];
 
   return (
     <div className="space-y-6">
-      {/* Header & Disclaimer Mock Data + Simulasi Empty State */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs">
-        <div className="flex items-center gap-2.5 text-xs text-slate-600">
-          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 font-semibold">
-            ℹ
-          </span>
-          <div>
-            <span className="font-semibold text-slate-800">
-              Data Simulasi (Mock API)
+      {/* Pemberitahuan bila data tidak berasal dari koperasi */}
+      {galat && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5 text-xs">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 font-semibold text-amber-900"
+            >
+              !
             </span>
-            <span className="hidden sm:inline text-slate-400 mx-1.5">•</span>
-            <span className="block sm:inline text-slate-500">
-              Menampilkan alur Tagihan & Simpanan Sukarela sesuai rancangan fitur anggota.
-            </span>
+            <div>
+              <span className="font-semibold text-slate-800">
+                Data belum dapat dimuat
+              </span>
+              <span className="mx-1.5 hidden text-slate-400 sm:inline">•</span>
+              <span className="block text-slate-600 sm:inline">
+                {galat.message}
+              </span>
+            </div>
           </div>
-        </div>
 
-        {/* Toggle untuk mengetes kondisi "Ada Data" vs "Tidak Ada Data" sesuai Flowchart */}
-        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
-          <span className="text-[11px] font-medium text-slate-500">
-            Skenario Data:
-          </span>
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-            <button
-              type="button"
-              onClick={() => setSimulasiKosong(false)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
-                !simulasiKosong
-                  ? "bg-slate-900 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Ada Data
-            </button>
-            <button
-              type="button"
-              onClick={() => setSimulasiKosong(true)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
-                simulasiKosong
-                  ? "bg-slate-900 text-white shadow-2xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Kosong (Empty State)
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setReloadKey((kunci) => kunci + 1);
+            }}
+            className="self-start rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-medium text-amber-900 transition hover:bg-amber-100 sm:self-auto"
+          >
+            Coba lagi
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Navigasi 2 Tab Utama: "Tagihan" & "Simpanan Sukarela" */}
       <div className="border-b border-slate-200">
@@ -160,7 +261,8 @@ export default function TagihanSimpananView() {
           <button
             type="button"
             onClick={() => setActiveTab("tagihan")}
-            className={`group inline-flex items-center gap-2 border-b-2 py-3.5 px-1 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+            aria-current={activeTab === "tagihan" ? "page" : undefined}
+            className={`group inline-flex items-center gap-2 border-b-2 py-3.5 px-1 text-xs sm:text-sm font-semibold transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${
               activeTab === "tagihan"
                 ? "border-slate-900 text-slate-900"
                 : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
@@ -183,7 +285,8 @@ export default function TagihanSimpananView() {
           <button
             type="button"
             onClick={() => setActiveTab("simpanan-sukarela")}
-            className={`group inline-flex items-center gap-2 border-b-2 py-3.5 px-1 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+            aria-current={activeTab === "simpanan-sukarela" ? "page" : undefined}
+            className={`group inline-flex items-center gap-2 border-b-2 py-3.5 px-1 text-xs sm:text-sm font-semibold transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 ${
               activeTab === "simpanan-sukarela"
                 ? "border-slate-900 text-slate-900"
                 : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
@@ -207,7 +310,11 @@ export default function TagihanSimpananView() {
 
       {/* Loading Indicator */}
       {loading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center space-y-3 shadow-xs">
+        <div
+          role="status"
+          aria-busy="true"
+          className="rounded-xl border border-slate-200 bg-white p-12 text-center space-y-3 shadow-xs"
+        >
           <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent mx-auto" />
           <p className="text-xs text-slate-500">
             Memuat data {activeTab === "tagihan" ? "tagihan" : "simpanan sukarela"}...
@@ -236,10 +343,14 @@ export default function TagihanSimpananView() {
               </svg>
             </div>
             <h3 className="text-base font-semibold text-slate-900">
-              Tidak ada tagihan
+              {dataTagihan && dataTagihan.konfigurasi_terisi
+                ? "Tidak ada tagihan"
+                : "Nominal simpanan belum diatur"}
             </h3>
             <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-              Saat ini Anda tidak memiliki tagihan simpanan pokok maupun simpanan wajib yang perlu dibayarkan.
+              {dataTagihan && dataTagihan.konfigurasi_terisi
+                ? "Saat ini Anda tidak memiliki tagihan simpanan pokok maupun simpanan wajib yang perlu dibayarkan."
+                : "Pengurus koperasi belum menetapkan nominal simpanan pokok/wajib. Tagihan akan muncul otomatis setelah nominal diatur."}
             </p>
           </div>
         ) : (
@@ -330,14 +441,19 @@ export default function TagihanSimpananView() {
                 </div>
 
                 {/* Filter Status Tagihan */}
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 self-start sm:self-auto">
+                <div
+                  role="group"
+                  aria-label="Filter status tagihan"
+                  className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 self-start sm:self-auto"
+                >
                   {(["Semua", "Belum Lunas", "Lunas"] as FilterStatusTagihan[]).map(
                     (opsi) => (
                       <button
                         key={opsi}
                         type="button"
                         onClick={() => setFilterTagihan(opsi)}
-                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                        aria-pressed={filterTagihan === opsi}
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 ${
                           filterTagihan === opsi
                             ? "bg-white text-slate-900 shadow-2xs border border-slate-200/80"
                             : "text-slate-600 hover:text-slate-900"
@@ -371,13 +487,16 @@ export default function TagihanSimpananView() {
                       {daftarTagihanTersaring.map((item) => (
                         <tr
                           key={item.id_tagihan}
-                          onClick={() => setSelectedTagihan(item)}
-                          className="group hover:bg-slate-50/90 transition cursor-pointer"
+                          className="group hover:bg-slate-50/90 transition"
                         >
                           <td className="py-4 px-5">
-                            <p className="font-semibold text-slate-900 group-hover:text-slate-950">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTagihan(item)}
+                              className="text-left font-semibold text-slate-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded"
+                            >
                               {item.jenis_simpanan}
-                            </p>
+                            </button>
                             <p className="text-[11px] font-mono text-slate-400 mt-0.5">
                               {item.no_tagihan}
                             </p>
@@ -413,12 +532,15 @@ export default function TagihanSimpananView() {
                             </span>
                           </td>
                           <td className="py-4 px-5 text-right">
-                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 group-hover:text-slate-900">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTagihan(item)}
+                              aria-label={`Lihat detail tagihan ${item.jenis_simpanan} periode ${item.periode}`}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded px-1 py-0.5"
+                            >
                               Detail
-                              <span className="transition-transform group-hover:translate-x-0.5">
-                                →
-                              </span>
-                            </span>
+                              <span aria-hidden="true">→</span>
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -482,10 +604,10 @@ export default function TagihanSimpananView() {
 
                   <div className="sm:text-right">
                     <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                      No. Rekening Simpanan
+                      No. Anggota
                     </p>
                     <p className="text-sm font-mono font-semibold text-slate-100 mt-0.5">
-                      {dataSimpanan.no_rekening_simpanan}
+                      {dataSimpanan.no_anggota}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-2">
                       Diperbarui: {formatTanggalIndo(dataSimpanan.terakhir_diperbarui)}
@@ -504,15 +626,15 @@ export default function TagihanSimpananView() {
                   </div>
                   <div className="rounded-xl bg-white/5 border border-white/10 p-3.5">
                     <p className="text-[11px] text-slate-400">
-                      Total Akumulasi Penarikan
+                      Setoran Tercatat
                     </p>
-                    <p className="text-sm sm:text-base font-semibold text-rose-300 mt-0.5">
-                      - {formatRupiah(dataSimpanan.total_penarikan)}
+                    <p className="text-sm sm:text-base font-semibold text-slate-100 mt-0.5">
+                      {dataSimpanan.riwayat.length} transaksi
                     </p>
                   </div>
                   <div className="rounded-xl bg-white/5 border border-white/10 p-3.5 flex flex-col justify-center">
                     <p className="text-[11px] text-slate-300 font-medium">
-                      Setor & Tarik Simpanan
+                      Setoran Simpanan
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
                       Dilayani langsung melalui Bendahara Koperasi
@@ -527,37 +649,17 @@ export default function TagihanSimpananView() {
               <div className="p-5 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm sm:text-base font-semibold text-slate-900">
-                    Riwayat Transaksi Simpanan Sukarela
+                    Riwayat Setoran Simpanan Sukarela
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Klik pada salah satu baris transaksi untuk melihat bukti dan rincian mutasi.
                   </p>
                 </div>
-
-                {/* Filter Jenis Transaksi */}
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 self-start sm:self-auto">
-                  {(["Semua", "Setor", "Tarik"] as FilterJenisTransaksi[]).map(
-                    (opsi) => (
-                      <button
-                        key={opsi}
-                        type="button"
-                        onClick={() => setFilterTransaksi(opsi)}
-                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                          filterTransaksi === opsi
-                            ? "bg-white text-slate-900 shadow-2xs border border-slate-200/80"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        {opsi}
-                      </button>
-                    ),
-                  )}
-                </div>
               </div>
 
-              {daftarTransaksiTersaring.length === 0 ? (
+              {daftarTransaksi.length === 0 ? (
                 <div className="p-10 text-center text-xs text-slate-500">
-                  Tidak ada riwayat transaksi untuk filter &ldquo;{filterTransaksi}&rdquo;.
+                  Belum ada setoran simpanan sukarela yang tercatat.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -565,7 +667,7 @@ export default function TagihanSimpananView() {
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                         <th className="py-3.5 px-5">Tanggal</th>
-                        <th className="py-3.5 px-4">Setor / Tarik</th>
+                        <th className="py-3.5 px-4">Jenis</th>
                         <th className="py-3.5 px-4">Jumlah</th>
                         <th className="py-3.5 px-4">Saldo</th>
                         <th className="py-3.5 px-4">Status</th>
@@ -573,40 +675,32 @@ export default function TagihanSimpananView() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-xs sm:text-sm">
-                      {daftarTransaksiTersaring.map((trx) => {
-                        const isSetor = trx.jenis === "Setor";
+                      {daftarTransaksi.map((trx) => {
                         return (
                           <tr
                             key={trx.id_transaksi}
-                            onClick={() => setSelectedTransaksi(trx)}
-                            className="group hover:bg-slate-50/90 transition cursor-pointer"
+                            className="group hover:bg-slate-50/90 transition"
                           >
                             <td className="py-4 px-5">
-                              <p className="font-semibold text-slate-900">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTransaksi(trx)}
+                                className="text-left font-semibold text-slate-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded"
+                              >
                                 {formatTanggalIndo(trx.tanggal)}
-                              </p>
+                              </button>
                               <p className="text-[11px] text-slate-400 mt-0.5">
-                                {trx.waktu} • {trx.no_referensi}
+                                {trx.no_referensi}
                               </p>
                             </td>
                             <td className="py-4 px-4">
-                              <span
-                                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold ${
-                                  isSetor
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    : "bg-rose-50 text-rose-700 border border-rose-200"
-                                }`}
-                              >
-                                <span>{isSetor ? "↑" : "↓"}</span>
-                                <span>{trx.jenis}</span>
+                              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                <span aria-hidden="true">↑</span>
+                                <span>Setor</span>
                               </span>
                             </td>
-                            <td
-                              className={`py-4 px-4 font-semibold ${
-                                isSetor ? "text-emerald-700" : "text-rose-700"
-                              }`}
-                            >
-                              {isSetor ? "+" : "-"} {formatRupiah(trx.jumlah)}
+                            <td className="py-4 px-4 font-semibold text-emerald-700">
+                              + {formatRupiah(trx.jumlah)}
                             </td>
                             <td className="py-4 px-4 font-semibold text-slate-900">
                               {formatRupiah(trx.saldo)}
@@ -618,12 +712,15 @@ export default function TagihanSimpananView() {
                               </span>
                             </td>
                             <td className="py-4 px-5 text-right">
-                              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 group-hover:text-slate-900">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTransaksi(trx)}
+                                aria-label={`Lihat detail setoran tanggal ${formatTanggalIndo(trx.tanggal)}`}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 rounded px-1 py-0.5"
+                              >
                                 Detail
-                                <span className="transition-transform group-hover:translate-x-0.5">
-                                  →
-                                </span>
-                              </span>
+                                <span aria-hidden="true">→</span>
+                              </button>
                             </td>
                           </tr>
                         );
@@ -641,33 +738,22 @@ export default function TagihanSimpananView() {
        * MODAL DETAIL TAGIHAN (Saat salah satu baris tagihan diklik)
        * ============================================================== */}
       {selectedTagihan && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto"
-          onClick={() => setSelectedTagihan(null)}
+        <DialogDetail
+          judulId="judul-detail-tagihan-anggota"
+          labelTutup="Tutup modal"
+          onTutup={() => setSelectedTagihan(null)}
         >
-          <div
-            className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xl space-y-5 my-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal */}
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                  Detail Tagihan • {selectedTagihan.no_tagihan}
-                </p>
-                <h3 className="text-lg font-semibold text-slate-900 mt-0.5">
-                  {selectedTagihan.jenis_simpanan} — {selectedTagihan.periode}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTagihan(null)}
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition cursor-pointer"
-                aria-label="Tutup modal"
-              >
-                ✕
-              </button>
-            </div>
+          <div>
+            <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+              Detail Tagihan • {selectedTagihan.no_tagihan}
+            </p>
+            <h3
+              id="judul-detail-tagihan-anggota"
+              className="text-lg font-semibold text-slate-900 mt-0.5"
+            >
+              {selectedTagihan.jenis_simpanan} — {selectedTagihan.periode}
+            </h3>
+          </div>
 
             {/* Status & Jatuh Tempo */}
             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
@@ -792,7 +878,12 @@ export default function TagihanSimpananView() {
                 {selectedTagihan.info_pembayaran}
               </p>
               <p className="text-[11px] text-amber-700 pt-1">
-                Petugas Penerima: <strong>Bendahara Koperasi (Ir. Budi Wicaksono)</strong> • Jam Layanan: Senin–Jumat (08.00 – 16.00 WIB).
+                Sampaikan Nomor Tagihan{" "}
+                <strong className="font-mono">
+                  {selectedTagihan.no_tagihan}
+                </strong>{" "}
+                kepada petugas penerima agar pembayaran tercatat pada tagihan
+                yang benar.
               </p>
             </div>
 
@@ -806,65 +897,38 @@ export default function TagihanSimpananView() {
                 Tutup Detail
               </button>
             </div>
-          </div>
-        </div>
+        </DialogDetail>
       )}
 
       {/* ==============================================================
        * MODAL DETAIL TRANSAKSI SIMPANAN SUKARELA (Saat transaksi diklik)
        * ============================================================== */}
       {selectedTransaksi && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto"
-          onClick={() => setSelectedTransaksi(null)}
+        <DialogDetail
+          judulId="judul-detail-transaksi-anggota"
+          labelTutup="Tutup modal"
+          onTutup={() => setSelectedTransaksi(null)}
         >
-          <div
-            className="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 sm:p-7 shadow-xl space-y-5 my-8"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal */}
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-                  Detail Transaksi • {selectedTransaksi.no_referensi}
-                </p>
-                <h3 className="text-lg font-semibold text-slate-900 mt-0.5">
-                  {selectedTransaksi.jenis === "Setor"
-                    ? "Setoran Simpanan Sukarela"
-                    : "Penarikan Simpanan Sukarela"}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTransaksi(null)}
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition cursor-pointer"
-                aria-label="Tutup modal"
-              >
-                ✕
-              </button>
-            </div>
+          <div>
+            <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+              Detail Transaksi • {selectedTransaksi.no_referensi}
+            </p>
+            <h3
+              id="judul-detail-transaksi-anggota"
+              className="text-lg font-semibold text-slate-900 mt-0.5"
+            >
+              Setoran Simpanan Sukarela
+            </h3>
+          </div>
 
             {/* Nominal Utama & Status */}
-            <div
-              className={`rounded-xl border p-4 flex items-center justify-between ${
-                selectedTransaksi.jenis === "Setor"
-                  ? "border-emerald-200 bg-emerald-50/60"
-                  : "border-rose-200 bg-rose-50/60"
-              }`}
-            >
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-slate-600">
-                  Nominal {selectedTransaksi.jenis}
+                  Nominal Setoran
                 </p>
-                <p
-                  className={`text-2xl font-bold mt-0.5 ${
-                    selectedTransaksi.jenis === "Setor"
-                      ? "text-emerald-800"
-                      : "text-rose-800"
-                  }`}
-                >
-                  {selectedTransaksi.jenis === "Setor" ? "+" : "-"}{" "}
-                  {formatRupiah(selectedTransaksi.jumlah)}
+                <p className="text-2xl font-bold mt-0.5 text-emerald-800">
+                  + {formatRupiah(selectedTransaksi.jumlah)}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800 shadow-2xs">
@@ -902,10 +966,9 @@ export default function TagihanSimpananView() {
                 </span>
               </div>
               <div className="flex justify-between py-2.5 px-4">
-                <span className="text-slate-500">Tanggal & Waktu</span>
+                <span className="text-slate-500">Tanggal</span>
                 <span className="font-medium text-slate-800">
-                  {formatTanggalIndo(selectedTransaksi.tanggal)},{" "}
-                  {selectedTransaksi.waktu}
+                  {formatTanggalIndo(selectedTransaksi.tanggal)}
                 </span>
               </div>
               <div className="flex justify-between py-2.5 px-4">
@@ -938,8 +1001,7 @@ export default function TagihanSimpananView() {
                 Tutup Detail
               </button>
             </div>
-          </div>
-        </div>
+        </DialogDetail>
       )}
     </div>
   );

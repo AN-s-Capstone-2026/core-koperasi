@@ -25,15 +25,15 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
-    id: "pengaturan",
-    label: "Pengaturan Pendaftaran",
-    href: "/dashboard/pengurus/pendaftaran/pengaturan",
-    badge: null,
-  },
-  {
     id: "anggota",
     label: "Buku Anggota",
     href: "/dashboard/pengurus/anggota",
+    badge: null,
+  },
+  {
+    id: "simpanan",
+    label: "Simpanan & Tagihan",
+    href: "/dashboard/pengurus/simpanan",
     badge: null,
   },
   {

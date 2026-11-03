@@ -16,7 +16,13 @@ export type StatusHidup = "Hidup" | "Meninggal";
  * Daftar anggota
  * ============================================================ */
 
-export interface AnggotaRingkas {
+/** Jabatan aktif yang ringkas — cukup untuk badge daftar anggota. */
+export interface JabatanAktifRingkas {
+  id_jabatan: number;
+  nama_jabatan: string;
+  /** Terisi pada respons #21: tanggal jabatan diakhiri otomatis. */
+  periode_selesai?: string | null;
+}export interface AnggotaRingkas {
   id_anggota: number;
   no_anggota: string;
   nama: string;
@@ -26,6 +32,16 @@ export interface AnggotaRingkas {
   nama_unit: string | null;
   status_keanggotaan: StatusKeanggotaan;
   tanggal_masuk: string;
+  /**
+   * `true` bila anggota memegang jabatan aktif **non-pengawas**.
+   *
+   * Opsional karena kontrak #9 versi lama belum mengirimnya: UI hanya
+   * menampilkan badge bila backend benar-benar menyatakan `true`, bukan
+   * menebak dari jabatan di halaman detail.
+   */
+  status_pengurus?: boolean;
+  /** Jabatan aktif non-pengawas; tidak ada pengawas di daftar ini. */
+  jabatan_aktif?: JabatanAktifRingkas[];
 }
 
 export interface MetaPagination {
@@ -104,11 +120,25 @@ export interface AnggotaDetail {
   nama_jenis: string;
   id_unit_kerja: number | null;
   nama_unit: string | null;
+  /**
+   * Formulir pendaftaran asal anggota — belum dikirim kontrak endpoint #10.
+   * Bila backend menyertakannya, halaman detail memakainya langsung untuk
+   * mengambil identitas mentah; bila tidak, relasi dicari lewat pencocokan.
+   */
+  id_pendaftaran?: number | null;
   /** `false` bila user tidak berwenang mengubah data anggota. */
   dapat_mengubah?: boolean;
   individu: AnggotaIndividu;
   jabatan: JabatanAnggota[];
   berkas: BerkasAnggota[];
+  /**
+   * Peran anggota — lihat `docs/api/05` §D.
+   *
+   * Berbeda dari `jabatan`: peran maksimal satu per anggota, sedangkan jabatan
+   * bisa banyak. `null`/tidak dikirim = anggota belum memegang peran apa pun,
+   * dan pada kasus itu UI tidak menampilkan dropdown peran sebagai terisi.
+   */
+  peran?: PeranAnggota | null;
 }
 
 export type AnggotaDetailApiResponse =
@@ -134,6 +164,63 @@ export interface OpsiJabatan {
   nama_jabatan: string;
   tingkat?: number;
 }
+
+/* ============================================================
+ * Peran anggota (docs/api/05 §D)
+ * ============================================================ */
+
+/**
+ * Peran anggota — berbeda dari `JabatanAnggota`.
+ *
+ * Peran maksimal satu per anggota dan menentukan hak akses; jabatan adalah
+ * sebutan fungsional di dalam peran `Pengurus` dan bisa banyak periode.
+ */
+export interface PeranAnggota {
+  id_peran: number;
+  nama_peran: string;
+  /** `YYYY-MM-DD`. */
+  periode_mulai: string;
+  /** `null` selama peran masih dipegang. */
+  periode_selesai: string | null;
+  status: string;
+  no_sk?: string | null;
+  tanggal_sk?: string | null;
+}
+
+export interface OpsiPeran {
+  id_peran: number;
+  nama_peran: string;
+  urutan?: number;
+}
+
+export type OpsiPeranApiResponse =
+  | (ApiSuccessResponse<OpsiPeran[]> & { data: OpsiPeran[] })
+  | ApiErrorResponse;
+
+/** Body `PUT /koperasi/:id/anggota/:idAnggota/peran`. */
+export interface GantiPeranPayload {
+  /** `null` = lepas peran tanpa pengganti. */
+  id_peran: number | null;
+  periode_mulai: string;
+  no_sk?: string;
+  tanggal_sk?: string;
+  catatan?: string | null;
+}
+
+/** Hasil pergantian peran; `berubah: false` = peran sudah sama, tidak ada efek. */
+export interface HasilGantiPeran {
+  berubah: boolean;
+  anggota: {
+    id_anggota: number;
+    peran: PeranAnggota | null;
+    /** Jabatan yang ditutup otomatis sebagai efek pergantian peran. */
+    jabatan_diakhiri: JabatanAktifRingkas[];
+  };
+}
+
+export type GantiPeranApiResponse =
+  | (ApiSuccessResponse<HasilGantiPeran> & { data: HasilGantiPeran })
+  | ApiErrorResponse;
 
 export type OpsiApiResponse<T> =
   | (ApiSuccessResponse<T[]> & { data: T[] })

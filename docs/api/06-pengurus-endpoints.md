@@ -25,6 +25,8 @@
 | 17 | `GET /koperasi/:idKoperasi/jabatan` | Baru — wajib | Opsi dropdown jabatan |
 | 18 | `POST /koperasi/:idKoperasi/anggota/:idAnggota/jabatan` | Baru — wajib | Tambah jabatan anggota |
 | 19 | `PATCH /koperasi/:idKoperasi/anggota/:idAnggota/jabatan/:idJabatan` | Baru — wajib | Ubah / akhiri jabatan anggota |
+| 20 | `GET /koperasi/:idKoperasi/peran` | Baru — wajib | Opsi dropdown peran anggota |
+| 21 | `PUT /koperasi/:idKoperasi/anggota/:idAnggota/peran` | Baru — wajib | Ganti peran anggota (eksklusif) |
 
 Semua endpoint memakai `middleware.AuthRequired` dan helper `response.OK` / `response.Fail` yang sudah ada.
 
@@ -433,3 +435,124 @@ Mengakhiri atau mengoreksi satu periode jabatan.
 > Endpoint #18 dan #19 disiapkan agar sistem dapat mencatat jabatan anggota. **Prosedur
 > resmi** (penerbitan SK, persetujuan, pencatatan rapat) belum ditetapkan — aturan
 > validasi di atas adalah batas minimum agar data konsisten. Backend boleh memperketat.
+
+---
+
+## D. Peran Anggota
+
+**Peran** berbeda dari **jabatan**.
+
+| | Peran | Jabatan |
+|---|---|---|
+| Contoh | `Pengurus`, `Pengawas`, `Pengelola` | `Ketua`, `Sekretaris`, `Bendahara` |
+| Kardinalitas | **maksimal satu** per anggota per koperasi | banyak periode, satu aktif per nama |
+| Sifat | kolom tersendiri pada keanggotaan (`ANGGOTA.id_peran`) | baris `JABATAN_ANGGOTA` |
+| Efek | menentukan hak akses / menu yang tampil | menentukan sebutan fungsional di dalam peran |
+
+Aturan eksklusivitas: satu anggota **tidak boleh** memegang dua peran sekaligus. Berganti
+peran = peran lama dilepas, peran baru dipasang, dalam satu operasi.
+
+### 20. `GET /koperasi/:idKoperasi/peran`
+
+Opsi dropdown peran pada form data keanggotaan. Urut `urutan`, selalu menyertakan baris
+`"Tanpa Peran"` (`id_peran: null`) di akhir sebagai pilihan melepas peran.
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id_peran": 1, "nama_peran": "Pengurus", "urutan": 1 },
+    { "id_peran": 2, "nama_peran": "Pengawas", "urutan": 2 },
+    { "id_peran": 3, "nama_peran": "Pengelola", "urutan": 3 }
+  ]
+}
+```
+
+- Hanya peran yang aktif (`peran.status = 'Aktif'`).
+- Endpoint ini **tidak** memengaruhi `GET /koperasi/:idKoperasi/jabatan` (#17): jabatan
+  tetap daftar struktural terpisah.
+
+### 21. `PUT /koperasi/:idKoperasi/anggota/:idAnggota/peran`
+
+Mengganti peran anggota. Idempoten: mengirim peran yang sama dengan peran saat ini → `200`
+tanpa perubahan jabatan.
+
+```json
+{
+  "id_peran": 2,
+  "periode_mulai": "2026-11-03",
+  "no_sk": "07/SK/KSP/2026",
+  "tanggal_sk": "2026-11-01",
+  "catatan": "Pergantian pengurus ke pengawas"
+}
+```
+
+Melepas peran tanpa memilih peran baru — kirim `id_peran: null`:
+
+```json
+{ "id_peran": null, "periode_mulai": "2026-11-03" }
+```
+
+Field:
+
+| Field | Wajib | Aturan |
+|---|---|---|
+| `id_peran` | ya | `1..n` dari #20, atau `null` untuk melepas peran |
+| `periode_mulai` | ya | `YYYY-MM-DD` |
+| `no_sk` | tidak | wajib bila `id_peran` **bukan** `null` dan berbeda dari peran saat ini |
+| `tanggal_sk` | tidak | tidak boleh melewati `periode_mulai`; wajib bersama `no_sk` |
+| `catatan` | tidak | string bebas, boleh `null` |
+
+Perilaku backend:
+
+1. Bila `id_peran` sama dengan peran aktif sekarang → tidak ada perubahan; `200`, dan field
+   `berubah: false` pada respons.
+2. Bila berbeda (termasuk `null`):
+   - semua jabatan aktif anggota (`JABATAN_ANGGOTA.periode_selesai IS NULL`) **diakhiri
+     otomatis** pada `periode_mulai` dengan `status = "Selesai"`;
+   - peran lama ditutup pada `periode_mulai`, peran baru dicatat mulai tanggal itu
+     (riwayat peran disimpan, tidak dihapus);
+   - `id_peran: null` → tidak ada peran baru, seluruh jabatan aktif tetap diakhiri.
+3. Sukses → `200` + bentuk #13 terbaru **ditambah** `peran` dan `riwayat_peran`.
+
+```json
+{
+  "success": true,
+  "message": "Peran anggota diperbarui",
+  "data": {
+    "berubah": true,
+    "anggota": {
+      "id_anggota": 7,
+      "peran": {
+        "id_peran": 2,
+        "nama_peran": "Pengawas",
+        "periode_mulai": "2026-11-03",
+        "periode_selesai": null,
+        "status": "Aktif",
+        "no_sk": "07/SK/KSP/2026",
+        "tanggal_sk": "2026-11-01"
+      },
+      "jabatan_diakhiri": [
+        { "id_jabatan": 2, "nama_jabatan": "Sekretaris", "periode_selesai": "2026-11-03" }
+      ]
+    }
+  }
+}
+```
+
+Error:
+
+| Kondisi | Respons |
+|---|---|
+| `id_peran` tidak ada di #20 | `404 PERAN_NOT_FOUND` |
+| `no_sk`/`tanggal_sk` tidak lengkap saat ganti peran | `400 VALIDATION_ERROR` |
+| `tanggal_sk > periode_mulai` | `400 VALIDATION_ERROR` |
+| Anggota sudah punya peran yang sama tapi `no_sk` berbeda | `200` idempoten, `berubah: false` |
+| Anggota non-aktif (`Keluar`) diberi peran | `409 ANGGOTA_TIDAK_AKTIF` |
+| Tidak punya permission `anggota.update` | `403 FORBIDDEN` |
+| Anggota tidak ada | `404 ANGGOTA_NOT_FOUND` |
+
+> Pembatasan peran per jabatan (mis. hanya pemegang `peran.id_peran = 1` yang boleh mengubah)
+> ditentukan kebijakan koperasi; batas minimum di atas hanya menjaga konsistensi data.
+> Mengganti peran **selalu** mengakhiri jabatan aktif — bila koperasi ingin pemegang peran
+> baru tetap menjabat, pengurus menambah jabatan baru lewat #18 setelah pergantian.

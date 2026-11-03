@@ -82,7 +82,7 @@ export default function OverviewAnggotaView({
             {formatRupiah(DUMMY_SIMPANAN_SUKARELA.saldo_aktif)}
           </p>
           <p className="text-[11px] text-slate-400">
-            Rekening: {DUMMY_SIMPANAN_SUKARELA.no_rekening_simpanan}
+            Rekening: {DUMMY_SIMPANAN_SUKARELA.no_anggota}
           </p>
         </div>
 

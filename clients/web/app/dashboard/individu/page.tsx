@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { createIndividu } from "@/lib/auth";
 import type { CreateIndividuPayload } from "@/types/auth";
 
-export default function FormIndividuPage() {
+function FormIndividuContent() {
   const router = useRouter();
+  const params = useSearchParams();
 
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [formData, setFormData] = useState({
@@ -28,21 +29,22 @@ export default function FormIndividuPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [backHref, setBackHref] = useState("/dashboard/data-individu");
+  const backHref =
+    params.get("from") === "anggota"
+      ? "/dashboard/anggota/data-individu"
+      : "/dashboard/data-individu";
 
   useEffect(() => {
-    const token = localStorage.getItem("access_token");
-    if (!token) {
-      router.replace("/login");
-    } else {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("from") === "anggota") {
-        setBackHref("/dashboard/anggota/data-individu");
+    void (async () => {
+      const token = localStorage.getItem("access_token");
+      if (!token) {
+        router.replace("/login");
+      } else {
+        setCheckingAuth(false);
       }
-      setCheckingAuth(false);
-    }
-  }, [router]);
+    })();
 
+  }, [router]);
   const handleTeleponChange = (index: number, val: string) => {
     // Memperbolehkan angka dan tanda plus di depan jika ada
     const cleanVal = val.replace(/[^\d+]/g, "");
@@ -658,5 +660,19 @@ export default function FormIndividuPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function FormIndividuPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 shadow-xs">
+          Memuat halaman…
+        </div>
+      }
+    >
+      <FormIndividuContent />
+    </Suspense>
   );
 }

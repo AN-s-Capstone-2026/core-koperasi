@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 import BarisBerkas from "../../_components/BarisBerkas";
@@ -13,15 +13,46 @@ import {
   InlineSpinner,
   StatusBadge,
 } from "../../_components/PengurusStates";
-import { formatWaktu } from "../../_utils/format";
+import { SYARAT_PENDAFTARAN } from "../../_config/pendaftaran";
+import type { KunciSyarat } from "../../_config/pendaftaran";
+import { formatTanggal, formatWaktu } from "../../_utils/format";
 import { usePengurusSession } from "../../_hooks/usePengurusSession";
 import {
   fetchDetailPendaftaran,
   setujuiPendaftaran,
   tolakPendaftaran,
-  ubahStatusPendaftaran,
 } from "@/lib/pendaftaran";
 import type { PendaftaranDetail } from "@/types/pendaftaran";
+
+/**
+ * Nilai satu syarat pendaftaran, ditampilkan **tanpa sensor**.
+ *
+ * Syarat bersifat statis (`_config/pendaftaran.ts`); pemetaan ini hanya
+ * menyesuaikan bentuk `PendaftaranDetail` dengan label yang tampil.
+ */
+function nilaiSyarat(detail: PendaftaranDetail, kunci: KunciSyarat): string {
+  switch (kunci) {
+    case "nama":
+      return detail.nama_pendaftar || "—";
+    case "nik":
+      return detail.nik ?? "—";
+    case "ttl": {
+      const tempat = detail.tempat_lahir?.trim();
+      const tanggal = detail.tanggal_lahir
+        ? formatTanggal(detail.tanggal_lahir)
+        : null;
+      return [tempat, tanggal].filter(Boolean).join(", ") || "—";
+    }
+    case "jenis_kelamin":
+      if (detail.jenis_kelamin === "L") return "Laki-laki";
+      if (detail.jenis_kelamin === "P") return "Perempuan";
+      return "—";
+    case "alamat":
+      return detail.alamat ?? "—";
+    case "telepon":
+      return detail.no_telepon ?? "—";
+  }
+}
 
 export default function DetailPendaftaranPage() {
   const params = useParams<{ id: string }>();
@@ -43,9 +74,6 @@ export default function DetailPendaftaranPage() {
   const [dialogTolak, setDialogTolak] = useState(false);
   const [alasan, setAlasan] = useState("");
   const [errorAlasan, setErrorAlasan] = useState<string | null>(null);
-
-  /** Transisi `Diajukan` → `Ditinjau` hanya sekali, saat detail pertama dibuka. */
-  const sudahMenandai = useRef(false);
 
   useEffect(() => {
     if (session.loading || idKoperasi === null) return;
@@ -83,24 +111,6 @@ export default function DetailPendaftaranPage() {
 
       setDetail(data);
       setLoading(false);
-
-      // Sesuai flow: status otomatis menjadi "Ditinjau" saat pengurus membuka.
-      if (data.status === "Diajukan" && !sudahMenandai.current) {
-        sudahMenandai.current = true;
-        const ubah = await ubahStatusPendaftaran(
-          token,
-          idKoperasi,
-          idPendaftaran,
-          "Ditinjau",
-        );
-        if (batal) return;
-        if (!ubah.success) {
-          // Tanpa ini, kegagalan transisi tampak seperti status yang "tidak berubah".
-          setPesanError(ubah.error.message);
-          return;
-        }
-        setDetail((prev) => (prev ? { ...prev, status: "Ditinjau" } : prev));
-      }
     })();
 
     return () => {
@@ -252,7 +262,7 @@ export default function DetailPendaftaranPage() {
           {pesanError && <AlertBox tone="error">{pesanError}</AlertBox>}
           {pesanSukses && <AlertBox tone="success">{pesanSukses}</AlertBox>}
 
-          {/* Identitas pendaftar */}
+          {/* Identitas pendaftar + persyaratan statis */}
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-slate-100 pb-4">
               <div>
@@ -267,38 +277,43 @@ export default function DetailPendaftaranPage() {
               <StatusBadge status={detail.status} />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  NIK
-                </p>
-                <p className="mt-1 text-sm font-mono text-slate-800">
-                  {detail.nik ?? "—"}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  No. Telepon
-                </p>
-                <p className="mt-1 text-sm text-slate-800">
-                  {detail.no_telepon ?? "—"}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  Tanggal Ajuan
-                </p>
-                <p className="mt-1 text-sm text-slate-800">
-                  {formatWaktu(detail.tanggal_ajuan)}
-                </p>
-              </div>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                Persyaratan Pendaftaran
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Daftar syarat bersifat statis dan ditetapkan sistem. Nilai
+                ditampilkan tanpa disensor agar dapat diverifikasi.
+              </p>
+
+              <dl className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {SYARAT_PENDAFTARAN.map((syarat) => (
+                  <div key={syarat.kunci}>
+                    <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                      {syarat.label}
+                    </dt>
+                    <dd
+                      className={`mt-1 text-sm text-slate-800 ${
+                        syarat.kunci === "nik" || syarat.kunci === "telepon"
+                          ? "font-mono"
+                          : ""
+                      }`}
+                    >
+                      {nilaiSyarat(detail, syarat.kunci)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
 
-            {detail.tanggal_verifikasi && (
-              <p className="text-[11px] text-slate-500">
-                Diverifikasi pada {formatWaktu(detail.tanggal_verifikasi)}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 pt-4 text-[11px] text-slate-500">
+              <span>Dikirim pada {formatWaktu(detail.tanggal_ajuan)}</span>
+              {detail.tanggal_verifikasi && (
+                <span>
+                  Diverifikasi pada {formatWaktu(detail.tanggal_verifikasi)}
+                </span>
+              )}
+            </div>
           </section>
 
           {/* Catatan penolakan */}

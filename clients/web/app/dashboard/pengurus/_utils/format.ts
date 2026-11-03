@@ -60,6 +60,17 @@ export function formatPeriode(
   return `${formatTanggal(mulai)} – ${selesai ? formatTanggal(selesai) : "Selesai"}`;
 }
 
+/** Periode bulanan `YYYY-MM` → "Nov 2026". */
+export function formatPeriodePanjang(
+  periode: string | null | undefined,
+): string {
+  if (!periode) return "—";
+  const cocok = /^(\d{4})-(\d{2})$/.exec(periode);
+  if (!cocok) return periode;
+  const namaBulan = BULAN_ID[Number(cocok[2]) - 1] ?? cocok[2];
+  return `${namaBulan} ${cocok[1]}`;
+}
+
 /** Tanggal hari ini dalam format `YYYY-MM-DD` (zona waktu lokal). */
 export function hariIni(): string {
   const d = new Date();

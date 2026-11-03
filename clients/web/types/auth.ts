@@ -100,6 +100,15 @@ export interface MeResponseData {
   email_terverifikasi: boolean;
   individu?: IndividuDetailData | null;
   is_anggota?: boolean;
+  /**
+   * Identitas keanggotaan pemilik sesi.
+   *
+   * Opsional karena `/me` versi lama tidak mengirimnya. Dashboard anggota
+   * memakai pasangan ini untuk memanggil endpoint simpanan per anggota (S8);
+   * bila tidak ada, halaman menampilkan data contoh, bukan menebak id.
+   */
+  id_anggota?: number | null;
+  id_koperasi?: number | null;
 }
 
 export interface CreateIndividuPayload {

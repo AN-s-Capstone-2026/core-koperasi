@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import PengurusShell from "../_components/PengurusShell";
 import {
@@ -17,7 +17,6 @@ import type { PendaftaranRingkas, PendaftaranStatus } from "@/types/pendaftaran"
 
 const FILTER: (PendaftaranStatus | "Semua")[] = [
   "Semua",
-  "Diajukan",
   "Ditinjau",
   "Disetujui",
   "Ditolak",
@@ -88,14 +87,8 @@ export default function DaftarPendaftaranPage() {
     setFilter(opsi);
   };
 
-  /** Hitungan per status dari data yang sedang tampil (informatif saja). */
-  const ringkasan = useMemo(() => {
-    return {
-      total: data.length,
-      diajukan: data.filter((d) => d.status === "Diajukan").length,
-      ditinjau: data.filter((d) => d.status === "Ditinjau").length,
-    };
-  }, [data]);
+  /** Hitungan status dari data yang sedang tampil (informatif saja). */
+  const jumlahDitinjau = data.filter((d) => d.status === "Ditinjau").length;
 
   if (session.loading) {
     return <FullPageSpinner />;
@@ -124,7 +117,7 @@ export default function DaftarPendaftaranPage() {
       activeId="verifikasi"
       title="Verifikasi Pendaftaran"
       subtitle={session.koperasiAktif.koperasi.nama_koperasi}
-      topbarBadge={`${ringkasan.total} formulir`}
+      topbarBadge={`${data.length} formulir`}
     >
       {/* Filter status */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -176,12 +169,6 @@ export default function DaftarPendaftaranPage() {
               ? "Belum ada calon anggota yang mengirim formulir pendaftaran ke koperasi ini."
               : `Tidak ada formulir dengan status "${filter}".`}
           </p>
-          <Link
-            href="/dashboard/pengurus/pendaftaran/pengaturan"
-            className="mt-6 rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
-          >
-            Atur Syarat Pendaftaran
-          </Link>
         </section>
       ) : (
         <section className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
@@ -195,11 +182,8 @@ export default function DaftarPendaftaranPage() {
               </p>
             </div>
             <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-500">
-              <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-amber-800">
-                {ringkasan.diajukan} diajukan
-              </span>
               <span className="rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-sky-800">
-                {ringkasan.ditinjau} ditinjau
+                {jumlahDitinjau} ditinjau
               </span>
             </div>
           </div>

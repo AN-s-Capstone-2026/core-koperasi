@@ -82,13 +82,11 @@ export function AlertBox({
 /** Badge status formulir pendaftaran. */
 export function StatusBadge({ status }: { status: string }) {
   const gaya: Record<string, string> = {
-    Diajukan: "bg-amber-50 border-amber-200 text-amber-800",
     Ditinjau: "bg-sky-50 border-sky-200 text-sky-800",
     Disetujui: "bg-emerald-50 border-emerald-200 text-emerald-800",
     Ditolak: "bg-red-50 border-red-200 text-red-800",
   };
   const titik: Record<string, string> = {
-    Diajukan: "bg-amber-500",
     Ditinjau: "bg-sky-500",
     Disetujui: "bg-emerald-500",
     Ditolak: "bg-red-500",
@@ -106,6 +104,33 @@ export function StatusBadge({ status }: { status: string }) {
         }`}
       />
       {status}
+    </span>
+  );
+}
+
+/**
+ * Badge "Pengurus" untuk anggota yang memegang jabatan aktif non-pengawas.
+ *
+ * `jabatan` hanya dipakai sebagai keterangan tambahan (`title`/`aria-label`);
+ * badge tetap muncul walau daftar jabatan tidak dikirim.
+ */
+export function PengurusBadge({
+  jabatan,
+}: {
+  jabatan?: readonly string[];
+}) {
+  const nama = (jabatan ?? []).filter((j) => j.trim() !== "");
+  const label =
+    nama.length > 0 ? `Pengurus — ${nama.join(", ")}` : "Pengurus";
+
+  return (
+    <span
+      title={nama.length > 0 ? nama.join(", ") : undefined}
+      aria-label={label}
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800"
+    >
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+      Pengurus
     </span>
   );
 }

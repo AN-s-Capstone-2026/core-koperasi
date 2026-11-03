@@ -57,11 +57,6 @@ export default function DashboardPengurusPage() {
     });
   }, [session.semuaPengurus]);
 
-  const jumlahAktif = daftarPengurus.filter((p) => p.status === "Aktif").length;
-  const jumlahKoperasi = new Set(
-    daftarPengurus.map((p) => p.koperasi.nama_koperasi),
-  ).size;
-
   if (session.loading) {
     return <FullPageSpinner />;
   }
@@ -72,7 +67,6 @@ export default function DashboardPengurusPage() {
       activeId="ringkasan"
       title="Dashboard Pengurus"
       subtitle="Jabatan dan periode Anda di koperasi"
-      topbarBadge={`${jumlahAktif} jabatan aktif`}
     >
       {daftarPengurus.length === 0 ? (
         <BukanPengurusCard
@@ -83,40 +77,6 @@ export default function DashboardPengurusPage() {
         />
       ) : (
         <>
-          {/* Ringkasan jumlah */}
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {[
-              {
-                label: "Total Jabatan",
-                value: String(daftarPengurus.length),
-                note: "Seluruh riwayat jabatan",
-              },
-              {
-                label: "Jabatan Aktif",
-                value: String(jumlahAktif),
-                note: "Sedang menjabat",
-              },
-              {
-                label: "Koperasi",
-                value: String(jumlahKoperasi),
-                note: "Koperasi yang diikuti",
-              },
-            ].map((card) => (
-              <div
-                key={card.label}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2"
-              >
-                <p className="text-xs font-medium text-slate-500">
-                  {card.label}
-                </p>
-                <p className="text-2xl font-semibold text-slate-900">
-                  {card.value}
-                </p>
-                <p className="text-[11px] text-slate-400">{card.note}</p>
-              </div>
-            ))}
-          </section>
-
           {/* Pintasan fitur */}
           {session.koperasiAktif ? (
             <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -141,28 +101,8 @@ export default function DashboardPengurusPage() {
               </Link>
 
               <Link
-                href="/dashboard/pengurus/pendaftaran/pengaturan"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Pengaturan Pendaftaran
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Atur status pendaftaran dan daftar berkas yang wajib
-                      diunggah calon anggota.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
-                </div>
-              </Link>
-
-              <Link
                 href="/dashboard/pengurus/anggota"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition sm:col-span-2"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -182,9 +122,9 @@ export default function DashboardPengurusPage() {
             </section>
           ) : (
             <AlertBox tone="info">
-              Fitur pendaftaran anggota membutuhkan `id_koperasi` pada respons
-              `GET /me/pengurus`. Selama backend belum mengirimkannya, menu
-              pengaturan dan verifikasi pendaftaran belum dapat dibuka.
+              Fitur verifikasi pendaftaran anggota membutuhkan `id_koperasi`
+              pada respons `GET /me/pengurus`. Selama backend belum
+              mengirimkannya, menu verifikasi pendaftaran belum dapat dibuka.
             </AlertBox>
           )}
 

@@ -2,6 +2,11 @@ import type { ApiSuccessResponse, ApiErrorResponse } from "./auth";
 
 /* ============================================================
  * Konfigurasi Pendaftaran
+ *
+ * Menu "Pengaturan Pendaftaran" sudah dihapus: pengurus tidak dapat mengubah
+ * syarat pendaftaran, sehingga UI tidak lagi memanggil endpoint konfigurasi.
+ * Tipe di bawah dipertahankan karena `lib/pendaftaran.ts` masih mengekspos
+ * fungsi klien untuk endpoint tersebut.
  * ============================================================ */
 
 export type KonfigurasiStatus = "Open" | "Closed";
@@ -32,11 +37,7 @@ export type KonfigurasiApiResponse =
  * Formulir Pendaftaran
  * ============================================================ */
 
-export type PendaftaranStatus =
-  | "Diajukan"
-  | "Ditinjau"
-  | "Disetujui"
-  | "Ditolak";
+export type PendaftaranStatus = "Ditinjau" | "Disetujui" | "Ditolak";
 
 export interface PendaftaranRingkas {
   id_pendaftaran: number;
@@ -66,8 +67,17 @@ export interface PendaftaranDetail {
   id_pendaftaran: number;
   nama_pendaftar: string;
   email: string | null;
+  /**
+   * Data pribadi calon anggota. Untuk kebutuhan verifikasi, backend mengirim
+   * nilai **mentah tanpa masking** (NIK, telepon, tempat/tanggal lahir,
+   * jenis kelamin, alamat, dan nama).
+   */
   nik: string | null;
   no_telepon: string | null;
+  tempat_lahir: string | null;
+  tanggal_lahir: string | null;
+  jenis_kelamin: "L" | "P" | null;
+  alamat: string | null;
   tanggal_ajuan: string;
   status: PendaftaranStatus;
   /** Alasan penolakan, null bila belum/tidak ditolak. */

@@ -1,0 +1,167 @@
+"use client";
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+/** Spinner penuh layar — dipakai saat sesi masih diperiksa. */
+export function FullPageSpinner({ label }: { label?: string }) {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="text-center space-y-2">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent mx-auto" />
+        <p className="text-xs text-slate-500">
+          {label ?? "Memeriksa sesi login..."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Spinner di dalam area konten. */
+export function InlineSpinner({ label }: { label: string }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-12 shadow-xs flex flex-col items-center justify-center gap-3">
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent" />
+      <p className="text-xs text-slate-500">{label}</p>
+    </div>
+  );
+}
+
+/** Kartu keadaan "bukan pengurus" / tidak punya akses. */
+export function BukanPengurusCard({
+  judul,
+  deskripsi,
+  tautanLabel,
+  tautanHref,
+}: {
+  judul: string;
+  deskripsi: string;
+  tautanLabel: string;
+  tautanHref: string;
+}) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-10 shadow-xs flex flex-col items-center text-center">
+      <div className="h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 text-lg">
+        —
+      </div>
+      <h2 className="mt-4 text-base font-semibold text-slate-900">{judul}</h2>
+      <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-500">
+        {deskripsi}
+      </p>
+      <Link
+        href={tautanHref}
+        className="mt-6 rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
+      >
+        {tautanLabel}
+      </Link>
+    </section>
+  );
+}
+
+/** Kotak error / sukses inline. */
+export function AlertBox({
+  tone,
+  children,
+}: {
+  tone: "error" | "success" | "info";
+  children: ReactNode;
+}) {
+  const gaya = {
+    error: "bg-red-50 border-red-200 text-red-800",
+    success: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    info: "bg-slate-50 border-slate-200 text-slate-700",
+  }[tone];
+
+  return (
+    <div className={`rounded-lg border px-4 py-3 text-xs leading-relaxed ${gaya}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Badge status formulir pendaftaran. */
+export function StatusBadge({ status }: { status: string }) {
+  const gaya: Record<string, string> = {
+    Ditinjau: "bg-sky-50 border-sky-200 text-sky-800",
+    Disetujui: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    Ditolak: "bg-red-50 border-red-200 text-red-800",
+  };
+  const titik: Record<string, string> = {
+    Ditinjau: "bg-sky-500",
+    Disetujui: "bg-emerald-500",
+    Ditolak: "bg-red-500",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+        gaya[status] ?? "bg-slate-100 border-slate-200 text-slate-600"
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          titik[status] ?? "bg-slate-400"
+        }`}
+      />
+      {status}
+    </span>
+  );
+}
+
+/**
+ * Badge "Pengurus" untuk anggota yang memegang jabatan aktif non-pengawas.
+ *
+ * `jabatan` hanya dipakai sebagai keterangan tambahan (`title`/`aria-label`);
+ * badge tetap muncul walau daftar jabatan tidak dikirim.
+ */
+export function PengurusBadge({
+  jabatan,
+}: {
+  jabatan?: readonly string[];
+}) {
+  const nama = (jabatan ?? []).filter((j) => j.trim() !== "");
+  const label =
+    nama.length > 0 ? `Pengurus — ${nama.join(", ")}` : "Pengurus";
+
+  return (
+    <span
+      title={nama.length > 0 ? nama.join(", ") : undefined}
+      aria-label={label}
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800"
+    >
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+      Pengurus
+    </span>
+  );
+}
+
+/** Badge status keanggotaan (ANGGOTA.Status_Keanggotaan). */
+export function KeanggotaanBadge({ status }: { status: string }) {
+  const gaya: Record<string, string> = {
+    Aktif: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    "Tidak Aktif": "bg-slate-100 border-slate-200 text-slate-600",
+    Calon: "bg-amber-50 border-amber-200 text-amber-800",
+    Keluar: "bg-red-50 border-red-200 text-red-800",
+  };
+  const titik: Record<string, string> = {
+    Aktif: "bg-emerald-500",
+    "Tidak Aktif": "bg-slate-400",
+    Calon: "bg-amber-500",
+    Keluar: "bg-red-500",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+        gaya[status] ?? "bg-slate-100 border-slate-200 text-slate-600"
+      }`}
+    >
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${
+          titik[status] ?? "bg-slate-400"
+        }`}
+      />
+      {status}
+    </span>
+  );
+}

@@ -6,10 +6,14 @@ import type {
   PendaftaranDetailApiResponse,
   PendaftaranListApiResponse,
   PendaftaranStatus,
+  JenisAnggotaApiResponse,
+  PendaftaranAnggotaCreateApiResponse,
+  PendaftaranAnggotaListApiResponse,
+  PendaftaranAnggotaDetailApiResponse,
 } from "@/types/pendaftaran";
 
 /**
- * Klien API area pengurus — pendaftaran anggota.
+ * Klien API pendaftaran anggota (Pengurus & Calon Anggota Umum).
  *
  * Mengikuti pola `lib/auth.ts` dan `lib/pengurus.ts`: parsing JSON, tanpa
  * side-effect, tanpa menyimpan token. Semua fungsi mengembalikan respons apa
@@ -36,16 +40,19 @@ function gagalJaringan<T>(): T {
 /** Bungkus `fetch` agar kegagalan jaringan tidak melempar ke UI. */
 async function request(
   url: string,
-  accessToken: string,
+  accessToken?: string,
   init?: RequestInit,
 ): Promise<HasilPermintaan> {
   try {
+    const headers: Record<string, string> = {
+      ...(init?.headers as Record<string, string> ?? {}),
+    };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
+    }
     return await fetch(url, {
       ...init,
-      headers: {
-        ...(init?.headers ?? {}),
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers,
     });
   } catch {
     return null;
@@ -72,7 +79,7 @@ async function safeJson<T extends { success: boolean }>(
 }
 
 /* ============================================================
- * Konfigurasi Pendaftaran
+ * Konfigurasi Pendaftaran (Legacy / Pengurus)
  * ============================================================ */
 
 export async function fetchKonfigurasiPendaftaran(
@@ -105,7 +112,7 @@ export async function simpanKonfigurasiPendaftaran(
 }
 
 /* ============================================================
- * Verifikasi Pendaftaran
+ * Verifikasi Pendaftaran (Legacy / Pengurus)
  * ============================================================ */
 
 export async function fetchDaftarPendaftaran(
@@ -208,4 +215,113 @@ export async function fetchBerkasBlobUrl(
   } catch {
     return null;
   }
+}
+
+/* ============================================================
+ * Alur Pendaftaran Anggota Pengguna Umum (Fase 8)
+ * ============================================================ */
+
+/**
+ * Mengambil daftar jenis anggota yang aktif (publik).
+ */
+export async function fetchDaftarJenisAnggota(
+  accessToken?: string,
+): Promise<JenisAnggotaApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/jenis-anggota`,
+    accessToken,
+    { method: "GET" },
+  );
+  return safeJson<JenisAnggotaApiResponse>(hasil);
+}
+
+/**
+ * Membuat draft pendaftaran anggota baru (T-937).
+ * Syarat:
+ * 1. Profil individu lengkap (NIK, nama, TTL, JK, kota, kec, desa, RT/RW, minimal 1 no telepon).
+ * 2. KTP dan KK aktif berstatus Diterima.
+ * 3. Belum memiliki permohonan pendaftaran aktif.
+ */
+export async function buatDraftPendaftaran(
+  accessToken: string,
+  idJenisAnggota: number,
+): Promise<PendaftaranAnggotaCreateApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota`,
+    accessToken,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_jenis_anggota: idJenisAnggota }),
+    },
+  );
+  return safeJson<PendaftaranAnggotaCreateApiResponse>(hasil);
+}
+
+/**
+ * Mengambil daftar pendaftaran milik pengguna saat ini (T-938).
+ */
+export async function fetchRiwayatPendaftaranSaya(
+  accessToken: string,
+  filter?: { status?: string; page?: number; limit?: number },
+): Promise<PendaftaranAnggotaListApiResponse> {
+  const params = new URLSearchParams();
+  if (filter?.status) params.append("status", filter.status);
+  if (filter?.page) params.append("page", String(filter.page));
+  if (filter?.limit) params.append("limit", String(filter.limit));
+
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota${query}`,
+    accessToken,
+    { method: "GET" },
+  );
+  return safeJson<PendaftaranAnggotaListApiResponse>(hasil);
+}
+
+/**
+ * Mengambil detail pendaftaran anggota berdasarkan ID (T-939).
+ */
+export async function fetchDetailPendaftaranSaya(
+  accessToken: string,
+  idPendaftaran: number,
+): Promise<PendaftaranAnggotaDetailApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}`,
+    accessToken,
+    { method: "GET" },
+  );
+  return safeJson<PendaftaranAnggotaDetailApiResponse>(hasil);
+}
+
+/**
+ * Mengirimkan permohonan pendaftaran ke pengurus (T-940).
+ * Status berubah dari 'Draft' atau 'Revision' menjadi 'Submitted'.
+ */
+export async function submitPengajuanPendaftaran(
+  accessToken: string,
+  idPendaftaran: number,
+): Promise<PendaftaranAksiApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/submit`,
+    accessToken,
+    { method: "POST" },
+  );
+  return safeJson<PendaftaranAksiApiResponse>(hasil);
+}
+
+/**
+ * Membatalkan / menghapus permohonan pendaftaran (T-942).
+ * Hanya dapat dilakukan untuk permohonan dengan status 'Draft', 'Submitted', atau 'Revision'.
+ */
+export async function batalkanPendaftaranSaya(
+  accessToken: string,
+  idPendaftaran: number,
+): Promise<PendaftaranAksiApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}`,
+    accessToken,
+    { method: "DELETE" },
+  );
+  return safeJson<PendaftaranAksiApiResponse>(hasil);
 }

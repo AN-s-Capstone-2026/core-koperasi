@@ -1,22 +1,15 @@
 import type { ApiSuccessResponse, ApiErrorResponse } from "./auth";
 
 /* ============================================================
- * Konfigurasi Pendaftaran
- *
- * Menu "Pengaturan Pendaftaran" sudah dihapus: pengurus tidak dapat mengubah
- * syarat pendaftaran, sehingga UI tidak lagi memanggil endpoint konfigurasi.
- * Tipe di bawah dipertahankan karena `lib/pendaftaran.ts` masih mengekspos
- * fungsi klien untuk endpoint tersebut.
+ * Konfigurasi Pendaftaran (Legacy / Pengurus)
  * ============================================================ */
 
 export type KonfigurasiStatus = "Open" | "Closed";
 
 export interface SyaratBerkas {
-  /** Kosong saat baris baru (belum tersimpan di server). */
   id_syarat?: number;
   nama_berkas: string;
   wajib: boolean;
-  /** Ekstensi lowercase tanpa titik, mis. ["pdf", "jpg"]. */
   tipe_file: string[];
   max_size_kb: number;
   urutan: number;
@@ -34,7 +27,7 @@ export type KonfigurasiApiResponse =
   | ApiErrorResponse;
 
 /* ============================================================
- * Formulir Pendaftaran
+ * Formulir Pendaftaran (Legacy / Pengurus)
  * ============================================================ */
 
 export type PendaftaranStatus = "Ditinjau" | "Disetujui" | "Ditolak";
@@ -58,7 +51,6 @@ export interface BerkasPendaftaran {
   id_syarat: number;
   nama_syarat: string;
   nama_file: string;
-  /** Ukuran dalam byte. */
   ukuran: number;
   mime: string;
 }
@@ -67,11 +59,6 @@ export interface PendaftaranDetail {
   id_pendaftaran: number;
   nama_pendaftar: string;
   email: string | null;
-  /**
-   * Data pribadi calon anggota. Untuk kebutuhan verifikasi, backend mengirim
-   * nilai **mentah tanpa masking** (NIK, telepon, tempat/tanggal lahir,
-   * jenis kelamin, alamat, dan nama).
-   */
   nik: string | null;
   no_telepon: string | null;
   tempat_lahir: string | null;
@@ -80,7 +67,6 @@ export interface PendaftaranDetail {
   alamat: string | null;
   tanggal_ajuan: string;
   status: PendaftaranStatus;
-  /** Alasan penolakan, null bila belum/tidak ditolak. */
   catatan: string | null;
   tanggal_verifikasi: string | null;
   berkas: BerkasPendaftaran[];
@@ -90,7 +76,106 @@ export type PendaftaranDetailApiResponse =
   | (ApiSuccessResponse<PendaftaranDetail> & { data: PendaftaranDetail })
   | ApiErrorResponse;
 
-/** Respons aksi tanpa data (setujui / tolak / ubah status). */
 export type PendaftaranAksiApiResponse =
   | ApiSuccessResponse<undefined>
+  | ApiErrorResponse;
+
+/* ============================================================
+ * Pendaftaran Anggota & Jenis Anggota (Alur Backend Fase 8)
+ * Digunakan oleh Pengguna Umum (/dashboard/pendaftaran)
+ * ============================================================ */
+
+export interface JenisAnggota {
+  id_jenis_anggota: number;
+  nama_jenis: string;
+  deskripsi: string;
+  urutan: number;
+  status: "Aktif" | "Nonaktif";
+}
+
+export type JenisAnggotaApiResponse =
+  | (ApiSuccessResponse<JenisAnggota[]> & { data: JenisAnggota[] })
+  | ApiErrorResponse;
+
+export type StatusPendaftaranAnggota =
+  | "Draft"
+  | "Submitted"
+  | "In_Review"
+  | "Revision"
+  | "Approved"
+  | "Rejected";
+
+export interface PendaftaranAnggotaItem {
+  id_pendaftaran: number;
+  no_pendaftaran: string;
+  nama_pendaftar: string;
+  email: string | null;
+  id_jenis_anggota: number;
+  nama_jenis: string;
+  tanggal_submit: string | null;
+  status: StatusPendaftaranAnggota;
+}
+
+export interface PendaftaranAnggotaDetailDokumen {
+  id_dokumen: number;
+  jenis: string;
+  nama_file: string;
+  ukuran_byte: number;
+  mime_type: string;
+  status: string;
+  url_preview: string;
+}
+
+export interface PendaftaranAnggotaDetail {
+  id_pendaftaran: number;
+  no_pendaftaran: string;
+  status: StatusPendaftaranAnggota;
+  id_jenis_anggota: number;
+  nama_jenis: string;
+  nama_pendaftar: string;
+  email: string | null;
+  nik: string;
+  tempat_lahir: string | null;
+  tanggal_lahir: string | null;
+  jenis_kelamin: string | null;
+  kota: string | null;
+  kecamatan: string | null;
+  desa: string | null;
+  rt_rw: string | null;
+  no_telepon: string;
+  tanggal_submit: string | null;
+  tanggal_verifikasi: string | null;
+  catatan_pengurus: string | null;
+  diverifikasi_oleh: number | null;
+  dokumen: PendaftaranAnggotaDetailDokumen[];
+}
+
+export interface PendaftaranAnggotaPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+}
+
+export type PendaftaranAnggotaListApiResponse =
+  | (ApiSuccessResponse<PendaftaranAnggotaItem[]> & {
+      data: PendaftaranAnggotaItem[];
+      meta?: PendaftaranAnggotaPaginationMeta;
+    })
+  | ApiErrorResponse;
+
+export type PendaftaranAnggotaDetailApiResponse =
+  | (ApiSuccessResponse<PendaftaranAnggotaDetail> & {
+      data: PendaftaranAnggotaDetail;
+    })
+  | ApiErrorResponse;
+
+export interface DraftPendaftaranData {
+  id_pendaftaran: number;
+  no_pendaftaran: string;
+  status: StatusPendaftaranAnggota;
+  id_jenis_anggota: number;
+}
+
+export type PendaftaranAnggotaCreateApiResponse =
+  | (ApiSuccessResponse<DraftPendaftaranData> & { data: DraftPendaftaranData })
   | ApiErrorResponse;

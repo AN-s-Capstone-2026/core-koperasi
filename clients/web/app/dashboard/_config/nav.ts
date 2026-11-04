@@ -23,6 +23,18 @@ export const DASHBOARD_UMUM_NAV: DashboardNavItem[] = [
     badge: null,
   },
   {
+    id: "dokumen",
+    label: "Dokumen & Berkas",
+    href: "/dashboard/dokumen",
+    badge: "Wajib",
+  },
+  {
+    id: "pendaftaran",
+    label: "Pendaftaran Anggota",
+    href: "/dashboard/pendaftaran",
+    badge: null,
+  },
+  {
     id: "pengaturan",
     label: "Pengaturan Akun",
     href: "/dashboard/pengaturan",

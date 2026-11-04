@@ -3,11 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import {
-  createIndividu,
-  updateIndividu,
-  fetchCurrentUser,
-} from "@/lib/auth";
+import { createIndividu, updateIndividu, fetchCurrentUser } from "@/lib/auth";
 import type {
   CreateIndividuPayload,
   UpdateIndividuPayload,
@@ -39,6 +35,35 @@ function FormIndividuContent() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Validasi kolom wajib backend
+  const requiredFieldsMissing: string[] = [];
+  if (isEditMode) {
+    if (!formData.kota.trim()) requiredFieldsMissing.push("Kota/Kabupaten");
+    if (!formData.kecamatan.trim()) requiredFieldsMissing.push("Kecamatan");
+    if (!formData.desa.trim()) requiredFieldsMissing.push("Desa/Kelurahan");
+    if (!formData.rt_rw.trim()) requiredFieldsMissing.push("RT/RW");
+    const hasValidPhone = teleponList.some((t) => t.trim().length >= 8);
+    if (!hasValidPhone)
+      requiredFieldsMissing.push("Nomor Telepon Utama (min 8 digit)");
+  } else {
+    if (!formData.nama_depan.trim()) requiredFieldsMissing.push("Nama Depan");
+    if (formData.nik.trim().length !== 16)
+      requiredFieldsMissing.push("NIK (16 digit angka)");
+    if (!formData.jenis_kelamin) requiredFieldsMissing.push("Jenis Kelamin");
+    if (!formData.tempat_lahir.trim())
+      requiredFieldsMissing.push("Tempat Lahir");
+    if (!formData.tanggal_lahir) requiredFieldsMissing.push("Tanggal Lahir");
+    const hasValidPhone = teleponList.some((t) => t.trim().length >= 8);
+    if (!hasValidPhone)
+      requiredFieldsMissing.push("Nomor Telepon Utama (min 8 digit)");
+    if (!formData.kota.trim()) requiredFieldsMissing.push("Kota/Kabupaten");
+    if (!formData.kecamatan.trim()) requiredFieldsMissing.push("Kecamatan");
+    if (!formData.desa.trim()) requiredFieldsMissing.push("Desa/Kelurahan");
+    if (!formData.rt_rw.trim()) requiredFieldsMissing.push("RT/RW");
+  }
+
+  const isFormValid = requiredFieldsMissing.length === 0;
   const backHref =
     params.get("from") === "anggota"
       ? "/dashboard/anggota/data-individu"
@@ -123,7 +148,18 @@ function FormIndividuContent() {
         setError("Kota / Kabupaten domisili wajib diisi.");
         return;
       }
-
+      if (!formData.kecamatan.trim()) {
+        setError("Kecamatan domisili wajib diisi.");
+        return;
+      }
+      if (!formData.desa.trim()) {
+        setError("Desa / Kelurahan domisili wajib diisi.");
+        return;
+      }
+      if (!formData.rt_rw.trim()) {
+        setError("RT / RW domisili wajib diisi.");
+        return;
+      }
       const cleanTelepons = teleponList
         .map((t) => t.trim())
         .filter((t) => t.length > 0);
@@ -143,7 +179,7 @@ function FormIndividuContent() {
         const hasMasked = cleanTelepons.some((t) => t.includes("*"));
         if (hasMasked) {
           setError(
-            "Nomor telepon mengandung tanda bintang sensor (*). Silakan ketik nomor telepon lengkap untuk memperbaruinya."
+            "Nomor telepon mengandung tanda bintang sensor (*). Silakan ketik nomor telepon lengkap untuk memperbaruinya.",
           );
           return;
         }
@@ -152,7 +188,7 @@ function FormIndividuContent() {
           const digitsOnly = tel.replace(/\D/g, "");
           if (digitsOnly.length < 8 || digitsOnly.length > 16) {
             setError(
-              `Nomor telepon "${tel}" tidak valid. Pastikan panjangnya antara 8-16 digit angka.`
+              `Nomor telepon "${tel}" tidak valid. Pastikan panjangnya antara 8-16 digit angka.`,
             );
             return;
           }
@@ -187,13 +223,17 @@ function FormIndividuContent() {
           } else if (result.error.code === "INVALID_TELEPON") {
             setError(result.error.message || "Nomor telepon tidak valid.");
           } else if (result.error.code === "INDIVIDU_NOT_FOUND") {
-            setError("Data individu belum ditemukan. Silakan lengkapi profil baru.");
+            setError(
+              "Data individu belum ditemukan. Silakan lengkapi profil baru.",
+            );
           } else if (result.error.code === "UNAUTHORIZED") {
             setError("Sesi telah berakhir. Silakan login kembali.");
             localStorage.removeItem("access_token");
             router.replace("/login");
           } else {
-            setError(result.error.message || "Gagal memperbarui data individu.");
+            setError(
+              result.error.message || "Gagal memperbarui data individu.",
+            );
           }
           setIsSubmitting(false);
           return;
@@ -239,6 +279,11 @@ function FormIndividuContent() {
       return;
     }
 
+    if (!formData.tempat_lahir.trim()) {
+      setError("Tempat lahir wajib diisi sesuai KTP.");
+      return;
+    }
+
     const cleanTelepons = teleponList
       .map((t) => t.trim())
       .filter((t) => t.length > 0);
@@ -251,7 +296,9 @@ function FormIndividuContent() {
     for (const tel of cleanTelepons) {
       const digitsOnly = tel.replace(/\D/g, "");
       if (digitsOnly.length < 8 || digitsOnly.length > 16) {
-        setError(`Nomor telepon "${tel}" tidak valid. Pastikan panjangnya antara 8-16 digit angka.`);
+        setError(
+          `Nomor telepon "${tel}" tidak valid. Pastikan panjangnya antara 8-16 digit angka.`,
+        );
         return;
       }
     }
@@ -263,6 +310,21 @@ function FormIndividuContent() {
 
     if (!formData.kota.trim()) {
       setError("Kota / Kabupaten domisili wajib diisi.");
+      return;
+    }
+
+    if (!formData.kecamatan.trim()) {
+      setError("Kecamatan domisili wajib diisi.");
+      return;
+    }
+
+    if (!formData.desa.trim()) {
+      setError("Desa / Kelurahan domisili wajib diisi.");
+      return;
+    }
+
+    if (!formData.rt_rw.trim()) {
+      setError("RT / RW domisili wajib diisi.");
       return;
     }
 
@@ -288,26 +350,38 @@ function FormIndividuContent() {
       if (!result.success) {
         if (result.error.code === "INDIVIDU_EXISTS") {
           setError(
-            "Data individu sudah pernah dibuat untuk akun ini. Gunakan mode perbarui data."
+            "Data individu sudah pernah dibuat untuk akun ini. Gunakan mode perbarui data.",
           );
         } else if (result.error.code === "NIK_TAKEN") {
-          setError("NIK tersebut sudah terdaftar pada akun lain. Periksa kembali NIK Anda.");
+          setError(
+            "NIK tersebut sudah terdaftar pada akun lain. Periksa kembali NIK Anda.",
+          );
         } else if (result.error.code === "INVALID_NIK") {
           setError("NIK harus 16 digit angka.");
         } else if (result.error.code === "INVALID_TELEPON") {
-          setError(result.error.message || "Nomor telepon tidak valid. Minimal 1 nomor telepon wajib diisi.");
+          setError(
+            result.error.message ||
+              "Nomor telepon tidak valid. Minimal 1 nomor telepon wajib diisi.",
+          );
         } else if (result.error.code === "INVALID_DATE") {
           setError("Format tanggal lahir harus YYYY-MM-DD.");
         } else if (result.error.code === "INVALID_GENDER") {
-          setError("Silakan pilih jenis kelamin Anda (Laki-laki atau Perempuan).");
+          setError(
+            "Silakan pilih jenis kelamin Anda (Laki-laki atau Perempuan).",
+          );
         } else if (result.error.code === "MISSING_FIELD") {
-          setError("Mohon lengkapi seluruh field wajib (Nama Depan, NIK, Kota, dan No. Telepon).");
+          setError(
+            "Mohon lengkapi seluruh field wajib (Nama Depan, NIK, Kota, dan No. Telepon).",
+          );
         } else if (result.error.code === "UNAUTHORIZED") {
           setError("Sesi telah berakhir. Silakan login kembali.");
           localStorage.removeItem("access_token");
           router.replace("/login");
         } else {
-          setError(result.error.message || "Gagal menyimpan data individu. Silakan coba lagi.");
+          setError(
+            result.error.message ||
+              "Gagal menyimpan data individu. Silakan coba lagi.",
+          );
         }
         setIsSubmitting(false);
         return;
@@ -379,7 +453,9 @@ function FormIndividuContent() {
                   : "bg-slate-100 text-slate-700"
               }`}
             >
-              {isEditMode ? "Mode Pembaruan: Domisili & Kontak" : "Langkah 3: Kelengkapan Profil"}
+              {isEditMode
+                ? "Mode Pembaruan: Domisili & Kontak"
+                : "Langkah 3: Kelengkapan Profil"}
             </span>
             <h1 className="text-xl font-semibold tracking-tight text-slate-900">
               {isEditMode ? "Perbarui Data Individu" : "Formulir Data Individu"}
@@ -410,13 +486,14 @@ function FormIndividuContent() {
                     : "Data Individu Berhasil Disimpan!"}
                 </p>
                 <p className="mt-0.5 text-emerald-700">
-                  Profil Anda telah berhasil diperbarui. Mengalihkan kembali ke dashboard...
+                  Profil Anda telah berhasil diperbarui. Mengalihkan kembali ke
+                  dashboard...
                 </p>
               </div>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-6" noValidate>
+          <form onSubmit={handleSubmit} className="space-y-6">
             {/* Bagian 1: Data Identitas Kependudukan */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -432,7 +509,9 @@ function FormIndividuContent() {
 
               {isEditMode && (
                 <div className="rounded-lg border border-slate-200/90 bg-slate-50/70 px-3.5 py-2.5 text-[11px] text-slate-500 leading-relaxed">
-                  Identitas kependudukan bersifat permanen. Jika ada kekeliruan pada NIK, nama, atau tanggal lahir, silakan hubungi pengurus koperasi.
+                  Identitas kependudukan bersifat permanen. Jika ada kekeliruan
+                  pada NIK, nama, atau tanggal lahir, silakan hubungi pengurus
+                  koperasi.
                 </div>
               )}
 
@@ -448,6 +527,7 @@ function FormIndividuContent() {
                   <input
                     id="nama_depan"
                     type="text"
+                    required
                     disabled={isEditMode || isSubmitting || success}
                     placeholder="Contoh: Budi"
                     value={formData.nama_depan}
@@ -465,7 +545,9 @@ function FormIndividuContent() {
                     className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
                     Nama Belakang{" "}
-                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                    <span className="text-slate-400 font-normal">
+                      (Opsional)
+                    </span>
                   </label>
                   <input
                     id="nama_belakang"
@@ -474,7 +556,10 @@ function FormIndividuContent() {
                     placeholder="Contoh: Santoso"
                     value={formData.nama_belakang}
                     onChange={(e) => {
-                      setFormData({ ...formData, nama_belakang: e.target.value });
+                      setFormData({
+                        ...formData,
+                        nama_belakang: e.target.value,
+                      });
                       if (error) setError(null);
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
@@ -488,11 +573,13 @@ function FormIndividuContent() {
                   htmlFor="nik"
                   className="block text-xs font-medium text-slate-700 mb-1.5"
                 >
-                  Nomor Induk Kependudukan (NIK) <span className="text-red-500">*</span>
+                  Nomor Induk Kependudukan (NIK){" "}
+                  <span className="text-red-500">*</span>
                 </label>
                 <input
                   id="nik"
                   type="text"
+                  required
                   maxLength={16}
                   disabled={isEditMode || isSubmitting || success}
                   placeholder="16 digit NIK sesuai KTP"
@@ -519,7 +606,9 @@ function FormIndividuContent() {
                 <div className="grid grid-cols-2 gap-3">
                   <label
                     className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-medium select-none ${
-                      isEditMode ? "cursor-not-allowed opacity-80" : "cursor-pointer"
+                      isEditMode
+                        ? "cursor-not-allowed opacity-80"
+                        : "cursor-pointer"
                     } transition ${
                       formData.jenis_kelamin === "L"
                         ? "border-slate-900 bg-slate-900 text-white"
@@ -543,7 +632,9 @@ function FormIndividuContent() {
 
                   <label
                     className={`flex items-center justify-center gap-2 p-3 rounded-lg border text-xs font-medium select-none ${
-                      isEditMode ? "cursor-not-allowed opacity-80" : "cursor-pointer"
+                      isEditMode
+                        ? "cursor-not-allowed opacity-80"
+                        : "cursor-pointer"
                     } transition ${
                       formData.jenis_kelamin === "P"
                         ? "border-slate-900 bg-slate-900 text-white"
@@ -574,17 +665,20 @@ function FormIndividuContent() {
                     htmlFor="tempat_lahir"
                     className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
-                    Tempat Lahir{" "}
-                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                    Tempat Lahir <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="tempat_lahir"
                     type="text"
+                    required
                     disabled={isEditMode || isSubmitting || success}
                     placeholder="Contoh: Bandung"
                     value={formData.tempat_lahir}
                     onChange={(e) => {
-                      setFormData({ ...formData, tempat_lahir: e.target.value });
+                      setFormData({
+                        ...formData,
+                        tempat_lahir: e.target.value,
+                      });
                       if (error) setError(null);
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
@@ -601,10 +695,14 @@ function FormIndividuContent() {
                   <input
                     id="tanggal_lahir"
                     type="date"
+                    required
                     disabled={isEditMode || isSubmitting || success}
                     value={formData.tanggal_lahir}
                     onChange={(e) => {
-                      setFormData({ ...formData, tanggal_lahir: e.target.value });
+                      setFormData({
+                        ...formData,
+                        tanggal_lahir: e.target.value,
+                      });
                       if (error) setError(null);
                     }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-100/80 disabled:text-slate-600 disabled:cursor-not-allowed transition"
@@ -623,14 +721,18 @@ function FormIndividuContent() {
                     2. Kontak & Nomor Telepon
                   </h2>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Minimal 1 nomor telepon / WhatsApp wajib diisi (maksimal 5 nomor).
+                    Minimal 1 nomor telepon / WhatsApp wajib diisi (maksimal 5
+                    nomor).
                   </p>
                 </div>
               </div>
 
               {isEditMode && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-[11px] text-amber-800 leading-relaxed">
-                  Nomor telepon saat ini sebagian disamarkan (*). Jika Anda tidak ingin mengubah nomor telepon, biarkan apa adanya. Jika ingin memperbarui, silakan ketik ulang nomor telepon baru secara lengkap.
+                  Nomor telepon saat ini sebagian disamarkan (*). Jika Anda
+                  tidak ingin mengubah nomor telepon, biarkan apa adanya. Jika
+                  ingin memperbarui, silakan ketik ulang nomor telepon baru
+                  secara lengkap.
                 </div>
               )}
 
@@ -641,21 +743,31 @@ function FormIndividuContent() {
                       <label className="block text-xs font-medium text-slate-700 mb-1.5">
                         {idx === 0 ? (
                           <>
-                            Nomor Telepon / WhatsApp Utama <span className="text-red-500">*</span>
+                            Nomor Telepon / WhatsApp Utama{" "}
+                            <span className="text-red-500">*</span>
                           </>
                         ) : (
                           <>
                             Nomor Cadangan #{idx + 1}{" "}
-                            <span className="text-slate-400 font-normal">(Opsional)</span>
+                            <span className="text-slate-400 font-normal">
+                              (Opsional)
+                            </span>
                           </>
                         )}
                       </label>
                       <input
                         type="tel"
+                        required={idx === 0}
                         disabled={isSubmitting || success}
-                        placeholder={idx === 0 ? "Contoh: 081234567890" : "Nomor telepon cadangan"}
+                        placeholder={
+                          idx === 0
+                            ? "Contoh: 081234567890"
+                            : "Nomor telepon cadangan"
+                        }
                         value={tel}
-                        onChange={(e) => handleTeleponChange(idx, e.target.value)}
+                        onChange={(e) =>
+                          handleTeleponChange(idx, e.target.value)
+                        }
                         className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-hidden focus:ring-2 focus:ring-slate-900/10 disabled:bg-slate-50 transition"
                       />
                     </div>
@@ -728,6 +840,7 @@ function FormIndividuContent() {
                   <input
                     id="kota"
                     type="text"
+                    required
                     disabled={isSubmitting || success}
                     placeholder="Contoh: Kota Bandung"
                     value={formData.kota}
@@ -744,12 +857,12 @@ function FormIndividuContent() {
                     htmlFor="kecamatan"
                     className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
-                    Kecamatan{" "}
-                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                    Kecamatan <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="kecamatan"
                     type="text"
+                    required
                     disabled={isSubmitting || success}
                     placeholder="Contoh: Coblong"
                     value={formData.kecamatan}
@@ -768,12 +881,12 @@ function FormIndividuContent() {
                     htmlFor="desa"
                     className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
-                    Desa / Kelurahan{" "}
-                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                    Desa / Kelurahan <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="desa"
                     type="text"
+                    required
                     disabled={isSubmitting || success}
                     placeholder="Contoh: Dago"
                     value={formData.desa}
@@ -790,12 +903,12 @@ function FormIndividuContent() {
                     htmlFor="rt_rw"
                     className="block text-xs font-medium text-slate-700 mb-1.5"
                   >
-                    RT / RW{" "}
-                    <span className="text-slate-400 font-normal">(Opsional)</span>
+                    RT / RW <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="rt_rw"
                     type="text"
+                    required
                     disabled={isSubmitting || success}
                     placeholder="Contoh: 002/005"
                     value={formData.rt_rw}
@@ -809,12 +922,11 @@ function FormIndividuContent() {
               </div>
             </div>
 
-            {/* Tombol Simpan & Batal */}
-            <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
+            <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
               <button
                 type="submit"
-                disabled={isSubmitting || success}
-                className="w-full sm:w-auto flex-1 inline-flex items-center justify-center rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:opacity-60 transition cursor-pointer"
+                disabled={!isFormValid || isSubmitting || success}
+                className="w-full sm:w-auto flex-1 inline-flex items-center justify-center rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white hover:bg-slate-800 focus:outline-hidden focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
                 {isSubmitting ? (
                   <span className="inline-flex items-center gap-2">

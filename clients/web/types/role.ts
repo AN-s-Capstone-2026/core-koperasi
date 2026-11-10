@@ -5,7 +5,7 @@
  * sebenarnya tetap ditentukan backend (token + endpoint ter-scope koperasi),
  * jadi memiliki nilai `Role` tidak pernah memberi akses tambahan.
  */
-export type Role = "Anggota" | "Pengurus" | "Pengelola" | "Pengawas";
+export type Role = "Umum" | "Anggota" | "Pengurus" | "Pengelola" | "Pengawas";
 
 export interface RoleInfo {
   role: Role;

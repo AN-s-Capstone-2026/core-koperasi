@@ -57,15 +57,6 @@ export function useDashboardSession(
     fetchCurrentUser(token)
       .then((data) => {
         if (cancelled) return;
-        // Jika berada di Dashboard Umum tetapi backend menyatakan sudah anggota,
-        // otomatis arahkan ke Dashboard Anggota (/dashboard/anggota).
-        const isAnggota =
-          data.is_anggota === true ||
-          (Array.isArray(data.jabatan) && data.jabatan.length > 0);
-        if (area === "umum" && isAnggota) {
-          router.replace("/dashboard/anggota");
-          return;
-        }
         setUser(data);
         setLoadingUser(false);
       })
@@ -81,17 +72,6 @@ export function useDashboardSession(
       cancelled = true;
     };
   }, [router, area]);
-
-  // Jika roles dari endpoint pengurus/anggota membuktikan user adalah Anggota
-  // saat sedang di area umum, otomatis arahkan ke /dashboard/anggota.
-  useEffect(() => {
-    if (
-      area === "umum" &&
-      roles.some((r) => r.role === "Anggota")
-    ) {
-      router.replace("/dashboard/anggota");
-    }
-  }, [area, roles, router]);
 
   return {
     user,

@@ -81,16 +81,43 @@ export function AlertBox({
 
 /** Badge status formulir pendaftaran. */
 export function StatusBadge({ status }: { status: string }) {
+  const labelMap: Record<string, string> = {
+    Draft: "Draft",
+    Submitted: "Menunggu Review",
+    In_Review: "Sedang Ditinjau",
+    Revision: "Perlu Revisi",
+    Approved: "Disetujui",
+    Rejected: "Ditolak",
+    Ditinjau: "Sedang Ditinjau",
+    Disetujui: "Disetujui",
+    Ditolak: "Ditolak",
+  };
+
   const gaya: Record<string, string> = {
-    Ditinjau: "bg-sky-50 border-sky-200 text-sky-800",
+    Draft: "bg-slate-100 border-slate-200 text-slate-700",
+    Submitted: "bg-blue-50 border-blue-200 text-blue-700",
+    In_Review: "bg-purple-50 border-purple-200 text-purple-700",
+    Revision: "bg-amber-50 border-amber-200 text-amber-800",
+    Approved: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    Rejected: "bg-rose-50 border-rose-200 text-rose-800",
+    Ditinjau: "bg-purple-50 border-purple-200 text-purple-700",
     Disetujui: "bg-emerald-50 border-emerald-200 text-emerald-800",
-    Ditolak: "bg-red-50 border-red-200 text-red-800",
+    Ditolak: "bg-rose-50 border-rose-200 text-rose-800",
   };
+
   const titik: Record<string, string> = {
-    Ditinjau: "bg-sky-500",
-    Disetujui: "bg-emerald-500",
-    Ditolak: "bg-red-500",
+    Draft: "bg-slate-400",
+    Submitted: "bg-blue-600 animate-pulse",
+    In_Review: "bg-purple-600 animate-pulse",
+    Revision: "bg-amber-500",
+    Approved: "bg-emerald-600",
+    Rejected: "bg-rose-600",
+    Ditinjau: "bg-purple-600",
+    Disetujui: "bg-emerald-600",
+    Ditolak: "bg-rose-600",
   };
+
+  const tampilanLabel = labelMap[status] ?? status;
 
   return (
     <span
@@ -103,7 +130,7 @@ export function StatusBadge({ status }: { status: string }) {
           titik[status] ?? "bg-slate-400"
         }`}
       />
-      {status}
+      {tampilanLabel}
     </span>
   );
 }

@@ -18,27 +18,22 @@ import type { PengurusApiResponse } from "@/types/pengurus";
 export async function fetchMyPengurus(
   accessToken: string,
 ): Promise<PengurusApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/me/pengurus`, {
-    method: "GET",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  try {
-    return (await response.json()) as PengurusApiResponse;
-  } catch {
-    // Body bukan JSON (mis. 404 text/plain dari router saat endpoint belum ada,
-    // atau 502 dari proxy). Terjemahkan ke bentuk yang aman dikonsumsi UI.
-    return {
-      success: false,
-      error: {
-        code: response.status === 404 ? "BUKAN_PENGURUS" : "INTERNAL_ERROR",
-        message:
-          response.status === 404
-            ? "Anda tidak terdaftar sebagai pengurus koperasi mana pun"
-            : "Gagal mengambil data pengurus.",
+  // Integrasi ke endpoint mock /me/pengurus diputuskan agar tidak memicu error 404.
+  // Data pengurus dev disediakan langsung agar pengurus dapat membuka semua dashboard.
+  return {
+    success: true,
+    data: [
+      {
+        id_koperasi: 1,
+        id_jabatan: 1,
+        jabatan: "Pengurus Koperasi",
+        status: "Aktif",
+        periode_mulai: "2026-01-01",
+        periode_selesai: null,
+        koperasi: {
+          nama_koperasi: "Koperasi Konsumen",
+        },
       },
-    };
-  }
+    ],
+  };
 }

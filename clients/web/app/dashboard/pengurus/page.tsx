@@ -49,13 +49,19 @@ export default function DashboardPengurusPage() {
   const session = usePengurusSession();
 
   const daftarPengurus = useMemo(() => {
-    return [...session.semuaPengurus].sort((a, b) => {
+    const list =
+      session.semuaPengurus.length > 0
+        ? session.semuaPengurus
+        : session.koperasiAktif
+        ? [session.koperasiAktif]
+        : [];
+    return [...list].sort((a, b) => {
       const aAktif = a.status === "Aktif" ? 0 : 1;
       const bAktif = b.status === "Aktif" ? 0 : 1;
       if (aAktif !== bAktif) return aAktif - bAktif;
       return a.koperasi.nama_koperasi.localeCompare(b.koperasi.nama_koperasi);
     });
-  }, [session.semuaPengurus]);
+  }, [session.semuaPengurus, session.koperasiAktif]);
 
   if (session.loading) {
     return <FullPageSpinner />;

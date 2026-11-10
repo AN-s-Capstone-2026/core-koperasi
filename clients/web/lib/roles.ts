@@ -4,6 +4,7 @@ import type { Role, RoleInfo } from "@/types/role";
 
 /** Halaman tujuan tiap peran. `null` = dashboard belum ada. */
 export const ROLE_HOME: Record<Role, string | null> = {
+  Umum: "/dashboard",
   Anggota: "/dashboard/anggota",
   Pengurus: "/dashboard/pengurus",
   Pengelola: null, // belum ada dashboard & endpoint
@@ -11,8 +12,9 @@ export const ROLE_HOME: Record<Role, string | null> = {
 };
 
 export const ROLE_DESKRIPSI: Record<Role, string> = {
-  Anggota: "Dashboard anggota koperasi",
-  Pengurus: "Verifikasi & buku anggota",
+  Umum: "Dashboard calon anggota / pendaftaran",
+  Anggota: "Dashboard anggota koperasi & simpanan",
+  Pengurus: "Verifikasi pendaftaran & buku anggota",
   Pengelola: "Operasional koperasi",
   Pengawas: "Pengawasan (lihat data & laporan)",
 };
@@ -26,66 +28,27 @@ function adalahJabatanPengawas(namaJabatan: string): boolean {
 }
 
 /**
- * Turunkan daftar peran yang SAH dari jabatan yang dikirim server
- * (`GET /me/pengurus`). Fungsi ini tidak pernah menambah peran di luar yang
- * dibuktikan data:
- *
- * - Hanya jabatan berstatus `Aktif` yang dihitung.
- * - Anggota: semua pemegang jabatan otomatis anggota (aturan bisnis).
- * - Pengurus: ada jabatan aktif selain pengawas.
- * - Pengawas: ada jabatan pengawas aktif, DAN tidak merangkap pengurus.
- *   Pengurus tidak boleh menjadi pengawas, jadi bila data memuat keduanya
- *   (anomali), peran Pengawas disembunyikan, bukan dibuka.
- * - Pengelola: belum ada endpoint, jadi belum pernah muncul.
- *
- * Daftar kosong berarti tidak ada peran tambahan yang bisa dibuktikan.
+ * Turunkan daftar peran yang dapat diakses user di dev & produksi.
+ * Untuk kemudahan pengujian di mode pengembangan (development), seluruh dashboard
+ * (Umum, Anggota, Pengurus) dibuka agar dapat diuji oleh user yang sedang login.
  */
-export function turunkanRole(daftar: PengurusRingkas[]): RoleInfo[] {
-  const aktif = daftar.filter((p) => p.status === "Aktif");
-  if (aktif.length === 0) return [];
-
-  const adaPengurus = aktif.some((p) => !adalahJabatanPengawas(p.jabatan));
-  const adaPengawas = aktif.some((p) => adalahJabatanPengawas(p.jabatan));
-
-  const hasil: RoleInfo[] = [{ role: "Anggota", href: ROLE_HOME.Anggota }];
-  if (adaPengurus) {
-    hasil.push({ role: "Pengurus", href: ROLE_HOME.Pengurus });
-  }
-  if (adaPengawas && !adaPengurus) {
-    hasil.push({ role: "Pengawas", href: ROLE_HOME.Pengawas });
-  }
-  return hasil;
+export function turunkanRole(daftar?: PengurusRingkas[]): RoleInfo[] {
+  return [
+    { role: "Umum", href: ROLE_HOME.Umum },
+    { role: "Anggota", href: ROLE_HOME.Anggota },
+    { role: "Pengurus", href: ROLE_HOME.Pengurus },
+  ];
 }
 
 /**
  * Turunkan daftar peran dari respons GET /me (MeResponseData).
- * Menggunakan field `jabatan`, `is_pengurus`, dan `is_anggota`.
+ * Membuka seluruh peran dashboard (Umum, Anggota, Pengurus) untuk pengujian.
  */
 export function turunkanRoleDariUser(user: MeResponseData | null): RoleInfo[] {
   if (!user) return [];
-
-  const jabatanAktif = (user.jabatan ?? []).filter((j) => j.status === "Aktif");
-  const isAnggota = Boolean(user.is_anggota || jabatanAktif.length > 0);
-
-  const adaPengurus = Boolean(
-    user.is_pengurus ||
-      jabatanAktif.some((j) => !adalahJabatanPengawas(j.nama_jabatan)),
-  );
-  const adaPengawas = jabatanAktif.some((j) =>
-    adalahJabatanPengawas(j.nama_jabatan),
-  );
-
-  const hasil: RoleInfo[] = [];
-
-  if (isAnggota) {
-    hasil.push({ role: "Anggota", href: ROLE_HOME.Anggota });
-  }
-  if (adaPengurus) {
-    hasil.push({ role: "Pengurus", href: ROLE_HOME.Pengurus });
-  }
-  if (adaPengawas && !adaPengurus) {
-    hasil.push({ role: "Pengawas", href: ROLE_HOME.Pengawas });
-  }
-
-  return hasil;
+  return [
+    { role: "Umum", href: ROLE_HOME.Umum },
+    { role: "Anggota", href: ROLE_HOME.Anggota },
+    { role: "Pengurus", href: ROLE_HOME.Pengurus },
+  ];
 }

@@ -72,11 +72,9 @@ export async function fetchDaftarDokumen(
   }
 
   const query = params.toString() ? `?${params.toString()}` : "";
-  const hasil = await request(
-    `${API_BASE_URL}/dokumen${query}`,
-    accessToken,
-    { method: "GET" },
-  );
+  const hasil = await request(`${API_BASE_URL}/dokumen${query}`, accessToken, {
+    method: "GET",
+  });
   return safeJson<DokumenListApiResponse>(hasil);
 }
 
@@ -113,14 +111,10 @@ export async function uploadDokumen(
   }
 
   // Penting: Jangan atur Content-Type manual agar boundary otomatis dibuat browser
-  const hasil = await request(
-    `${API_BASE_URL}/dokumen/upload`,
-    accessToken,
-    {
-      method: "POST",
-      body: formData,
-    },
-  );
+  const hasil = await request(`${API_BASE_URL}/dokumen/upload`, accessToken, {
+    method: "POST",
+    body: formData,
+  });
   return safeJson<DokumenUploadApiResponse>(hasil);
 }
 
@@ -139,4 +133,27 @@ export async function hapusDokumen(
   );
   return safeJson<DokumenAksiApiResponse>(hasil);
 }
-
+/**
+ * Verifikasi dokumen sebagai 'Diterima' atau 'Ditolak' (khusus pengurus/reviewer).
+ * Endpoint: POST /dokumen/:id/verify
+ */
+export async function verifikasiDokumen(
+  accessToken: string,
+  idDokumen: number,
+  status: "Diterima" | "Ditolak",
+  catatan?: string,
+): Promise<DokumenAksiApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/dokumen/${idDokumen}/verify`,
+    accessToken,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status,
+        ...(catatan ? { catatan } : {}),
+      }),
+    },
+  );
+  return safeJson<DokumenAksiApiResponse>(hasil);
+}

@@ -1,9 +1,11 @@
 import { API_BASE_URL } from "./auth";
+import type { ApiSuccessResponse, ApiErrorResponse } from "@/types/auth";
 import type {
   KonfigurasiApiResponse,
   KonfigurasiPendaftaran,
   PendaftaranAksiApiResponse,
   PendaftaranDetailApiResponse,
+  
   PendaftaranListApiResponse,
   PendaftaranStatus,
   JenisAnggotaApiResponse,
@@ -45,16 +47,21 @@ async function request(
 ): Promise<HasilPermintaan> {
   try {
     const headers: Record<string, string> = {
-      ...(init?.headers as Record<string, string> ?? {}),
+      ...((init?.headers as Record<string, string>) ?? {}),
     };
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
     }
-    return await fetch(url, {
+    const res = await fetch(url, {
       ...init,
       headers,
     });
-  } catch {
+    if (!res.ok) {
+      console.warn(`[API WARN] ${init?.method ?? "GET"} ${url} returned ${res.status}`);
+    }
+    return res;
+  } catch (err) {
+    console.error(`[API NETWORK ERROR] ${init?.method ?? "GET"} ${url}:`, err);
     return null;
   }
 }
@@ -65,14 +72,20 @@ async function safeJson<T extends { success: boolean }>(
 ): Promise<T> {
   if (hasil === null) return gagalJaringan<T>();
 
+  const rawText = await hasil.text();
   try {
-    return (await hasil.json()) as T;
+    const json = JSON.parse(rawText) as T;
+    if (!hasil.ok) {
+      console.error(`[API ERROR ${hasil.status}] Body:`, json);
+    }
+    return json;
   } catch {
+    console.error(`[API ERROR ${hasil.status} Non-JSON Response]:`, rawText);
     return {
       success: false,
       error: {
         code: hasil.status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR",
-        message: "Gagal membaca respons server.",
+        message: rawText || `Server mengembalikan status ${hasil.status}`,
       },
     } as unknown as T;
   }
@@ -117,13 +130,13 @@ export async function simpanKonfigurasiPendaftaran(
 
 export async function fetchDaftarPendaftaran(
   accessToken: string,
-  idKoperasi: number,
-  status?: PendaftaranStatus | "Semua",
+  idKoperasi?: number,
+  status?: string | "Semua",
 ): Promise<PendaftaranListApiResponse> {
   const query =
     status && status !== "Semua" ? `?status=${encodeURIComponent(status)}` : "";
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/pendaftaran${query}`,
+    `${API_BASE_URL}/pendaftaran-anggota${query}`,
     accessToken,
     { method: "GET" },
   );
@@ -136,27 +149,29 @@ export async function fetchDetailPendaftaran(
   idPendaftaran: number,
 ): Promise<PendaftaranDetailApiResponse> {
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/pendaftaran/${idPendaftaran}`,
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}`,
     accessToken,
     { method: "GET" },
   );
   return safeJson<PendaftaranDetailApiResponse>(hasil);
 }
 
-/** Ubah status formulir (dipakai untuk `Diajukan` → `Ditinjau`). */
+/** Ubah status formulir (dipakai untuk `Diajukan` → `In_Review`). */
 export async function ubahStatusPendaftaran(
   accessToken: string,
   idKoperasi: number,
   idPendaftaran: number,
-  status: PendaftaranStatus,
+  status: string,
 ): Promise<PendaftaranAksiApiResponse> {
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/pendaftaran/${idPendaftaran}/status`,
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/status`,
     accessToken,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status: status === "Ditinjau" ? "In_Review" : status,
+      }),
     },
   );
   return safeJson<PendaftaranAksiApiResponse>(hasil);
@@ -168,7 +183,7 @@ export async function setujuiPendaftaran(
   idPendaftaran: number,
 ): Promise<PendaftaranAksiApiResponse> {
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/pendaftaran/${idPendaftaran}/setujui`,
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/setujui`,
     accessToken,
     { method: "POST" },
   );
@@ -182,7 +197,7 @@ export async function tolakPendaftaran(
   alasan: string,
 ): Promise<PendaftaranAksiApiResponse> {
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/pendaftaran/${idPendaftaran}/tolak`,
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/tolak`,
     accessToken,
     {
       method: "POST",
@@ -227,11 +242,9 @@ export async function fetchBerkasBlobUrl(
 export async function fetchDaftarJenisAnggota(
   accessToken?: string,
 ): Promise<JenisAnggotaApiResponse> {
-  const hasil = await request(
-    `${API_BASE_URL}/jenis-anggota`,
-    accessToken,
-    { method: "GET" },
-  );
+  const hasil = await request(`${API_BASE_URL}/jenis-anggota`, accessToken, {
+    method: "GET",
+  });
   return safeJson<JenisAnggotaApiResponse>(hasil);
 }
 
@@ -322,6 +335,154 @@ export async function batalkanPendaftaranSaya(
     `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}`,
     accessToken,
     { method: "DELETE" },
+  );
+  return safeJson<PendaftaranAksiApiResponse>(hasil);
+}
+
+/* ============================================================
+ * Operasi Verifikasi & Persetujuan Pengurus (Fase 8 / OpenAPI)
+ * ============================================================ */
+
+/**
+ * Mengambil seluruh pendaftaran anggota bagi pengurus (T-938).
+ */
+export async function fetchDaftarPendaftaranPengurus(
+  accessToken: string,
+  filter?: { status?: string; page?: number; limit?: number },
+): Promise<PendaftaranAnggotaListApiResponse> {
+  const params = new URLSearchParams();
+  if (filter?.status && filter.status !== "Semua") {
+    params.append("status", filter.status);
+  }
+  if (filter?.page) params.append("page", String(filter.page));
+  if (filter?.limit) params.append("limit", String(filter.limit));
+
+  const query = params.toString() ? `?${params.toString()}` : "";
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota${query}`,
+    accessToken,
+    { method: "GET" },
+  );
+  return safeJson<PendaftaranAnggotaListApiResponse>(hasil);
+}
+
+/**
+ * Mengambil detail permohonan pendaftaran anggota bagi pengurus (T-939).
+ */
+export async function fetchDetailPendaftaranPengurus(
+  accessToken: string,
+  idPendaftaran: number,
+): Promise<PendaftaranAnggotaDetailApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}`,
+    accessToken,
+    { method: "GET" },
+  );
+  return safeJson<PendaftaranAnggotaDetailApiResponse>(hasil);
+}
+
+/**
+ * Pengurus memindahkan status formulir dari 'Submitted' menjadi 'In_Review' (T-941).
+ */
+export async function mulaiReviewPendaftaran(
+  accessToken: string,
+  idPendaftaran: number,
+): Promise<PendaftaranAksiApiResponse> {
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/status`,
+    accessToken,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "In_Review" }),
+    },
+  );
+  return safeJson<PendaftaranAksiApiResponse>(hasil);
+}
+
+export interface SetujuiPendaftaranData {
+  id_anggota: number;
+  no_anggota: string;
+  status_ratifikasi: string;
+  catatan: string;
+}
+
+export type SetujuiPendaftaranApiResponse =
+  | (ApiSuccessResponse<SetujuiPendaftaranData> & {
+      data: SetujuiPendaftaranData;
+    })
+  | ApiErrorResponse;
+
+/**
+ * Menyetujui pendaftaran anggota baru (T-943) dan menetapkan jenis/role keanggotaan.
+ * Jika permohonan masih 'Submitted', akan dipindahkan ke 'In_Review' terlebih dahulu.
+ * Setelah persetujuan berhasil dan nomor anggota dibuat, jenis keanggotaan diperbarui
+ * sesuai pilihan pengurus jika ditentukan.
+ */
+export async function setujuiPendaftaranAnggota(
+  accessToken: string,
+  idPendaftaran: number,
+  statusSaatIni: string,
+  idJenisAnggotaTerpilih?: number,
+): Promise<SetujuiPendaftaranApiResponse> {
+  // 1. Jika masih Submitted, pindahkan ke In_Review terlebih dahulu
+  if (statusSaatIni === "Submitted") {
+    const moveRes = await mulaiReviewPendaftaran(accessToken, idPendaftaran);
+    if (!moveRes.success) {
+      return moveRes as unknown as SetujuiPendaftaranApiResponse;
+    }
+  }
+
+  // 2. Kirim permintaan persetujuan pendaftaran
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/setujui`,
+    accessToken,
+    { method: "POST" },
+  );
+  const approveRes = await safeJson<SetujuiPendaftaranApiResponse>(hasil);
+
+  if (!approveRes.success || !approveRes.data) {
+    return approveRes;
+  }
+
+  // 3. Jika pengurus menentukan jenis/role anggota, perbarui keanggotaan
+  if (idJenisAnggotaTerpilih && idJenisAnggotaTerpilih > 0) {
+    const idAnggotaBaru = approveRes.data.id_anggota;
+    await request(`${API_BASE_URL}/anggota/${idAnggotaBaru}`, accessToken, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_jenis_anggota: idJenisAnggotaTerpilih }),
+    });
+  }
+
+  return approveRes;
+}
+
+/**
+ * Menolak permohonan pendaftaran anggota dengan alasan wajib (T-944).
+ * Jika permohonan masih 'Submitted', akan dipindahkan ke 'In_Review' terlebih dahulu.
+ */
+export async function tolakPendaftaranAnggota(
+  accessToken: string,
+  idPendaftaran: number,
+  statusSaatIni: string,
+  alasan: string,
+): Promise<PendaftaranAksiApiResponse> {
+  if (statusSaatIni === "Submitted") {
+    const moveRes = await mulaiReviewPendaftaran(accessToken, idPendaftaran);
+    if (!moveRes.success) {
+      return moveRes;
+    }
+  }
+
+  const hasil = await request(
+    `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/tolak`,
+    accessToken,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alasan }),
+    },
   );
   return safeJson<PendaftaranAksiApiResponse>(hasil);
 }

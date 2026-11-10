@@ -135,7 +135,10 @@ export default function DashboardShell({
             </div>
           </div>
 
-          <RoleSwitcher roles={roles} aktif="Anggota" />
+          <RoleSwitcher
+            roles={roles}
+            aktif={portalLabel === "Area Anggota" ? "Anggota" : "Umum"}
+          />
 
           <button
             type="button"
@@ -196,7 +199,11 @@ export default function DashboardShell({
           <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1">
             {roles.length > 1 && (
               <div className="pb-2 mb-1 border-b border-slate-100">
-                <RoleSwitcher roles={roles} aktif="Anggota" arah="bawah" />
+                <RoleSwitcher
+                  roles={roles}
+                  aktif={portalLabel === "Area Anggota" ? "Anggota" : "Umum"}
+                  arah="bawah"
+                />
               </div>
             )}
             {navItems.map((item) => {

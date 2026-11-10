@@ -25,6 +25,12 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "dokumen",
+    label: "Verifikasi Dokumen",
+    href: "/dashboard/pengurus/dokumen",
+    badge: null,
+  },
+  {
     id: "anggota",
     label: "Buku Anggota",
     href: "/dashboard/pengurus/anggota",

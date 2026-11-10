@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import type { MeResponseData } from "@/types/auth";
 import type {
@@ -18,7 +18,11 @@ import {
   submitPengajuanPendaftaran,
   batalkanPendaftaranSaya,
 } from "@/lib/pendaftaran";
-import { fetchDaftarDokumen } from "@/lib/dokumen";
+import {
+  fetchDaftarDokumen,
+  uploadDokumen,
+  verifikasiDokumen,
+} from "@/lib/dokumen";
 
 interface PendaftaranAnggotaViewProps {
   user: MeResponseData | null;
@@ -39,6 +43,13 @@ function formatTanggalIndonesia(tanggalStr?: string | null): string {
   } catch {
     return tanggalStr;
   }
+}
+
+function formatUkuranFile(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "-";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function renderStatusBadge(status: StatusPendaftaranAnggota) {
@@ -94,14 +105,19 @@ function renderStatusBadge(status: StatusPendaftaranAnggota) {
   }
 }
 
-export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewProps) {
+export default function PendaftaranAnggotaView({
+  user,
+}: PendaftaranAnggotaViewProps) {
   const [loading, setLoading] = useState(true);
   const [pesanError, setPesanError] = useState<string | null>(null);
   const [pesanSukses, setPesanSukses] = useState<string | null>(null);
 
   // Data pendaftaran aktif / terkini
-  const [activePendaftaran, setActivePendaftaran] = useState<PendaftaranAnggotaDetail | null>(null);
-  const [pendaftaranList, setPendaftaranList] = useState<PendaftaranAnggotaItem[]>([]);
+  const [activePendaftaran, setActivePendaftaran] =
+    useState<PendaftaranAnggotaDetail | null>(null);
+  const [pendaftaranList, setPendaftaranList] = useState<
+    PendaftaranAnggotaItem[]
+  >([]);
 
   // Dokumen aktif pengguna (untuk validasi prasyarat)
   const [dokumenAktif, setDokumenAktif] = useState<DokumenItem[]>([]);
@@ -115,7 +131,14 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
   const [submitting, setSubmitting] = useState(false);
   const [canceling, setCanceling] = useState(false);
 
-  const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+  // Upload langsung berkas persyaratan (Skenario A)
+  const [uploadingKtp, setUploadingKtp] = useState(false);
+  const [uploadingKk, setUploadingKk] = useState(false);
+  const ktpInputRef = useRef<HTMLInputElement>(null);
+  const kkInputRef = useRef<HTMLInputElement>(null);
+
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
   const muatData = async () => {
     if (!token) return;
@@ -128,7 +151,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
       setPendaftaranList(resRiwayat.data);
       // Ambil yang paling baru (pertama)
       const latest = resRiwayat.data[0];
-      const resDetail = await fetchDetailPendaftaranSaya(token, latest.id_pendaftaran);
+      const resDetail = await fetchDetailPendaftaranSaya(
+        token,
+        latest.id_pendaftaran,
+      );
       if (resDetail.success && resDetail.data) {
         setActivePendaftaran(resDetail.data);
       }
@@ -158,7 +184,49 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
     muatData();
   }, [token]);
 
-  // Evaluasi Kelayakan Prasyarat
+  // Handler Upload Berkas Langsung (Skenario A)
+  const handleUploadBerkasLangsung = async (
+    file: File | null,
+    jenis: "KTP" | "KK",
+  ) => {
+    if (!token || !file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setPesanError(`Ukuran berkas ${jenis} terlalu besar (maksimal 5 MB).`);
+      return;
+    }
+
+    const tipeBoleh = ["image/jpeg", "image/png", "application/pdf"];
+    if (!tipeBoleh.includes(file.type)) {
+      setPesanError(
+        `Format berkas ${jenis} tidak didukung. Gunakan format JPG, PNG, atau PDF.`,
+      );
+      return;
+    }
+
+    setPesanError(null);
+    setPesanSukses(null);
+    if (jenis === "KTP") setUploadingKtp(true);
+    else setUploadingKk(true);
+
+    const res = await uploadDokumen(token, {
+      file,
+      jenis,
+      tujuan: "profil",
+    });
+
+    if (jenis === "KTP") setUploadingKtp(false);
+    else setUploadingKk(false);
+
+    if (res.success) {
+      setPesanSukses(`Berkas ${jenis} berhasil diunggah.`);
+      await muatData();
+    } else {
+      setPesanError(res.error?.message || `Gagal mengunggah berkas ${jenis}.`);
+    }
+  };
+
+  // Evaluasi Kelayakan Prasyarat (Skenario A)
   const profil = user?.individu;
   const dataKosong: string[] = [];
   if (!profil) {
@@ -173,7 +241,11 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
     if (!profil.kecamatan) dataKosong.push("Kecamatan");
     if (!profil.desa) dataKosong.push("Desa");
     if (!profil.rt_rw) dataKosong.push("RT/RW");
-    if (!Array.isArray(profil.no_telepon) || profil.no_telepon.length === 0 || !profil.no_telepon[0]) {
+    if (
+      !Array.isArray(profil.no_telepon) ||
+      profil.no_telepon.length === 0 ||
+      !profil.no_telepon[0]
+    ) {
       dataKosong.push("No. Telepon");
     }
   }
@@ -181,45 +253,71 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
   const isProfilLengkap = dataKosong.length === 0;
 
   const ktpDokumen = dokumenAktif.find((d) => d.jenis === "KTP");
+  const isKtpUploaded = Boolean(ktpDokumen);
   const isKtpDiterima = ktpDokumen?.status === "Diterima";
 
   const kkDokumen = dokumenAktif.find((d) => d.jenis === "KK");
+  const isKkUploaded = Boolean(kkDokumen);
   const isKkDiterima = kkDokumen?.status === "Diterima";
 
+  // Sesuai aturan backend: permohonan pendaftaran dapat dikirim jika profil lengkap dan KTP/KK sudah berstatus Diterima
   const semuaPrasyaratLolos = isProfilLengkap && isKtpDiterima && isKkDiterima;
 
-  // Handler Buat Draft Pendaftaran
-  const handleBuatDraft = async () => {
-    if (!token || !selectedJenisId) return;
+  // Handler Ajukan Pendaftaran Langsung (Buat Draft & Submit ke Pengurus)
+  const handleAjukanPendaftaran = async () => {
+    if (!token) return;
+    const defaultJenisId =
+      selectedJenisId ||
+      (jenisAnggotaList.length > 0 ? jenisAnggotaList[0].id_jenis_anggota : 1);
 
     setCreatingDraft(true);
     setPesanError(null);
     setPesanSukses(null);
 
-    const res = await buatDraftPendaftaran(token, selectedJenisId);
-    setCreatingDraft(false);
+    const res = await buatDraftPendaftaran(token, defaultJenisId);
 
-    if (res.success) {
-      setPesanSukses("Draft formulir pendaftaran anggota berhasil dibuat! Periksa rincian data Anda lalu kirim pengajuan.");
-      // Muat ulang detail pendaftaran yang baru dibuat
-      if (res.data) {
-        const resDetail = await fetchDetailPendaftaranSaya(token, res.data.id_pendaftaran);
-        if (resDetail.success && resDetail.data) {
-          setActivePendaftaran(resDetail.data);
-        }
-      }
-    } else {
-      if (res.error?.code === "DOKUMEN_KTP_REQUIRED") {
-        setPesanError("Dokumen KTP aktif belum berstatus Diterima oleh pengurus.");
-      } else if (res.error?.code === "DOKUMEN_KK_REQUIRED") {
-        setPesanError("Dokumen KK aktif belum berstatus Diterima oleh pengurus.");
-      } else if (res.error?.code === "PROFILE_INCOMPLETE") {
+    if (!res.success) {
+      setCreatingDraft(false);
+      console.error("[Pendaftaran] Gagal membuat draft:", res.error);
+      if (
+        res.error.code === "DOKUMEN_KTP_REQUIRED" ||
+        res.error.code === "DOKUMEN_KK_REQUIRED"
+      ) {
+        setPesanError(
+          "Dokumen KTP/KK Anda masih menunggu verifikasi pengurus. Silakan verifikasi dokumen di menu 'Verifikasi Dokumen' Dashboard Pengurus terlebih dahulu.",
+        );
+      } else if (res.error.code === "PROFILE_INCOMPLETE") {
         setPesanError("Data identitas kependudukan Anda belum lengkap.");
-      } else if (res.error?.code === "PENDAFTARAN_EXISTS") {
+      } else if (res.error.code === "PENDAFTARAN_EXISTS") {
         setPesanError("Anda sudah memiliki permohonan pendaftaran yang aktif.");
       } else {
-        setPesanError(res.error?.message || "Gagal membuat draft pendaftaran.");
+        setPesanError(`Gagal membuat draft pendaftaran: ${res.error.message || res.error.code}`);
       }
+      return;
+    }
+
+    if (res.data) {
+      const draftId = res.data.id_pendaftaran;
+      // Otomatis kirim permohonan ke pengurus
+      const submitRes = await submitPengajuanPendaftaran(token, draftId);
+      setCreatingDraft(false);
+
+      if (submitRes.success) {
+        setPesanSukses(
+          "Permohonan pendaftaran anggota Anda telah berhasil dikirim ke pengurus koperasi!",
+        );
+      } else {
+        console.error("[Pendaftaran] Gagal submit pengajuan:", submitRes.error);
+        setPesanError(
+          `Draft pendaftaran berhasil dibuat (ID #${draftId}), namun pengiriman ke pengurus gagal: ${
+            submitRes.error?.message || submitRes.error?.code || "Terjadi kesalahan internal server (500)"
+          }. Anda dapat meninjau berkas atau mencoba klik 'Kirim Pengajuan Sekarang' di bawah.`,
+        );
+      }
+      muatData();
+    } else {
+      setCreatingDraft(false);
+      muatData();
     }
   };
 
@@ -235,13 +333,20 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
     setSubmitting(false);
 
     if (res.success) {
-      setPesanSukses("Permohonan pendaftaran anggota Anda telah berhasil dikirim ke pengurus!");
+      setPesanSukses(
+        "Permohonan pendaftaran anggota Anda telah berhasil dikirim ke pengurus!",
+      );
       muatData();
     } else {
+      console.error("[Pendaftaran] Gagal submit pengajuan:", res.error);
       if (res.error?.code === "DOKUMEN_INCOMPLETE") {
-        setPesanError("Dokumen KTP dan KK aktif harus berstatus Diterima oleh pengurus sebelum pengajuan dapat dikirim.");
+        setPesanError(
+          "Dokumen KTP dan KK aktif harus berstatus Diterima oleh pengurus sebelum pengajuan dapat dikirim.",
+        );
       } else {
-        setPesanError(res.error?.message || "Gagal mengirim permohonan pendaftaran.");
+        setPesanError(
+          `Gagal mengirim permohonan pendaftaran: ${res.error?.message || res.error?.code || "Terjadi kesalahan internal (500)"}`,
+        );
       }
     }
   };
@@ -315,7 +420,7 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                   {activePendaftaran.no_pendaftaran}
                 </div>
                 <h2 className="text-xl font-semibold text-slate-900 mt-0.5">
-                  Pengajuan Keanggotaan: {activePendaftaran.nama_jenis}
+                  Permohonan Pendaftaran Keanggotaan
                 </h2>
               </div>
               <div>{renderStatusBadge(activePendaftaran.status)}</div>
@@ -349,10 +454,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     activePendaftaran.status === "Submitted"
                       ? "border-blue-500 bg-blue-50 font-medium text-blue-900"
                       : activePendaftaran.status === "In_Review" ||
-                        activePendaftaran.status === "Approved" ||
-                        activePendaftaran.status === "Revision"
-                      ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
-                      : "border-slate-200 bg-slate-50/50 text-slate-400"
+                          activePendaftaran.status === "Approved" ||
+                          activePendaftaran.status === "Revision"
+                        ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
+                        : "border-slate-200 bg-slate-50/50 text-slate-400"
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -361,10 +466,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                         activePendaftaran.status === "Submitted"
                           ? "bg-blue-600 text-white"
                           : activePendaftaran.status === "In_Review" ||
-                            activePendaftaran.status === "Approved" ||
-                            activePendaftaran.status === "Revision"
-                          ? "bg-emerald-600 text-white"
-                          : "bg-slate-200 text-slate-600"
+                              activePendaftaran.status === "Approved" ||
+                              activePendaftaran.status === "Revision"
+                            ? "bg-emerald-600 text-white"
+                            : "bg-slate-200 text-slate-600"
                       }`}
                     >
                       {activePendaftaran.status === "Draft" ? "2" : "✓"}
@@ -384,10 +489,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     activePendaftaran.status === "In_Review"
                       ? "border-purple-500 bg-purple-50 font-medium text-purple-900"
                       : activePendaftaran.status === "Approved"
-                      ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
-                      : activePendaftaran.status === "Revision"
-                      ? "border-amber-300 bg-amber-50 text-amber-900"
-                      : "border-slate-200 bg-slate-50/50 text-slate-400"
+                        ? "border-emerald-200 bg-emerald-50/60 text-emerald-800"
+                        : activePendaftaran.status === "Revision"
+                          ? "border-amber-300 bg-amber-50 text-amber-900"
+                          : "border-slate-200 bg-slate-50/50 text-slate-400"
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -396,10 +501,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                         activePendaftaran.status === "In_Review"
                           ? "bg-purple-600 text-white"
                           : activePendaftaran.status === "Approved"
-                          ? "bg-emerald-600 text-white"
-                          : activePendaftaran.status === "Revision"
-                          ? "bg-amber-600 text-white"
-                          : "bg-slate-200 text-slate-600"
+                            ? "bg-emerald-600 text-white"
+                            : activePendaftaran.status === "Revision"
+                              ? "bg-amber-600 text-white"
+                              : "bg-slate-200 text-slate-600"
                       }`}
                     >
                       {activePendaftaran.status === "Approved" ? "✓" : "3"}
@@ -417,8 +522,8 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     activePendaftaran.status === "Approved"
                       ? "border-emerald-500 bg-emerald-50 font-medium text-emerald-900"
                       : activePendaftaran.status === "Rejected"
-                      ? "border-rose-400 bg-rose-50 text-rose-900"
-                      : "border-slate-200 bg-slate-50/50 text-slate-400"
+                        ? "border-rose-400 bg-rose-50 text-rose-900"
+                        : "border-slate-200 bg-slate-50/50 text-slate-400"
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -427,15 +532,15 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                         activePendaftaran.status === "Approved"
                           ? "bg-emerald-600 text-white"
                           : activePendaftaran.status === "Rejected"
-                          ? "bg-rose-600 text-white"
-                          : "bg-slate-200 text-slate-600"
+                            ? "bg-rose-600 text-white"
+                            : "bg-slate-200 text-slate-600"
                       }`}
                     >
                       {activePendaftaran.status === "Approved"
                         ? "✓"
                         : activePendaftaran.status === "Rejected"
-                        ? "✕"
-                        : "4"}
+                          ? "✕"
+                          : "4"}
                     </span>
                     <span className="font-semibold">4. Pengesahan Anggota</span>
                   </div>
@@ -443,8 +548,8 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     {activePendaftaran.status === "Approved"
                       ? "Resmi Menjadi Anggota"
                       : activePendaftaran.status === "Rejected"
-                      ? "Ditolak Pengurus"
-                      : "Persetujuan final"}
+                        ? "Ditolak Pengurus"
+                        : "Persetujuan final"}
                   </p>
                 </div>
               </div>
@@ -458,19 +563,27 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     Draft Siap Dikirim
                   </h4>
                   <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
-                    Formulir Anda saat ini masih tersimpan sebagai Draft. Silakan periksa kembali data di bawah, lalu klik tombol di samping untuk mengirimkan permohonan ke pengurus.
+                    Formulir Anda saat ini masih tersimpan sebagai Draft.
+                    Silakan periksa kembali data di bawah, lalu klik tombol di
+                    samping untuk mengirimkan permohonan ke pengurus.
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5 shrink-0">
                   <button
-                    onClick={() => handleBatalkanPendaftaran(activePendaftaran.id_pendaftaran)}
+                    onClick={() =>
+                      handleBatalkanPendaftaran(
+                        activePendaftaran.id_pendaftaran,
+                      )
+                    }
                     disabled={canceling || submitting}
                     className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition disabled:opacity-50"
                   >
                     {canceling ? "Membatalkan..." : "Hapus Draft"}
                   </button>
                   <button
-                    onClick={() => handleSubmitPengajuan(activePendaftaran.id_pendaftaran)}
+                    onClick={() =>
+                      handleSubmitPengajuan(activePendaftaran.id_pendaftaran)
+                    }
                     disabled={submitting || canceling}
                     className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition disabled:opacity-50"
                   >
@@ -494,11 +607,15 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     Pengajuan Berhasil Terkirim
                   </h4>
                   <p className="text-xs text-blue-700 max-w-xl leading-relaxed">
-                    Pengajuan Anda telah masuk ke daftar tunggu pemeriksaan pengurus koperasi. Anda akan diberitahu setelah tim pengurus mulai memeriksa berkas Anda.
+                    Pengajuan Anda telah masuk ke daftar tunggu pemeriksaan
+                    pengurus koperasi. Anda akan diberitahu setelah tim pengurus
+                    mulai memeriksa berkas Anda.
                   </p>
                 </div>
                 <button
-                  onClick={() => handleBatalkanPendaftaran(activePendaftaran.id_pendaftaran)}
+                  onClick={() =>
+                    handleBatalkanPendaftaran(activePendaftaran.id_pendaftaran)
+                  }
                   disabled={canceling}
                   className="rounded-lg border border-blue-200 bg-white px-3.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100/50 transition shrink-0 disabled:opacity-50"
                 >
@@ -513,7 +630,8 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                   Sedang Ditinjau Aktif oleh Pengurus
                 </h4>
                 <p className="text-xs text-purple-700 mt-1 leading-relaxed">
-                  Pengurus sedang memvalidasi data identitas dan dokumen keanggotaan Anda. Harap menunggu keputusan pengesahan.
+                  Pengurus sedang memvalidasi data identitas dan dokumen
+                  keanggotaan Anda. Harap menunggu keputusan pengesahan.
                 </p>
               </div>
             )}
@@ -526,7 +644,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                   </h4>
                   <p className="text-xs text-amber-800 leading-relaxed">
                     Catatan pengurus:{" "}
-                    <strong>{activePendaftaran.catatan_pengurus || "Harap periksa kelengkapan berkas Anda."}</strong>
+                    <strong>
+                      {activePendaftaran.catatan_pengurus ||
+                        "Harap periksa kelengkapan berkas Anda."}
+                    </strong>
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -537,11 +658,15 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     Perbarui Dokumen ↗
                   </Link>
                   <button
-                    onClick={() => handleSubmitPengajuan(activePendaftaran.id_pendaftaran)}
+                    onClick={() =>
+                      handleSubmitPengajuan(activePendaftaran.id_pendaftaran)
+                    }
                     disabled={submitting}
                     className="inline-flex items-center rounded-lg bg-amber-800 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-amber-900 transition disabled:opacity-50"
                   >
-                    {submitting ? "Mengirim ulang..." : "Kirim Ulang Pengajuan →"}
+                    {submitting
+                      ? "Mengirim ulang..."
+                      : "Kirim Ulang Pengajuan →"}
                   </button>
                 </div>
               </div>
@@ -554,7 +679,8 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                     Selamat! Pendaftaran Anda Telah Disetujui
                   </h4>
                   <p className="text-xs text-emerald-700 leading-relaxed">
-                    Anda telah resmi menjadi Anggota Koperasi. Seluruh hak akses dan layanan simpan pinjam kini dapat Anda gunakan.
+                    Anda telah resmi menjadi Anggota Koperasi. Seluruh hak akses
+                    dan layanan simpan pinjam kini dapat Anda gunakan.
                   </p>
                 </div>
                 <Link
@@ -573,7 +699,10 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                 </h4>
                 <p className="text-xs text-rose-700 leading-relaxed">
                   Alasan penolakan:{" "}
-                  <strong>{activePendaftaran.catatan_pengurus || "Tidak memenuhi kriteria persyaratan keanggotaan."}</strong>
+                  <strong>
+                    {activePendaftaran.catatan_pengurus ||
+                      "Tidak memenuhi kriteria persyaratan keanggotaan."}
+                  </strong>
                 </p>
               </div>
             )}
@@ -588,30 +717,55 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
               </h3>
               <div className="space-y-3 text-xs">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Nama Lengkap</span>
-                  <span className="font-semibold text-slate-900">{activePendaftaran.nama_pendaftar}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Nomor Induk Kependudukan (NIK)</span>
-                  <span className="font-mono text-slate-800">{activePendaftaran.nik}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Nomor Telepon</span>
-                  <span className="font-mono text-slate-800">{activePendaftaran.no_telepon || "-"}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px]">Tempat, Tanggal Lahir</span>
-                  <span className="text-slate-800">
-                    {activePendaftaran.tempat_lahir || "-"}, {formatTanggalIndonesia(activePendaftaran.tanggal_lahir)}
+                  <span className="text-slate-400 block text-[11px]">
+                    Nama Lengkap
+                  </span>
+                  <span className="font-semibold text-slate-900">
+                    {activePendaftaran.nama_pendaftar}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Alamat Domisili</span>
+                  <span className="text-slate-400 block text-[11px]">
+                    Nomor Induk Kependudukan (NIK)
+                  </span>
+                  <span className="font-mono text-slate-800">
+                    {activePendaftaran.nik}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">
+                    Nomor Telepon
+                  </span>
+                  <span className="font-mono text-slate-800">
+                    {activePendaftaran.no_telepon || "-"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">
+                    Tempat, Tanggal Lahir
+                  </span>
                   <span className="text-slate-800">
-                    {activePendaftaran.desa ? `Desa ${activePendaftaran.desa}, ` : ""}
-                    {activePendaftaran.kecamatan ? `Kec. ${activePendaftaran.kecamatan}, ` : ""}
-                    {activePendaftaran.kota ? `Kota/Kab. ${activePendaftaran.kota}` : "-"}
-                    {activePendaftaran.rt_rw ? ` (RT/RW: ${activePendaftaran.rt_rw})` : ""}
+                    {activePendaftaran.tempat_lahir || "-"},{" "}
+                    {formatTanggalIndonesia(activePendaftaran.tanggal_lahir)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-400 block text-[11px]">
+                    Alamat Domisili
+                  </span>
+                  <span className="text-slate-800">
+                    {activePendaftaran.desa
+                      ? `Desa ${activePendaftaran.desa}, `
+                      : ""}
+                    {activePendaftaran.kecamatan
+                      ? `Kec. ${activePendaftaran.kecamatan}, `
+                      : ""}
+                    {activePendaftaran.kota
+                      ? `Kota/Kab. ${activePendaftaran.kota}`
+                      : "-"}
+                    {activePendaftaran.rt_rw
+                      ? ` (RT/RW: ${activePendaftaran.rt_rw})`
+                      : ""}
                   </span>
                 </div>
               </div>
@@ -631,7 +785,8 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                 </Link>
               </div>
 
-              {activePendaftaran.dokumen && activePendaftaran.dokumen.length > 0 ? (
+              {activePendaftaran.dokumen &&
+              activePendaftaran.dokumen.length > 0 ? (
                 <div className="space-y-2.5">
                   {activePendaftaran.dokumen.map((dok) => (
                     <div
@@ -639,7 +794,9 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                       className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs gap-3"
                     >
                       <div className="space-y-0.5">
-                        <span className="font-semibold text-slate-900">{dok.jenis}</span>
+                        <span className="font-semibold text-slate-900">
+                          {dok.jenis}
+                        </span>
                         <p className="text-[11px] text-slate-500 truncate max-w-[200px]">
                           {dok.nama_file}
                         </p>
@@ -684,18 +841,45 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
               Pendaftaran Keanggotaan Koperasi
             </h2>
             <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
-              Bergabunglah menjadi anggota koperasi resmi untuk menikmati layanan tabungan simpanan, pengajuan pinjaman modal, dan partisipasi dalam Rapat Anggota Tahunan (RAT).
+              Bergabunglah menjadi anggota koperasi resmi untuk menikmati
+              layanan tabungan simpanan, pengajuan pinjaman modal, dan
+              partisipasi dalam Rapat Anggota Tahunan (RAT).
             </p>
           </section>
 
-          {/* Checklist Prasyarat Onboarding */}
+          {/* Hidden File Inputs untuk Upload Berkas Langsung (Skenario A) */}
+          <input
+            ref={ktpInputRef}
+            type="file"
+            accept=".jpg,.jpeg,.png,.pdf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleUploadBerkasLangsung(file, "KTP");
+              e.target.value = "";
+            }}
+          />
+          <input
+            ref={kkInputRef}
+            type="file"
+            accept=".jpg,.jpeg,.png,.pdf"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleUploadBerkasLangsung(file, "KK");
+              e.target.value = "";
+            }}
+          />
+
+          {/* Checklist Prasyarat Onboarding Terpadu */}
           <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <div className="border-b border-slate-100 pb-3">
               <h3 className="text-sm font-semibold text-slate-900">
                 Pemeriksaan Kelayakan Dokumen & Profil
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Pastikan tiga persyaratan utama di bawah ini telah berstatus lengkap dan disetujui pengurus:
+                Lengkapi identitas Anda dan unggah dokumen persyaratan di bawah
+                untuk mengajukan permohonan keanggotaan:
               </p>
             </div>
 
@@ -714,25 +898,26 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                       Syarat 1
                     </span>
                     {isProfilLengkap ? (
-                      <span className="text-emerald-700 font-bold text-xs">✓ Lengkap</span>
+                      <span className="text-emerald-700 font-bold text-xs">
+                        ✓ Lengkap
+                      </span>
                     ) : (
-                      <span className="text-amber-700 font-medium text-xs">Belum Lengkap</span>
+                      <span className="text-amber-700 font-medium text-xs">
+                        Belum Lengkap
+                      </span>
                     )}
                   </div>
                   <h4 className="text-xs font-semibold text-slate-900">
                     Data Identitas Individu
                   </h4>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    NIK, Tempat/Tanggal Lahir, Jenis Kelamin, Nomor Telepon, dan Alamat Domisili.
+                    NIK, Nama Lengkap, TTL, Jenis Kelamin, No. Telepon, dan
+                    Alamat Domisili.
                   </p>
                   {!isProfilLengkap && dataKosong.length > 0 && (
                     <div className="rounded-md bg-amber-50 border border-amber-200/80 p-2 text-[10px] text-amber-900">
-                      <span className="font-semibold">Kurang:</span> {dataKosong.join(", ")}
-                    </div>
-                  )}
-                  {!isProfilLengkap && dataKosong.length > 0 && (
-                    <div className="rounded-md bg-amber-50 border border-amber-200/80 p-2 text-[10px] text-amber-900">
-                      <span className="font-semibold">Kurang:</span> {dataKosong.join(", ")}
+                      <span className="font-semibold">Kurang:</span>{" "}
+                      {dataKosong.join(", ")}
                     </div>
                   )}
                 </div>
@@ -746,162 +931,261 @@ export default function PendaftaranAnggotaView({ user }: PendaftaranAnggotaViewP
                 )}
               </div>
 
-              {/* Syarat 2: KTP Diterima */}
+              {/* Syarat 2: e-KTP Asli */}
               <div
                 className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
                   isKtpDiterima
                     ? "border-emerald-200 bg-emerald-50/40"
+                    : ktpDokumen
+                    ? "border-amber-200 bg-amber-50/30"
                     : "border-slate-200 bg-slate-50/50"
                 }`}
               >
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       Syarat 2
                     </span>
                     {isKtpDiterima ? (
-                      <span className="text-emerald-700 font-bold text-xs">✓ Diterima</span>
+                      <span className="text-emerald-700 font-bold text-xs">
+                        ✓ Diterima
+                      </span>
                     ) : ktpDokumen ? (
-                      <span className="text-amber-700 font-medium text-xs">Status: {ktpDokumen.status}</span>
+                      <span className="text-amber-700 font-medium text-xs">
+                        Menunggu Verifikasi
+                      </span>
                     ) : (
-                      <span className="text-slate-400 font-medium text-xs">Belum Diunggah</span>
+                      <span className="text-slate-400 font-medium text-xs">
+                        Belum Diunggah
+                      </span>
                     )}
                   </div>
                   <h4 className="text-xs font-semibold text-slate-900">
-                    e-KTP Asli (Diverifikasi)
+                    e-KTP Asli
                   </h4>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Dokumen KTP harus berstatus <strong>Diterima</strong> oleh pengurus koperasi.
+                    Foto atau pindaian e-KTP asli yang jelas dan NIK terbaca.
                   </p>
+
+                  {/* Info Berkas yang Telah Diunggah */}
+                  {ktpDokumen ? (
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-xs space-y-1.5 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-slate-900 truncate text-[11px] max-w-[150px]">
+                          {ktpDokumen.nama_file}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            ktpDokumen.status === "Diterima"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {ktpDokumen.status === "Pending"
+                            ? "Menunggu Verifikasi"
+                            : ktpDokumen.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500">
+                        <span>
+                          <strong className="text-slate-700">ID #{ktpDokumen.id_dokumen}</strong> • {formatUkuranFile(ktpDokumen.ukuran_byte)}
+                        </span>
+                        {ktpDokumen.url_preview && (
+                          <a
+                            href={ktpDokumen.url_preview}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:text-blue-800 font-medium underline"
+                          >
+                            Lihat Pratinjau ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-                {!isKtpDiterima && (
-                  <Link
-                    href="/dashboard/dokumen"
-                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+
+                {/* Tombol Aksi Upload / Ganti Berkas */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={() => ktpInputRef.current?.click()}
+                    disabled={uploadingKtp}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
                   >
-                    Unggah / Cek KTP →
-                  </Link>
-                )}
+                    {uploadingKtp ? (
+                      <>
+                        <span className="h-3 w-3 animate-spin rounded-full border border-slate-700 border-t-transparent" />
+                        <span>Mengunggah...</span>
+                      </>
+                    ) : ktpDokumen ? (
+                      <span>Ganti Berkas e-KTP ↻</span>
+                    ) : (
+                      <span>+ Pilih & Unggah e-KTP</span>
+                    )}
+                  </button>
+                </div>
               </div>
 
-              {/* Syarat 3: KK Diterima */}
+              {/* Syarat 3: Kartu Keluarga (KK) */}
               <div
                 className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
                   isKkDiterima
                     ? "border-emerald-200 bg-emerald-50/40"
+                    : kkDokumen
+                    ? "border-amber-200 bg-amber-50/30"
                     : "border-slate-200 bg-slate-50/50"
                 }`}
               >
-                <div className="space-y-1">
+                <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       Syarat 3
                     </span>
                     {isKkDiterima ? (
-                      <span className="text-emerald-700 font-bold text-xs">✓ Diterima</span>
+                      <span className="text-emerald-700 font-bold text-xs">
+                        ✓ Diterima
+                      </span>
                     ) : kkDokumen ? (
-                      <span className="text-amber-700 font-medium text-xs">Status: {kkDokumen.status}</span>
+                      <span className="text-amber-700 font-medium text-xs">
+                        Menunggu Verifikasi
+                      </span>
                     ) : (
-                      <span className="text-slate-400 font-medium text-xs">Belum Diunggah</span>
+                      <span className="text-slate-400 font-medium text-xs">
+                        Belum Diunggah
+                      </span>
                     )}
                   </div>
                   <h4 className="text-xs font-semibold text-slate-900">
-                    Kartu Keluarga (Diverifikasi)
+                    Kartu Keluarga (KK)
                   </h4>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Dokumen KK harus berstatus <strong>Diterima</strong> oleh pengurus koperasi.
+                    Pindaian Kartu Keluarga resmi terbaru yang memuat nama Anda.
                   </p>
+
+                  {/* Info Berkas yang Telah Diunggah */}
+                  {kkDokumen ? (
+                    <div className="rounded-lg bg-white border border-slate-200 p-2.5 text-xs space-y-1.5 shadow-2xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-slate-900 truncate text-[11px] max-w-[150px]">
+                          {kkDokumen.nama_file}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            kkDokumen.status === "Diterima"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {kkDokumen.status === "Pending"
+                            ? "Menunggu Verifikasi"
+                            : kkDokumen.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-500">
+                        <span>
+                          <strong className="text-slate-700">ID #{kkDokumen.id_dokumen}</strong> • {formatUkuranFile(kkDokumen.ukuran_byte)}
+                        </span>
+                        {kkDokumen.url_preview && (
+                          <a
+                            href={kkDokumen.url_preview}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:text-blue-800 font-medium underline"
+                          >
+                            Lihat Pratinjau ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-                {!isKkDiterima && (
-                  <Link
-                    href="/dashboard/dokumen"
-                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+
+                {/* Tombol Aksi Upload / Ganti Berkas */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                  <button
+                    type="button"
+                    onClick={() => kkInputRef.current?.click()}
+                    disabled={uploadingKk}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
                   >
-                    Unggah / Cek KK →
-                  </Link>
-                )}
+                    {uploadingKk ? (
+                      <>
+                        <span className="h-3 w-3 animate-spin rounded-full border border-slate-700 border-t-transparent" />
+                        <span>Mengunggah...</span>
+                      </>
+                    ) : kkDokumen ? (
+                      <span>Ganti Berkas KK ↻</span>
+                    ) : (
+                      <span>+ Pilih & Unggah KK</span>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </section>
 
-          {/* Form Pemilihan Jenis Anggota & Buat Draft */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+          {/* Konfirmasi & Kirim Pengajuan Pendaftaran */}
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <div className="border-b border-slate-100 pb-3">
               <h3 className="text-sm font-semibold text-slate-900">
-                Pilih Jenis Keanggotaan
+                Kirim Permohonan Pendaftaran
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Tentukan kategori keanggotaan koperasi yang ingin Anda daftarkan:
+                Pastikan dokumen wajib (e-KTP & Kartu Keluarga) telah diverifikasi dan disetujui (Diterima) oleh pengurus sebelum mengirimkan formulir keanggotaan.
               </p>
             </div>
 
-            {jenisAnggotaList.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4">
-                Memuat kategori keanggotaan...
+            <div className="rounded-lg bg-slate-50 p-4 border border-slate-200/80 text-xs space-y-2">
+              <p className="text-slate-700 leading-relaxed font-medium">
+                Alur Pendaftaran:
               </p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {jenisAnggotaList.map((jenis) => {
-                  const terpilih = selectedJenisId === jenis.id_jenis_anggota;
-                  return (
-                    <label
-                      key={jenis.id_jenis_anggota}
-                      onClick={() => setSelectedJenisId(jenis.id_jenis_anggota)}
-                      className={`relative flex flex-col justify-between p-4 rounded-xl border cursor-pointer transition ${
-                        terpilih
-                          ? "border-slate-900 bg-slate-50/70 shadow-xs"
-                          : "border-slate-200 bg-white hover:border-slate-300"
-                      }`}
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm font-semibold text-slate-900">
-                            {jenis.nama_jenis}
-                          </span>
-                          <input
-                            type="radio"
-                            name="jenis_anggota"
-                            checked={terpilih}
-                            onChange={() => setSelectedJenisId(jenis.id_jenis_anggota)}
-                            className="h-4 w-4 text-slate-900 focus:ring-slate-900"
-                          />
-                        </div>
-                        <p className="text-xs text-slate-500 leading-relaxed">
-                          {jenis.deskripsi || "Kategori keanggotaan resmi koperasi."}
-                        </p>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
+              <ul className="list-disc list-inside text-slate-600 space-y-1 text-[11px]">
+                <li>
+                  Lengkapi identitas kependudukan dan unggah foto/pindaian e-KTP serta KK di atas.
+                </li>
+                <li>
+                  Pengurus koperasi memeriksa dan memverifikasi keabsahan dokumen Anda di menu <strong>Verifikasi Dokumen</strong>.
+                </li>
+                <li>
+                  Setelah dokumen berstatus <strong>Diterima</strong>, tombol di bawah akan aktif untuk mengirimkan permohonan keanggotaan.
+                </li>
+                <li>
+                  Pengurus koperasi meninjau permohonan, menetapkan jenis keanggotaan, dan menerbitkan Nomor Anggota resmi.
+                </li>
+              </ul>
+            </div>
 
-            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="text-xs text-slate-500">
                 {!semuaPrasyaratLolos ? (
-                  <span className="text-amber-700">
-                    ⚠ Formulir belum dapat dibuat sebelum Data Individu dan Dokumen KTP/KK disetujui pengurus.
+                  <span className="text-amber-700 font-medium">
+                    {!isProfilLengkap
+                      ? "⚠ Lengkapi Data Identitas Individu terlebih dahulu."
+                      : !ktpDokumen || !kkDokumen
+                      ? "⚠ Unggah berkas e-KTP dan Kartu Keluarga terlebih dahulu."
+                      : "⚠ Berkas e-KTP dan KK Anda telah diunggah dan sedang menunggu verifikasi oleh Pengurus di menu 'Verifikasi Dokumen'."}
                   </span>
                 ) : (
                   <span className="text-emerald-700 font-medium">
-                    ✓ Seluruh prasyarat terpenuhi. Anda dapat membuat draft pengajuan sekarang.
+                    ✓ Seluruh prasyarat terpenuhi (KTP & KK telah terverifikasi Diterima). Anda dapat mengirimkan permohonan sekarang.
                   </span>
                 )}
               </div>
 
               <button
                 type="button"
-                onClick={handleBuatDraft}
-                disabled={!semuaPrasyaratLolos || !selectedJenisId || creatingDraft}
+                onClick={handleAjukanPendaftaran}
+                disabled={!semuaPrasyaratLolos || creatingDraft}
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
               >
                 {creatingDraft ? (
                   <>
                     <span className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
-                    <span>Membuat Draft...</span>
+                    <span>Mengirim Permohonan...</span>
                   </>
                 ) : (
-                  <span>Buat Draft Pendaftaran →</span>
+                  <span>Kirim Permohonan Pendaftaran →</span>
                 )}
               </button>
             </div>

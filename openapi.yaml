@@ -2610,6 +2610,12 @@ paths:
                   required: false
                   schema:
                     type: string
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/approvePendaftaranRequest'
             responses:
                 "200":
                     description: OK
@@ -2630,6 +2636,12 @@ paths:
                                                 format: int64
                                             no_anggota:
                                                 type: string
+                                            id_jenis_anggota_diajukan:
+                                                type: integer
+                                                format: int64
+                                            id_jenis_anggota_final:
+                                                type: integer
+                                                format: int64
                                             status_ratifikasi:
                                                 type: string
                                             catatan:
@@ -2637,6 +2649,8 @@ paths:
                                         required:
                                             - id_anggota
                                             - no_anggota
+                                            - id_jenis_anggota_diajukan
+                                            - id_jenis_anggota_final
                                             - status_ratifikasi
                                             - catatan
                                 required:
@@ -3963,6 +3977,15 @@ components:
                     format: int64
                 nama_jenis:
                     type: string
+                id_jenis_anggota_final:
+                    type:
+                        - integer
+                        - "null"
+                    format: int64
+                nama_jenis_final:
+                    type:
+                        - string
+                        - "null"
                 tanggal_submit:
                     type:
                         - string
@@ -3977,6 +4000,8 @@ components:
                 - email
                 - id_jenis_anggota
                 - nama_jenis
+                - id_jenis_anggota_final
+                - nama_jenis_final
                 - tanggal_submit
                 - status
         PengelolaListItem:
@@ -4288,8 +4313,19 @@ components:
                 id_jenis_anggota:
                     type: integer
                     format: int64
+                    description: Jenis anggota yang diajukan pemohon; keputusan final ditetapkan pengurus saat persetujuan.
             required:
                 - id_jenis_anggota
+        approvePendaftaranRequest:
+            type: object
+            description: Jenis anggota final ditetapkan oleh pengurus saat persetujuan.
+            properties:
+                id_jenis_anggota_final:
+                    type: integer
+                    format: int64
+                    minimum: 1
+            required:
+                - id_jenis_anggota_final
         errorBody:
             type: object
             properties:

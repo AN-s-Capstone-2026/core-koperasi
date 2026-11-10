@@ -190,13 +190,14 @@ Draft → Submitted → In_Review → Approved (jadi anggota)
 | 39 | `GET /pendaftaran-anggota/:id` | Login | Detail pendaftaran + data pribadi (masked) + dokumen. **Read-only**, tidak ubah state. |
 | 40 | `POST /pendaftaran-anggota/:id/submit` | Login | Submit (Draft → Submitted). Validasi dokumen lengkap. |
 | 41 | `PATCH /pendaftaran-anggota/:id/status` | `pendaftaran.review` | Pengurus set ke `In_Review` saat buka detail. |
-| 42 | `POST /pendaftaran-anggota/:id/setujui` | `pendaftaran.review` | Approve → buat `anggota` baru + catat `keputusan`. |
+| 42 | `POST /pendaftaran-anggota/:id/setujui` | `pendaftaran.review` | Pengurus menetapkan jenis anggota final, lalu approve → buat `anggota` + catat `keputusan`. Body: `{"id_jenis_anggota_final": 2}`. |
 | 43 | `POST /pendaftaran-anggota/:id/tolak` | `pendaftaran.review` | Reject dengan alasan (wajib). |
 | 44 | `DELETE /pendaftaran-anggota/:id` | Login | Batalkan (hanya status Draft/Submitted/Revision). |
 | 45 | `GET /pendaftaran-anggota/:id/riwayat` | `pendaftaran.review` | Audit trail pendaftaran. |
 
 **Konsep penting:**
 - Approve → **otomatis** INSERT `anggota` baru dengan `no_anggota` generated
+- `id_jenis_anggota` saat pembuatan pendaftaran adalah jenis yang diajukan pemohon; pengurus menetapkan `id_jenis_anggota_final` saat approve
 - Approve → INSERT `keputusan` (jenis='approve', status='sementara')
 - Approve → audit log + notifikasi email (opsional)
 
@@ -478,6 +479,7 @@ Response yang menampilkan data pribadi → **NIK & phone di-mask**:
    
 10. PENGURUS APPROVE
     POST /pendaftaran-anggota/1/setujui
+    {id_jenis_anggota_final: 2}
     → ANGGOTA dibuat otomatis (no_anggota = A-0001)
     → KEPUTUSAN dicatat (status="sementara")
     → User jadi anggota aktif

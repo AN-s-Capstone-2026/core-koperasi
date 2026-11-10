@@ -24,6 +24,7 @@ var (
 	ErrPendaftaranProfileIncomplete = errors.New("applicant profile is incomplete")
 	ErrPendaftaranNoPhone           = errors.New("applicant has no phone number")
 	ErrPendaftaranJenisNotFound     = errors.New("active member type not found")
+	ErrPendaftaranFinalJenisInvalid = errors.New("final member type is not active")
 	ErrPendaftaranExists            = errors.New("active application already exists")
 	ErrPendaftaranKTPRequired       = errors.New("accepted active KTP is required")
 	ErrPendaftaranKKRequired        = errors.New("accepted active KK is required")
@@ -261,7 +262,10 @@ func (s *PendaftaranService) transition(
 	return tx.Commit(ctx)
 }
 
-func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewerID int) (*models.PendaftaranApproval, error) {
+func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewerID, finalMemberTypeID int) (*models.PendaftaranApproval, error) {
+	if applicationID <= 0 || reviewerID <= 0 || finalMemberTypeID <= 0 {
+		return nil, ErrPendaftaranInvalidInput
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -278,6 +282,13 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 	if err := s.validateRequiredDocuments(ctx, repo, application.IDIndividu); err != nil {
 		return nil, err
 	}
+	activeType, err := repo.LockActiveJenis(ctx, finalMemberTypeID)
+	if err != nil {
+		return nil, err
+	}
+	if !activeType {
+		return nil, ErrPendaftaranFinalJenisInvalid
+	}
 	if err := repo.LockKoperasi(ctx, koperasiID); err != nil {
 		return nil, err
 	}
@@ -292,7 +303,7 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 	if err != nil {
 		return nil, err
 	}
-	memberID, err := repo.CreateMember(ctx, koperasiID, application, number)
+	memberID, err := repo.CreateMember(ctx, koperasiID, application, finalMemberTypeID, number)
 	if err != nil {
 		if repositories.IsUniqueViolation(err) {
 			return nil, ErrPendaftaranAlreadyMember
@@ -305,7 +316,10 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 	if err := s.keputusan.RecordTx(ctx, tx, KeputusanInput{
 		Entitas: "anggota", IDEntitas: memberID, Jenis: "approve",
 		Dasar: "pengurus", IDPengurus: &reviewerID, Status: "sementara",
-		Catatan: fmt.Sprintf("Disetujui dari pendaftaran %s", application.Nomor),
+		Catatan: fmt.Sprintf(
+			"Disetujui dari pendaftaran %s; jenis diajukan %d, jenis final %d",
+			application.Nomor, application.IDJenisAnggota, finalMemberTypeID,
+		),
 	}); err != nil {
 		return nil, err
 	}
@@ -322,9 +336,11 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 
 	result := &models.PendaftaranApproval{
 		IDAnggota: memberID, NomorAnggota: number,
-		StatusRatifikasi: "sementara",
-		Catatan:          "menunggu ratifikasi Rapat Anggota",
-		Email:            email, Nama: name,
+		IDJenisAnggotaDiajukan: application.IDJenisAnggota,
+		IDJenisAnggotaFinal:    finalMemberTypeID,
+		StatusRatifikasi:       "sementara",
+		Catatan:                "menunggu ratifikasi Rapat Anggota",
+		Email:                  email, Nama: name,
 	}
 	if result.Email != nil && *result.Email != "" && s.mailer != nil {
 		body := fmt.Sprintf(

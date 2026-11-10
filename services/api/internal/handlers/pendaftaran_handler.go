@@ -196,6 +196,10 @@ type updatePendaftaranStatusRequest struct {
 	Status string `json:"status"`
 }
 
+type approvePendaftaranRequest struct {
+	IDJenisAnggotaFinal int `json:"id_jenis_anggota_final"`
+}
+
 func (h *PendaftaranHandler) MoveToReview(c fiber.Ctx) error {
 	userID, ok := pendaftaranUserID(c)
 	if !ok {
@@ -227,11 +231,18 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 	if !ok {
 		return response.Fail(c, 401, "UNAUTHORIZED", "user tidak terautentikasi")
 	}
+	var req approvePendaftaranRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.IDJenisAnggotaFinal <= 0 {
+		return response.Fail(c, 400, "MISSING_FIELD", "id_jenis_anggota_final wajib berupa bilangan positif")
+	}
 	id, err := parsePendaftaranID(c)
 	if err != nil {
 		return response.Fail(c, 400, "INVALID_ID", "id pendaftaran tidak valid")
 	}
-	approved, err := h.service.Approve(c.Context(), id, userID)
+	approved, err := h.service.Approve(c.Context(), id, userID, req.IDJenisAnggotaFinal)
 	if err != nil {
 		if errors.Is(err, repositories.ErrNotFound) {
 			return response.Fail(c, 404, "NOT_FOUND", "pendaftaran atau koperasi tidak ditemukan")
@@ -242,6 +253,9 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 		if errors.Is(err, services.ErrPendaftaranDocuments) {
 			return response.Fail(c, 400, "DOKUMEN_INCOMPLETE", "dokumen KTP dan KK aktif harus berstatus Diterima")
 		}
+		if errors.Is(err, services.ErrPendaftaranFinalJenisInvalid) {
+			return response.Fail(c, 400, "INVALID_JENIS_ANGGOTA_FINAL", "jenis anggota final tidak aktif atau tidak ditemukan")
+		}
 		if errors.Is(err, services.ErrPendaftaranAlreadyMember) {
 			return response.Fail(c, 409, "ALREADY_MEMBER", "individu sudah menjadi anggota koperasi")
 		}
@@ -249,17 +263,25 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 	}
 	h.audit(c, userID, "APPROVE", id,
 		map[string]any{"status": "In_Review"},
-		map[string]any{"status": "Approved", "id_anggota": approved.IDAnggota, "no_anggota": approved.NomorAnggota},
+		map[string]any{
+			"status":                    "Approved",
+			"id_anggota":                approved.IDAnggota,
+			"no_anggota":                approved.NomorAnggota,
+			"id_jenis_anggota_diajukan": approved.IDJenisAnggotaDiajukan,
+			"id_jenis_anggota_final":    approved.IDJenisAnggotaFinal,
+		},
 		"Sukses", "",
 	)
 	return c.JSON(fiber.Map{
 		"success": true,
 		"message": "Pendaftaran disetujui",
 		"data": fiber.Map{
-			"id_anggota":        approved.IDAnggota,
-			"no_anggota":        approved.NomorAnggota,
-			"status_ratifikasi": approved.StatusRatifikasi,
-			"catatan":           approved.Catatan,
+			"id_anggota":                approved.IDAnggota,
+			"no_anggota":                approved.NomorAnggota,
+			"id_jenis_anggota_diajukan": approved.IDJenisAnggotaDiajukan,
+			"id_jenis_anggota_final":    approved.IDJenisAnggotaFinal,
+			"status_ratifikasi":         approved.StatusRatifikasi,
+			"catatan":                   approved.Catatan,
 		},
 	})
 }

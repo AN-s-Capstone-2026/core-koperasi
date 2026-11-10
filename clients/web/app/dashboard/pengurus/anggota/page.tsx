@@ -13,6 +13,7 @@ import {
   PengurusBadge,
 } from "../_components/PengurusStates";
 import { usePengurusSession } from "../_hooks/usePengurusSession";
+import DialogJadikanAnggota from "../pengelola/_components/DialogJadikanAnggota";
 import { formatTanggal } from "../_utils/format";
 import {
   fetchDaftarAnggota,
@@ -53,6 +54,8 @@ export default function DaftarAnggotaPage() {
   const [halaman, setHalaman] = useState(1);
   /** Naikkan nilainya untuk memicu muat ulang dari tombol. */
   const [reloadKey, setReloadKey] = useState(0);
+  /** Dialog "Tambah Anggota dari Pengelola". */
+  const [dialogTambah, setDialogTambah] = useState(false);
 
   const [opsiJenis, setOpsiJenis] = useState<OpsiJenisAnggota[]>([]);
 
@@ -186,6 +189,29 @@ export default function DaftarAnggotaPage() {
       subtitle={session.koperasiAktif.koperasi.nama_koperasi}
       topbarBadge={`${total} anggota`}
     >
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setDialogTambah(true)}
+          className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+        >
+          Tambah Anggota
+        </button>
+      </div>
+
+      {dialogTambah && (
+        <DialogJadikanAnggota
+          idKoperasi={idKoperasi}
+          orang={null}
+          onTutup={() => setDialogTambah(false)}
+          onBerhasil={() => {
+            setDialogTambah(false);
+            setLoading(true);
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
+
       {/* Kontrol filter */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">

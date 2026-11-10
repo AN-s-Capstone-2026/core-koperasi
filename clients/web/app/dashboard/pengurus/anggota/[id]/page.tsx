@@ -14,6 +14,7 @@ import {
   KeanggotaanBadge,
 } from "../../_components/PengurusStates";
 import PeranSelector from "../_components/PeranSelector";
+import SeksiPengelola from "../../pengelola/_components/SeksiPengelola";
 import { usePengurusSession } from "../../_hooks/usePengurusSession";
 import {
   formatPeriode,
@@ -1287,6 +1288,17 @@ export default function DetailAnggotaPage() {
             opsiPeran={opsiPeran}
             onSaved={setDetail}
             onDetailBerubah={setDetail}
+          />
+
+          {/* Peran Pengelola — Flow 7: jadikan anggota ini juga pengelola */}
+          <SeksiPengelola
+            key={`pengelola-${detail.id_anggota}`}
+            idKoperasi={idKoperasi}
+            idIndividu={detail.id_individu}
+            nama={[detail.individu.nama_depan, detail.individu.nama_belakang]
+              .filter(Boolean)
+              .join(" ")}
+            bolehUbah={detail.dapat_mengubah !== false}
           />
 
           {/* Seksi 3 — Data Pribadi */}

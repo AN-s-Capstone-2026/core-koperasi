@@ -1221,6 +1221,85 @@ if (SKENARIO_SIMPANAN === "terisi") seedSimpanan();
  * Server
  * ============================================================ */
 
+/* ============================================================
+ * Pengelola + tambah anggota/pengelola (USULAN kontrak, lihat
+ * docs/api/07-usulan-pengelola.md). Satu orang boleh sekaligus anggota
+ * dan pengelola.
+ * ============================================================ */
+
+const POSISI_PENGELOLA = ["Staf", "Supervisor", "Manajer", "Direktur"];
+
+state.pengelola = [
+  // Terhubung ke anggota 7 (Siti Aminah, individu 22): sudah anggota sekaligus pengelola.
+  { id_karyawan: 1, id_individu: 22, nip: "NIP-0001", posisi_fungsional: "Manajer",
+    id_unit_kerja: 3, status: "Aktif", tanggal_masuk_kerja: "2025-02-03", nama: null },
+  // Hanya pengelola (belum anggota): dipakai menguji "Jadikan Anggota".
+  { id_karyawan: 2, id_individu: 501, nip: "NIP-0002", posisi_fungsional: "Supervisor",
+    id_unit_kerja: 4, status: "Aktif", tanggal_masuk_kerja: "2025-05-12", nama: "Rina Marlina" },
+  { id_karyawan: 3, id_individu: 502, nip: "NIP-0003", posisi_fungsional: "Staf",
+    id_unit_kerja: null, status: "Cuti", tanggal_masuk_kerja: "2026-01-20", nama: "Dedi Kurniawan" },
+  { id_karyawan: 4, id_individu: 503, nip: "NIP-0004", posisi_fungsional: "Staf",
+    id_unit_kerja: 5, status: "Aktif", tanggal_masuk_kerja: "2026-03-09", nama: "Maya Sari" },
+];
+
+const anggotaAktifIndividu = (idIndividu) =>
+  state.anggota.find(
+    (a) => a.id_individu === idIndividu && a.status_keanggotaan !== "Keluar",
+  );
+
+/** Nama individu dari data anggota atau pengelola; `null` bila tidak dikenal. */
+const namaIndividu = (idIndividu) => {
+  const a = state.anggota.find((x) => x.id_individu === idIndividu);
+  if (a) return namaLengkap(a.individu);
+  return state.pengelola.find((p) => p.id_individu === idIndividu)?.nama ?? null;
+};
+
+const tampilPengelola = (p) => ({
+  id_karyawan: p.id_karyawan,
+  id_individu: p.id_individu,
+  nip: p.nip,
+  nama: namaIndividu(p.id_individu) ?? p.nama,
+  posisi_fungsional: p.posisi_fungsional,
+  id_unit_kerja: p.id_unit_kerja,
+  nama_unit: namaUnit(p.id_unit_kerja),
+  status: p.status,
+  tanggal_masuk_kerja: p.tanggal_masuk_kerja,
+  id_anggota: anggotaAktifIndividu(p.id_individu)?.id_anggota ?? null,
+});
+
+function buatAnggotaDariIndividu(idIndividu, payload) {
+  const id = idAnggotaBerikut();
+  const asal = state.anggota.find((x) => x.id_individu === idIndividu)?.individu;
+  const bagian = (namaIndividu(idIndividu) ?? "Tanpa Nama").trim().split(/\s+/);
+  const depan = bagian.shift();
+  const a = {
+    id_anggota: id,
+    id_koperasi: 3,
+    id_individu: idIndividu,
+    no_anggota: `KSP-2026-${pad(id, 4)}`,
+    tanggal_masuk: payload.tanggal_masuk,
+    tanggal_keluar: null,
+    status_keanggotaan: "Aktif",
+    id_jenis_anggota: Number(payload.id_jenis_anggota),
+    id_unit_kerja: payload.id_unit_kerja ?? null,
+    dapat_mengubah: true,
+    individu: asal
+      ? { ...asal }
+      : {
+          nama_depan: depan,
+          nama_belakang: bagian.length > 0 ? bagian.join(" ") : null,
+          nik: `3201${pad(900000000000 + idIndividu, 12)}`,
+          tempat_lahir: "—", tanggal_lahir: "1990-01-01", jenis_kelamin: "L",
+          status_hidup: "Hidup", kota: "—", kecamatan: "—", desa: "—", rt_rw: "—",
+          no_telepon: [],
+        },
+    jabatan: [],
+    berkas: [],
+  };
+  state.anggota.push(a);
+  return a;
+}
+
 const server = createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
 
@@ -1252,6 +1331,76 @@ const server = createServer(async (req, res) => {
   if (p === "/me/pengurus") return json(res, { success: true, data: dataPengurus() });
 
   let m;
+
+  /* ---------------- Pengelola & tambah anggota (USULAN) ---------------- */
+
+  if ((m = p.match(/^\/koperasi\/(\d+)\/pengelola$/)) && req.method === "GET") {
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const status = url.searchParams.get("status");
+    const idIndividu = url.searchParams.get("id_individu");
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+    const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 20) || 20));
+
+    const hasil = state.pengelola
+      .map(tampilPengelola)
+      .filter((x) => !status || x.status === status)
+      .filter((x) => !idIndividu || x.id_individu === Number(idIndividu))
+      .filter((x) => !q || x.nama.toLowerCase().includes(q) || x.nip.toLowerCase().includes(q));
+
+    return json(res, {
+      success: true,
+      data: hasil.slice((page - 1) * limit, page * limit),
+      meta: { page, limit, total: hasil.length },
+    });
+  }
+
+  if ((m = p.match(/^\/koperasi\/(\d+)\/pengelola$/)) && req.method === "POST") {
+    const idIndividu = Number(payload.id_individu);
+    if (namaIndividu(idIndividu) === null)
+      return gagal(res, "INDIVIDU_NOT_FOUND", "Data individu tidak ditemukan", 404);
+    if (state.pengelola.some((x) => x.id_individu === idIndividu))
+      return gagal(res, "PENGELOLA_EXISTS", "Orang ini sudah terdaftar sebagai pengelola", 409);
+
+    const nip = String(payload.nip ?? "").trim();
+    if (!nip) return gagal(res, "VALIDATION_ERROR", "NIP wajib diisi");
+    if (state.pengelola.some((x) => x.nip === nip))
+      return gagal(res, "NIP_DUPLICATE", "NIP sudah dipakai pengelola lain", 409);
+    if (!POSISI_PENGELOLA.includes(payload.posisi_fungsional))
+      return gagal(res, "VALIDATION_ERROR", "posisi_fungsional tidak valid");
+    if (payload.id_unit_kerja != null && !UNIT_KERJA.some((u) => u.id_unit_kerja === Number(payload.id_unit_kerja)))
+      return gagal(res, "VALIDATION_ERROR", "id_unit_kerja tidak dikenal");
+    if (!payload.tanggal_masuk_kerja)
+      return gagal(res, "VALIDATION_ERROR", "tanggal_masuk_kerja wajib diisi");
+
+    const baru = {
+      id_karyawan: state.pengelola.reduce((maks, x) => Math.max(maks, x.id_karyawan), 0) + 1,
+      id_individu: idIndividu,
+      nip,
+      posisi_fungsional: payload.posisi_fungsional,
+      id_unit_kerja: payload.id_unit_kerja == null ? null : Number(payload.id_unit_kerja),
+      status: "Aktif",
+      tanggal_masuk_kerja: payload.tanggal_masuk_kerja,
+      nama: namaIndividu(idIndividu),
+    };
+    state.pengelola.push(baru);
+    return json(res, { success: true, data: tampilPengelola(baru) }, 201);
+  }
+
+  if ((m = p.match(/^\/koperasi\/(\d+)\/anggota$/)) && req.method === "POST") {
+    const idIndividu = Number(payload.id_individu);
+    if (namaIndividu(idIndividu) === null)
+      return gagal(res, "INDIVIDU_NOT_FOUND", "Data individu tidak ditemukan", 404);
+    if (anggotaAktifIndividu(idIndividu))
+      return gagal(res, "ANGGOTA_EXISTS", "Orang ini sudah menjadi anggota", 409);
+    if (!JENIS_ANGGOTA.some((j) => j.id_jenis_anggota === Number(payload.id_jenis_anggota)))
+      return gagal(res, "VALIDATION_ERROR", "id_jenis_anggota tidak dikenal");
+    if (payload.id_unit_kerja != null && !UNIT_KERJA.some((u) => u.id_unit_kerja === Number(payload.id_unit_kerja)))
+      return gagal(res, "VALIDATION_ERROR", "id_unit_kerja tidak dikenal");
+    if (!payload.tanggal_masuk)
+      return gagal(res, "VALIDATION_ERROR", "tanggal_masuk wajib diisi");
+
+    return json(res, { success: true, data: detailAnggota(buatAnggotaDariIndividu(idIndividu, payload)) }, 201);
+  }
 
   /* ---------------- Verifikasi pendaftaran ---------------- */
 

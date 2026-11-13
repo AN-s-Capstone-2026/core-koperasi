@@ -85,7 +85,7 @@ export default function DashboardPengurusPage() {
         <>
           {/* Pintasan fitur */}
           {session.koperasiAktif ? (
-            <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <Link
                 href="/dashboard/pengurus/pendaftaran"
                 className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
@@ -118,6 +118,26 @@ export default function DashboardPengurusPage() {
                     <p className="mt-1 text-xs leading-relaxed text-slate-500">
                       Lihat seluruh anggota koperasi, telusuri data lengkapnya,
                       lalu perbarui keanggotaan dan jabatannya.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/koperasi"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Profil Koperasi
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Lihat identitas badan hukum serta perbarui nama, jenis,
+                      kontak, dan alamat resmi koperasi.
                     </p>
                   </div>
                   <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">

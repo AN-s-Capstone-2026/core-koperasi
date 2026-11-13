@@ -19,6 +19,7 @@ import { usePengurusSession } from "../../_hooks/usePengurusSession";
 import {
   formatPeriode,
   formatTanggal,
+  formatUkuran,
   hariIni,
 } from "../../_utils/format";
 import {
@@ -55,6 +56,13 @@ const STATUS_JABATAN: StatusJabatanAnggota[] = [
   "Selesai",
   "Dibatalkan",
 ];
+
+/** Normalisasi timestamp/tanggal ISO backend (`YYYY-MM-DDTHH:mm:ssZ`) ke `YYYY-MM-DD`. */
+function toDateInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const cocok = /^(\d{4}-\d{2}-\d{2})/.exec(iso.trim());
+  return cocok ? cocok[1] : "";
+}
 
 /* ============================================================
  * Seksi 2 — Data Keanggotaan (editable)
@@ -130,13 +138,14 @@ function SeksiKeanggotaan({
   onDetailBerubah: (terbaru: AnggotaDetail) => void;
 }) {
   const bolehUbah = detail.dapat_mengubah !== false;
+  const tanggalMasukInput = toDateInput(detail.tanggal_masuk);
 
   const [idJenis, setIdJenis] = useState(String(detail.id_jenis_anggota));
   const [status, setStatus] = useState<StatusKeanggotaan>(
     detail.status_keanggotaan,
   );
   const [tanggalKeluar, setTanggalKeluar] = useState(
-    detail.tanggal_keluar ?? "",
+    toDateInput(detail.tanggal_keluar),
   );
 
   const [menyimpan, setMenyimpan] = useState(false);
@@ -149,7 +158,11 @@ function SeksiKeanggotaan({
 
     if (status === "Keluar" && !tanggalKeluar) {
       e.tanggal_keluar = "Tanggal keluar wajib diisi untuk status Keluar.";
-    } else if (tanggalKeluar && tanggalKeluar < detail.tanggal_masuk) {
+    } else if (
+      tanggalKeluar &&
+      tanggalMasukInput &&
+      tanggalKeluar < tanggalMasukInput
+    ) {
       e.tanggal_keluar = "Tanggal keluar tidak boleh sebelum tanggal masuk.";
     }
 
@@ -174,7 +187,7 @@ function SeksiKeanggotaan({
       no_anggota: detail.no_anggota,
       id_jenis_anggota: Number(idJenis),
       status_keanggotaan: status,
-      tanggal_masuk: detail.tanggal_masuk,
+      tanggal_masuk: tanggalMasukInput || detail.tanggal_masuk,
       tanggal_keluar: tanggalKeluar || null,
       id_unit_kerja: detail.id_unit_kerja,
     });
@@ -185,7 +198,11 @@ function SeksiKeanggotaan({
           ? "Nomor anggota sudah dipakai anggota lain."
           : hasil.error.code === "FORBIDDEN"
             ? "Anda tidak berwenang mengubah data ini."
-            : hasil.error.message,
+            : hasil.error.code === "HAS_ACTIVE_JABATAN"
+              ? "Anggota masih memiliki jabatan aktif; akhiri jabatan terlebih dahulu."
+              : hasil.error.code === "CANNOT_REMOVE_SELF"
+                ? "Tidak dapat mengubah status keanggotaan sendiri menjadi Keluar."
+                : hasil.error.message,
       );
       setMenyimpan(false);
       return;
@@ -383,7 +400,7 @@ function SeksiPribadi({
     const hasil = await fetchIdentitasMentahAnggota(token, idKoperasi, {
       nama: namaLengkap,
       nikMasked: individu.nik,
-      teleponMasked: individu.no_telepon,
+      teleponMasked: individu.no_telepon ?? [],
       idPendaftaran: detail.id_pendaftaran ?? null,
     });
     setMemuatMentah(false);
@@ -404,6 +421,19 @@ function SeksiPribadi({
       ? "Sembunyikan NIK & No. Telepon"
       : "Lihat NIK & No. Telepon";
 
+  const teleponList = individu.no_telepon ?? [];
+  const ttlTampil =
+    [
+      individu.tempat_lahir,
+      individu.tanggal_lahir ? formatTanggal(individu.tanggal_lahir) : null,
+    ]
+      .filter((v): v is string => Boolean(v && v.trim() && v !== "—"))
+      .join(", ") || "—";
+  const alamatTampil =
+    [individu.desa, individu.kecamatan, individu.kota]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .join(", ") || "—";
+
   const baris: {
     label: string;
     nilai: string;
@@ -423,25 +453,30 @@ function SeksiPribadi({
     },
     {
       label: "Tempat, Tanggal Lahir",
-      nilai: `${individu.tempat_lahir}, ${formatTanggal(individu.tanggal_lahir)}`,
+      nilai: ttlTampil,
     },
     {
       label: "Jenis Kelamin",
-      nilai: individu.jenis_kelamin === "L" ? "Laki-laki" : "Perempuan",
+      nilai:
+        individu.jenis_kelamin === "L"
+          ? "Laki-laki"
+          : individu.jenis_kelamin === "P"
+            ? "Perempuan"
+            : "—",
     },
-    { label: "Status Hidup", nilai: individu.status_hidup },
+    { label: "Status Hidup", nilai: individu.status_hidup || "—" },
     {
       label: "Alamat",
-      nilai: `${individu.desa}, ${individu.kecamatan}, ${individu.kota}`,
+      nilai: alamatTampil,
     },
-    { label: "RT/RW", nilai: individu.rt_rw, mono: true },
+    { label: "RT/RW", nilai: individu.rt_rw ?? "—", mono: true },
     {
       label: "No. Telepon",
       nilai:
         mentah && mentah.no_telepon.length > 0
           ? mentah.no_telepon.join(", ")
-          : individu.no_telepon.length > 0
-            ? individu.no_telepon.join(", ")
+          : teleponList.length > 0
+            ? teleponList.join(", ")
             : "—",
       mono: true,
       sensitif: true,
@@ -625,10 +660,10 @@ function SeksiJabatan({
     setTarget(jabatan);
     setForm({
       id_jabatan: String(jabatan.id_jabatan),
-      periode_mulai: jabatan.periode_mulai,
-      periode_selesai: jabatan.periode_selesai ?? "",
+      periode_mulai: toDateInput(jabatan.periode_mulai),
+      periode_selesai: toDateInput(jabatan.periode_selesai),
       no_sk: jabatan.no_sk,
-      tanggal_sk: jabatan.tanggal_sk,
+      tanggal_sk: toDateInput(jabatan.tanggal_sk),
       status: jabatan.status,
     });
     setError({});
@@ -675,11 +710,16 @@ function SeksiJabatan({
 
       if (!hasil.success) {
         setPesanError(
-          hasil.error.code === "JABATAN_AKTIF_DUPLICATE"
-            ? "Anggota sudah memegang jabatan ini."
-            : hasil.error.code === "FORBIDDEN"
-              ? "Anda tidak berwenang menambah jabatan."
-              : hasil.error.message,
+          hasil.error.code === "JABATAN_AKTIF_DUPLICATE" ||
+            hasil.error.code === "JABATAN_ALREADY_HELD"
+            ? "Anggota sudah pernah memegang jabatan ini. Gunakan tombol Ubah pada baris jabatan tersebut."
+            : hasil.error.code === "STRUKTURAL_NOT_ACTIVE"
+              ? "Jabatan ini belum diaktifkan pada struktur organisasi koperasi."
+              : hasil.error.code === "ANGGOTA_NOT_ACTIVE"
+                ? "Hanya anggota berstatus Aktif yang dapat diberi jabatan."
+                : hasil.error.code === "FORBIDDEN"
+                  ? "Anda tidak berwenang menambah jabatan."
+                  : hasil.error.message,
         );
         setMenyimpan(false);
         return;
@@ -750,7 +790,7 @@ function SeksiJabatan({
       {pesanError && <AlertBox tone="error">{pesanError}</AlertBox>}
       {pesan && <AlertBox tone="success">{pesan}</AlertBox>}
 
-      {detail.jabatan.length === 0 ? (
+      {(detail.jabatan ?? []).length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
           <p className="text-xs font-semibold text-slate-700">
             Belum Ada Jabatan
@@ -775,7 +815,7 @@ function SeksiJabatan({
               </tr>
             </thead>
             <tbody>
-              {detail.jabatan.map((j) => (
+              {(detail.jabatan ?? []).map((j) => (
                 <tr
                   key={`${j.id_jabatan}-${j.periode_mulai}`}
                   className="border-b border-slate-50 last:border-0"
@@ -1273,7 +1313,7 @@ export default function DetailAnggotaPage() {
                   Jabatan Aktif
                 </p>
                 <p className="mt-1 text-sm text-slate-800">
-                  {detail.jabatan.filter((j) => j.status === "Aktif").length}
+                  {(detail.jabatan ?? []).filter((j) => j.status === "Aktif").length}
                 </p>
               </div>
             </div>
@@ -1316,37 +1356,83 @@ export default function DetailAnggotaPage() {
             onSaved={setDetail}
           />
 
-          {/* Seksi 5 — Berkas.
-              Relasi antara ANGGOTA dan formulir pendaftaran asal sengaja tidak
-              diasumsikan di sini: backend menentukan berkas mana yang menempel
-              pada anggota (lihat docs/api/02-pengurus-endpoints.md §f). Frontend
-              hanya merender `berkas[]` apa adanya. */}
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-sm font-semibold text-slate-900">
-                Berkas Pendaftaran
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {detail.berkas.length > 0
-                  ? `${detail.berkas.length} berkas terunggah`
-                  : "Tidak ada berkas terlampir"}
-              </p>
-            </div>
+          {/* Seksi 5 — Dokumen / Berkas Pendaftaran */}
+          {(() => {
+            const dokumenList = detail.dokumen ?? [];
+            const berkasList = detail.berkas ?? [];
+            const totalDokumen =
+              dokumenList.length > 0 ? dokumenList.length : berkasList.length;
 
-            {detail.berkas.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
-                <p className="text-xs text-slate-500">
-                  Anggota ini tidak memiliki berkas yang dapat ditampilkan.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {detail.berkas.map((b) => (
-                  <BarisBerkas key={b.id_berkas} berkas={b} />
-                ))}
-              </div>
-            )}
-          </section>
+            return (
+              <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+                <div className="border-b border-slate-100 pb-4">
+                  <h2 className="text-sm font-semibold text-slate-900">
+                    Berkas Pendaftaran
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {totalDokumen > 0
+                      ? `${totalDokumen} berkas terunggah`
+                      : "Tidak ada berkas terlampir"}
+                  </p>
+                </div>
+
+                {dokumenList.length > 0 ? (
+                  <div className="space-y-2">
+                    {dokumenList.map((dok) => (
+                      <div
+                        key={dok.id_dokumen}
+                        className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50/40 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-xs font-medium text-slate-900">
+                              {dok.jenis}
+                            </p>
+                            <span
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                dok.status === "Diterima"
+                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  : dok.status === "Ditolak"
+                                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                                    : "border-amber-200 bg-amber-50 text-amber-800"
+                              }`}
+                            >
+                              {dok.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                            {dok.nama_file} · {formatUkuran(dok.ukuran_byte)}
+                          </p>
+                        </div>
+                        {dok.url_preview ? (
+                          <a
+                            href={dok.url_preview}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                          >
+                            Lihat Berkas ↗
+                          </a>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ) : berkasList.length > 0 ? (
+                  <div className="space-y-2">
+                    {berkasList.map((b) => (
+                      <BarisBerkas key={b.id_berkas} berkas={b} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
+                    <p className="text-xs text-slate-500">
+                      Anggota ini tidak memiliki berkas yang dapat ditampilkan.
+                    </p>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
         </>
       )}
     </PengurusShell>

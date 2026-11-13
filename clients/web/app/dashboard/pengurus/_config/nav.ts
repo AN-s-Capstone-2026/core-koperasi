@@ -43,6 +43,12 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "koperasi",
+    label: "Profil Koperasi",
+    href: "/dashboard/pengurus/koperasi",
+    badge: null,
+  },
+  {
     id: "simpanan",
     label: "Simpanan & Tagihan",
     href: "/dashboard/pengurus/simpanan",

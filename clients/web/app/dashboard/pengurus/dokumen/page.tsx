@@ -256,6 +256,10 @@ export default function PengurusVerifikasiDokumenPage() {
     return true;
   });
 
+  if (session.loading) {
+    return <FullPageSpinner />;
+  }
+
   return (
     <PengurusShell
       session={session}

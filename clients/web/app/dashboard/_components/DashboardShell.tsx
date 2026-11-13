@@ -14,6 +14,8 @@ interface DashboardShellProps {
   navItems?: DashboardNavItem[];
   portalLabel?: string;
   navHeaderLabel?: string;
+  /** Hanya aktif di Area Anggota; Dashboard Umum tidak menampilkan ganti role. */
+  izinkanGantiRole?: boolean;
   children: ReactNode;
 }
 
@@ -36,6 +38,7 @@ export default function DashboardShell({
   navItems = DASHBOARD_UMUM_NAV,
   portalLabel = "Portal Pengguna",
   navHeaderLabel = "Menu Navigasi",
+  izinkanGantiRole = false,
   children,
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -135,10 +138,12 @@ export default function DashboardShell({
             </div>
           </div>
 
-          <RoleSwitcher
-            roles={roles}
-            aktif={portalLabel === "Area Anggota" ? "Anggota" : "Umum"}
-          />
+          {izinkanGantiRole && roles.length > 1 && (
+            <RoleSwitcher
+              roles={roles}
+              aktif={portalLabel === "Area Anggota" ? "Anggota" : "Umum"}
+            />
+          )}
 
           <button
             type="button"
@@ -197,7 +202,7 @@ export default function DashboardShell({
         {/* Mobile Menu Dropdown */}
         {mobileMenuOpen && (
           <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-3 space-y-1">
-            {roles.length > 1 && (
+            {izinkanGantiRole && roles.length > 1 && (
               <div className="pb-2 mb-1 border-b border-slate-100">
                 <RoleSwitcher
                   roles={roles}

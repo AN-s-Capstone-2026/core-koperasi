@@ -23,7 +23,8 @@ export default function OverviewAnggotaView({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700">
             <span>
-              ✓ Anggota Aktif • {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.no_anggota}
+              ✓ Anggota Aktif •{" "}
+              {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.no_anggota}
             </span>
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
@@ -34,7 +35,8 @@ export default function OverviewAnggotaView({
             <span className="font-medium text-slate-700">
               {DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
             </span>
-            , rincian tagihan simpanan wajib/pokok, serta saldo simpanan sukarela Anda.
+            , rincian tagihan simpanan wajib/pokok, serta saldo simpanan
+            sukarela Anda.
           </p>
         </div>
         <div className="shrink-0 flex items-center gap-2">
@@ -221,4 +223,3 @@ export default function OverviewAnggotaView({
     </div>
   );
 }
-

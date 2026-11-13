@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchCurrentUser, logoutUser } from "@/lib/auth";
+import { fetchMeAnggota } from "@/lib/koperasi";
+import {
+  adalahAkunAnggota,
+  adalahAkunPengurus,
+  bolehAksesAreaAnggota,
+} from "@/lib/roles";
 import type { MeResponseData } from "@/types/auth";
 import type { RoleInfo } from "@/types/role";
 import { useRoleTersedia } from "./useRoleTersedia";
@@ -55,8 +61,31 @@ export function useDashboardSession(
     let cancelled = false;
 
     fetchCurrentUser(token)
-      .then((data) => {
+      .then(async (data) => {
         if (cancelled) return;
+
+        if (area === "anggota") {
+          const perluCekAnggota =
+            data.is_anggota !== true && !adalahAkunPengurus(data);
+          const meAnggota = perluCekAnggota
+            ? await fetchMeAnggota(token)
+            : null;
+          if (cancelled) return;
+
+          if (!bolehAksesAreaAnggota(data, meAnggota)) {
+            router.replace("/dashboard");
+            return;
+          }
+
+          setUser({
+            ...data,
+            is_anggota:
+              data.is_anggota === true || adalahAkunAnggota(data, meAnggota),
+          });
+          setLoadingUser(false);
+          return;
+        }
+
         setUser(data);
         setLoadingUser(false);
       })

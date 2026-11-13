@@ -94,6 +94,15 @@ function queryString(params: Record<string, string | number | undefined>): strin
   return bagian.length > 0 ? `?${bagian.join("&")}` : "";
 }
 
+/** Normalisasi tanggal ISO (`YYYY-MM-DDTHH:mm:ssZ`) menjadi `YYYY-MM-DD`. */
+function normalizeDateOnly(value: string | null | undefined): string | null | undefined {
+  if (value === undefined || value === null) return value;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed);
+  return match ? match[1] : trimmed;
+}
+
 /* ============================================================
  * Daftar & detail
  * ============================================================ */
@@ -108,7 +117,7 @@ export interface FilterAnggota {
 
 export async function fetchDaftarAnggota(
   accessToken: string,
-  idKoperasi: number,
+  _idKoperasi?: number,
   filter: FilterAnggota = {},
 ): Promise<AnggotaListApiResponse> {
   const query = queryString({
@@ -121,7 +130,7 @@ export async function fetchDaftarAnggota(
   });
 
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota${query}`,
+    `${API_BASE_URL}/anggota${query}`,
     accessToken,
     { method: "GET" },
   );
@@ -131,11 +140,11 @@ export async function fetchDaftarAnggota(
 
 export async function fetchDetailAnggota(
   accessToken: string,
-  idKoperasi: number,
+  _idKoperasi: number,
   idAnggota: number,
 ): Promise<AnggotaDetailApiResponse> {
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}`,
+    `${API_BASE_URL}/anggota/${idAnggota}`,
     accessToken,
     { method: "GET" },
   );
@@ -153,17 +162,39 @@ export async function ubahKeanggotaan(
   idAnggota: number,
   payload: UbahKeanggotaanPayload,
 ): Promise<AnggotaAksiApiResponse> {
+  const body: UbahKeanggotaanPayload = {
+    no_anggota: payload.no_anggota,
+    id_jenis_anggota: payload.id_jenis_anggota,
+    status_keanggotaan: payload.status_keanggotaan,
+    tanggal_masuk: normalizeDateOnly(payload.tanggal_masuk) ?? payload.tanggal_masuk,
+    tanggal_keluar: normalizeDateOnly(payload.tanggal_keluar) ?? null,
+    id_unit_kerja: payload.id_unit_kerja,
+  };
+
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}`,
+    `${API_BASE_URL}/anggota/${idAnggota}`,
     accessToken,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     },
   );
 
-  return safeJson<AnggotaAksiApiResponse>(hasil);
+  const json = await safeJson<AnggotaAksiApiResponse>(hasil);
+  if (!json.success) return json;
+
+  // Backend Update tidak mengisi `dapat_mengubah`; muat ulang GET /anggota/:id agar state penuh tetap sinkron.
+  const detail = await fetchDetailAnggota(accessToken, idKoperasi, idAnggota);
+  if (detail.success) return detail;
+
+  return {
+    ...json,
+    data: {
+      ...json.data,
+      dapat_mengubah: true,
+    },
+  };
 }
 
 /* ============================================================
@@ -176,17 +207,30 @@ export async function tambahJabatan(
   idAnggota: number,
   payload: TambahJabatanPayload,
 ): Promise<AnggotaAksiApiResponse> {
+  const body = {
+    id_anggota: idAnggota,
+    id_jabatan: payload.id_jabatan,
+    periode_mulai: normalizeDateOnly(payload.periode_mulai) ?? payload.periode_mulai,
+    periode_selesai: normalizeDateOnly(payload.periode_selesai) ?? null,
+    no_sk: payload.no_sk,
+    tanggal_sk: normalizeDateOnly(payload.tanggal_sk) ?? payload.tanggal_sk,
+  };
+
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan`,
+    `${API_BASE_URL}/jabatan-anggota`,
     accessToken,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     },
   );
 
-  return safeJson<AnggotaAksiApiResponse>(hasil);
+  const json = await safeJson<AnggotaAksiApiResponse>(hasil);
+  if (!json.success) return json;
+
+  // POST /jabatan-anggota mengembalikan JabatanAnggotaDTO; ambil ulang detail anggota lengkap untuk UI.
+  return fetchDetailAnggota(accessToken, idKoperasi, idAnggota);
 }
 
 export async function ubahJabatan(
@@ -196,17 +240,40 @@ export async function ubahJabatan(
   idJabatan: number,
   payload: UbahJabatanPayload,
 ): Promise<AnggotaAksiApiResponse> {
+  const body: UbahJabatanPayload = {
+    ...(payload.periode_mulai !== undefined
+      ? {
+          periode_mulai:
+            normalizeDateOnly(payload.periode_mulai) ?? payload.periode_mulai,
+        }
+      : {}),
+    ...(payload.periode_selesai !== undefined
+      ? { periode_selesai: normalizeDateOnly(payload.periode_selesai) ?? null }
+      : {}),
+    ...(payload.no_sk !== undefined ? { no_sk: payload.no_sk } : {}),
+    ...(payload.tanggal_sk !== undefined
+      ? {
+          tanggal_sk: normalizeDateOnly(payload.tanggal_sk) ?? payload.tanggal_sk,
+        }
+      : {}),
+    ...(payload.status !== undefined ? { status: payload.status } : {}),
+  };
+
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan/${idJabatan}`,
+    `${API_BASE_URL}/jabatan-anggota/${idAnggota}/${idJabatan}`,
     accessToken,
     {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     },
   );
 
-  return safeJson<AnggotaAksiApiResponse>(hasil);
+  const json = await safeJson<AnggotaAksiApiResponse>(hasil);
+  if (!json.success) return json;
+
+  // PATCH /jabatan-anggota mengembalikan JabatanAnggotaDTO; ambil ulang detail anggota lengkap untuk UI.
+  return fetchDetailAnggota(accessToken, idKoperasi, idAnggota);
 }
 
 /* ============================================================
@@ -264,10 +331,11 @@ export async function gantiPeran(
 
 export async function fetchOpsiJenisAnggota(
   accessToken: string,
-  idKoperasi: number,
+  _idKoperasi?: number,
 ): Promise<OpsiApiResponse<OpsiJenisAnggota>> {
+  void _idKoperasi;
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/jenis-anggota`,
+    `${API_BASE_URL}/jenis-anggota`,
     accessToken,
     { method: "GET" },
   );
@@ -290,10 +358,11 @@ export async function fetchOpsiUnitKerja(
 
 export async function fetchOpsiJabatan(
   accessToken: string,
-  idKoperasi: number,
+  _idKoperasi?: number,
 ): Promise<OpsiApiResponse<OpsiJabatan>> {
+  void _idKoperasi;
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/jabatan`,
+    `${API_BASE_URL}/jabatan`,
     accessToken,
     { method: "GET" },
   );
@@ -403,7 +472,7 @@ export async function fetchIdentitasMentahAnggota(
   const daftar = await fetchDaftarPendaftaran(
     accessToken,
     idKoperasi,
-    "Disetujui",
+    "Approved",
   );
   if (!daftar.success) return { success: false, error: daftar.error };
 

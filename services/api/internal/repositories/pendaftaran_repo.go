@@ -395,7 +395,7 @@ func (r *PendaftaranRepository) SetStatus(
 	tag, err := r.db.Exec(ctx,
 		`UPDATE pendaftaran_anggota
 		 SET status = $1,
-		     tanggal_submit = CASE WHEN $1 = 'Submitted' THEN NOW() ELSE tanggal_submit END,
+		     tanggal_submit = CASE WHEN $1::varchar = 'Submitted' THEN NOW() ELSE tanggal_submit END,
 		     tanggal_verifikasi = CASE WHEN $3::int IS NOT NULL THEN NOW() ELSE tanggal_verifikasi END,
 		     diverifikasi_oleh = COALESCE($3, diverifikasi_oleh),
 		     catatan_pengurus = COALESCE($4, catatan_pengurus),

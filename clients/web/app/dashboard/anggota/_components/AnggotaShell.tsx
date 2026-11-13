@@ -29,6 +29,7 @@ export default function AnggotaShell({
       navItems={ANGGOTA_NAV}
       portalLabel="Area Anggota"
       navHeaderLabel="Menu Anggota"
+      izinkanGantiRole
     >
       {children}
     </DashboardShell>

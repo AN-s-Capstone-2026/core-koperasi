@@ -55,6 +55,22 @@ export interface KoperasiPublicData {
   nomor_telpon: string;
   email: string;
   status: string;
+  koordinat_x?: number | null;
+  koordinat_y?: number | null;
+}
+
+/** Payload untuk PATCH /koperasi (field non-sensitif yang diizinkan). */
+export interface UpdateKoperasiPayload {
+  nama_koperasi?: string;
+  jenis?: string;
+  kota?: string;
+  kecamatan?: string;
+  desa?: string;
+  rt_rw?: string;
+  nomor_telpon?: string;
+  email?: string;
+  koordinat_x?: number;
+  koordinat_y?: number;
 }
 
 export type KoperasiApiResponse =
@@ -90,8 +106,14 @@ export interface JabatanAnggotaItem {
 }
 
 export type JabatanAnggotaApiResponse =
-  | (ApiSuccessResponse<{ data: JabatanAnggotaItem[]; meta?: { page: number; limit: number; total: number } }> & {
-      data: { data: JabatanAnggotaItem[]; meta?: { page: number; limit: number; total: number } };
+  | (ApiSuccessResponse<{
+      data: JabatanAnggotaItem[];
+      meta?: { page: number; limit: number; total: number };
+    }> & {
+      data: {
+        data: JabatanAnggotaItem[];
+        meta?: { page: number; limit: number; total: number };
+      };
     })
   | ApiErrorResponse;
 

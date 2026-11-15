@@ -345,10 +345,11 @@ export async function fetchOpsiJenisAnggota(
 
 export async function fetchOpsiUnitKerja(
   accessToken: string,
-  idKoperasi: number,
+  _idKoperasi?: number,
 ): Promise<OpsiApiResponse<OpsiUnitKerja>> {
+  void _idKoperasi;
   const hasil = await request(
-    `${API_BASE_URL}/koperasi/${idKoperasi}/unit-kerja`,
+    `${API_BASE_URL}/unit-kerja`,
     accessToken,
     { method: "GET" },
   );

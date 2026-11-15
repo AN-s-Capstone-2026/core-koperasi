@@ -13,9 +13,16 @@ import {
   InlineSpinner,
   KeanggotaanBadge,
 } from "../../_components/PengurusStates";
+import { RiwayatKeputusanList } from "../../_components/RiwayatKeputusanList";
 import PeranSelector from "../_components/PeranSelector";
 import SeksiPengelola from "../../pengelola/_components/SeksiPengelola";
 import { usePengurusSession } from "../../_hooks/usePengurusSession";
+import {
+  copotJabatanAnggota,
+  fetchRiwayatAnggota,
+  keluarkanAnggota,
+} from "@/lib/audit-keputusan";
+import type { AnggotaHistoryItem } from "@/types/audit-keputusan";
 import {
   formatPeriode,
   formatTanggal,
@@ -624,12 +631,16 @@ function SeksiJabatan({
   detail,
   idKoperasi,
   opsiJabatan,
+  bolehCopot,
   onSaved,
+  onHistoryDirty,
 }: {
   detail: AnggotaDetail;
   idKoperasi: number;
   opsiJabatan: OpsiJabatan[];
+  bolehCopot: boolean;
   onSaved: (terbaru: AnggotaDetail) => void;
+  onHistoryDirty?: () => void;
 }) {
   const bolehUbah = detail.dapat_mengubah !== false;
 
@@ -641,6 +652,33 @@ function SeksiJabatan({
   const [menyimpan, setMenyimpan] = useState(false);
   const [pesanError, setPesanError] = useState<string | null>(null);
   const [pesan, setPesan] = useState<string | null>(null);
+  const [confirmCopotId, setConfirmCopotId] = useState<number | null>(null);
+  const [mencopotId, setMencopotId] = useState<number | null>(null);
+
+  const handleCopotJabatan = async (idJabatan: number) => {
+    const token = localStorage.getItem("access_token");
+    if (!token) return;
+
+    setMencopotId(idJabatan);
+    setPesanError(null);
+    setPesan(null);
+
+    const hasil = await copotJabatanAnggota(token, detail.id_anggota, idJabatan);
+    if (!hasil.success) {
+      setPesanError(hasil.message);
+      setMencopotId(null);
+      return;
+    }
+
+    const segar = await fetchDetailAnggota(token, idKoperasi, detail.id_anggota);
+    if (segar.success) {
+      onSaved(segar.data);
+    }
+    setConfirmCopotId(null);
+    setMencopotId(null);
+    setPesan("Jabatan dicopot, menunggu ratifikasi rapat.");
+    onHistoryDirty?.();
+  };
 
   const bukaTambah = () => {
     setDialog("tambah");
@@ -728,6 +766,7 @@ function SeksiJabatan({
       onSaved(hasil.data);
       setPesan("Jabatan berhasil ditambahkan.");
       setMenyimpan(false);
+      onHistoryDirty?.();
       tutupDialog();
       return;
     }
@@ -764,6 +803,7 @@ function SeksiJabatan({
     onSaved(hasil.data);
     setPesan("Jabatan berhasil diperbarui.");
     setMenyimpan(false);
+    onHistoryDirty?.();
     tutupDialog();
   };
 
@@ -846,15 +886,49 @@ function SeksiJabatan({
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {bolehUbah && (
-                      <button
-                        type="button"
-                        onClick={() => bukaUbah(j)}
-                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
-                      >
-                        Ubah
-                      </button>
-                    )}
+                    <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                      {bolehUbah && (
+                        <button
+                          type="button"
+                          onClick={() => bukaUbah(j)}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                        >
+                          Ubah
+                        </button>
+                      )}
+                      {bolehUbah && bolehCopot && j.status === "Aktif" ? (
+                        confirmCopotId === j.id_jabatan ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={mencopotId === j.id_jabatan}
+                              onClick={() => void handleCopotJabatan(j.id_jabatan)}
+                              className="rounded-lg border border-rose-300 bg-rose-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-rose-700 disabled:opacity-50 transition"
+                            >
+                              {mencopotId === j.id_jabatan
+                                ? "Mencopot..."
+                                : "Konfirmasi Copot"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={mencopotId === j.id_jabatan}
+                              onClick={() => setConfirmCopotId(null)}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                            >
+                              Batal
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCopotId(j.id_jabatan)}
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-100 transition"
+                          >
+                            Copot
+                          </button>
+                        )
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1103,6 +1177,151 @@ function SeksiJabatan({
 }
 
 /* ============================================================
+ * Seksi 6 — Pemberhentian Anggota (DELETE /anggota/:id)
+ * ============================================================ */
+
+function SeksiPemberhentian({
+  detail,
+  idKoperasi,
+  bolehKeluarkan,
+  onRemoved,
+  onHistoryDirty,
+}: {
+  detail: AnggotaDetail;
+  idKoperasi: number;
+  bolehKeluarkan: boolean;
+  onRemoved: (terbaru: AnggotaDetail) => void;
+  onHistoryDirty: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pesanSukses, setPesanSukses] = useState<string | null>(null);
+
+  const sudahKeluar = detail.status_keanggotaan === "Keluar";
+  const adaJabatanAktif = (detail.jabatan ?? []).some(
+    (j) => j.status === "Aktif",
+  );
+
+  async function handleKeluarkan() {
+    const token = localStorage.getItem("access_token");
+    if (!token) return;
+
+    setProcessing(true);
+    setError(null);
+    setPesanSukses(null);
+
+    const res = await keluarkanAnggota(token, detail.id_anggota);
+    if (!res.success) {
+      setError(res.message);
+      setProcessing(false);
+      return;
+    }
+
+    const segar = await fetchDetailAnggota(token, idKoperasi, detail.id_anggota);
+    if (segar.success) {
+      onRemoved(segar.data);
+    }
+    setConfirming(false);
+    setProcessing(false);
+    setPesanSukses(
+      "Anggota resmi diberhentikan (status Keluar), menunggu ratifikasi rapat anggota.",
+    );
+    onHistoryDirty();
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+      <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            Pemberhentian Keanggotaan
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Memberhentikan anggota secara formal melalui{" "}
+            <code>DELETE /anggota/:id</code> dengan catatan keputusan rapat.
+          </p>
+        </div>
+
+        {sudahKeluar ? (
+          <span className="self-start sm:self-auto rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-medium text-rose-700">
+            Sudah Berstatus Keluar
+          </span>
+        ) : null}
+      </div>
+
+      {error ? <AlertBox tone="error">{error}</AlertBox> : null}
+      {pesanSukses ? <AlertBox tone="success">{pesanSukses}</AlertBox> : null}
+
+      {sudahKeluar ? (
+        <p className="text-xs text-slate-600">
+          Keanggotaan anggota ini telah berstatus <strong>Keluar</strong> pada{" "}
+          {formatTanggal(detail.tanggal_keluar)}.
+        </p>
+      ) : !bolehKeluarkan ? (
+        <AlertBox tone="info">
+          Anda memerlukan permission <code>anggota.keluarkan</code> untuk
+          memberhentikan anggota dari koperasi.
+        </AlertBox>
+      ) : (
+        <div className="space-y-3">
+          {adaJabatanAktif ? (
+            <AlertBox tone="info">
+              Anggota ini masih memegang jabatan pengurus berstatus{" "}
+              <strong>Aktif</strong>. Copot seluruh jabatan aktif pada seksi
+              Jabatan di atas sebelum memberhentikan anggota.
+            </AlertBox>
+          ) : null}
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-rose-200/80 bg-rose-50/40 p-4">
+            <div className="text-xs text-slate-700 space-y-1">
+              <p className="font-semibold text-rose-900">
+                Keluarkan Anggota dari Koperasi
+              </p>
+              <p className="text-slate-600">
+                Status keanggotaan akan diubah menjadi <strong>Keluar</strong>{" "}
+                dan pencatatan keputusan pemberhentian menunggu ratifikasi rapat
+                akan dibuat otomatis.
+              </p>
+            </div>
+
+            {confirming ? (
+              <div className="shrink-0 flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={() => void handleKeluarkan()}
+                  className="rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {processing ? "Memproses..." : "Ya, Keluarkan Anggota"}
+                </button>
+                <button
+                  type="button"
+                  disabled={processing}
+                  onClick={() => setConfirming(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={adaJabatanAktif}
+                onClick={() => setConfirming(true)}
+                className="shrink-0 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+              >
+                Keluarkan Anggota
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ============================================================
  * Halaman detail
  * ============================================================ */
 
@@ -1114,11 +1333,23 @@ export default function DetailAnggotaPage() {
   const session = usePengurusSession();
   const idKoperasi = session.koperasiAktif?.id_koperasi ?? null;
 
+  const permissions = session.user?.permissions;
+  const hasPermsList = Array.isArray(permissions);
+  const bolehCopotJabatan =
+    !hasPermsList || permissions.includes("jabatan_anggota.assign");
+  const bolehKeluarkanAnggota =
+    !hasPermsList || permissions.includes("anggota.keluarkan");
+
   const [detail, setDetail] = useState<AnggotaDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
   /** Naikkan nilainya untuk memicu muat ulang dari tombol. */
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [riwayat, setRiwayat] = useState<AnggotaHistoryItem[]>([]);
+  const [loadingRiwayat, setLoadingRiwayat] = useState(true);
+  const [galatRiwayat, setGalatRiwayat] = useState<string | null>(null);
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
 
   const [opsiJenis, setOpsiJenis] = useState<OpsiJenisAnggota[]>([]);
   const [opsiJabatan, setOpsiJabatan] = useState<OpsiJabatan[]>([]);
@@ -1195,9 +1426,42 @@ export default function DetailAnggotaPage() {
     };
   }, [session.loading, idKoperasi]);
 
+  /* Riwayat & keputusan anggota. */
+  useEffect(() => {
+    if (session.loading || idKoperasi === null || !Number.isFinite(idAnggota)) {
+      return;
+    }
+
+    let batal = false;
+    void (async () => {
+      const token = localStorage.getItem("access_token");
+      if (!token) return;
+
+      const res = await fetchRiwayatAnggota(token, idAnggota);
+      if (batal) return;
+      if (!res.success) {
+        setGalatRiwayat(res.message);
+        setRiwayat([]);
+      } else {
+        setGalatRiwayat(null);
+        setRiwayat(res.data);
+      }
+      setLoadingRiwayat(false);
+    })();
+
+    return () => {
+      batal = true;
+    };
+  }, [session.loading, idKoperasi, idAnggota, historyReloadKey]);
+
   const muatUlang = () => {
     setLoading(true);
     setReloadKey((k) => k + 1);
+  };
+
+  const muatUlangRiwayat = () => {
+    setLoadingRiwayat(true);
+    setHistoryReloadKey((k) => k + 1);
   };
 
   /* ---------------- Render ---------------- */
@@ -1326,7 +1590,10 @@ export default function DetailAnggotaPage() {
             idKoperasi={idKoperasi}
             opsiJenis={opsiJenis}
             opsiPeran={opsiPeran}
-            onSaved={setDetail}
+            onSaved={(terbaru) => {
+              setDetail(terbaru);
+              muatUlangRiwayat();
+            }}
             onDetailBerubah={setDetail}
           />
 
@@ -1353,7 +1620,9 @@ export default function DetailAnggotaPage() {
             detail={detail}
             idKoperasi={idKoperasi}
             opsiJabatan={opsiJabatan}
+            bolehCopot={bolehCopotJabatan}
             onSaved={setDetail}
+            onHistoryDirty={muatUlangRiwayat}
           />
 
           {/* Seksi 5 — Dokumen / Berkas Pendaftaran */}
@@ -1433,6 +1702,34 @@ export default function DetailAnggotaPage() {
               </section>
             );
           })()}
+
+          {/* Seksi 6 — Pemberhentian Anggota */}
+          <SeksiPemberhentian
+            detail={detail}
+            idKoperasi={idKoperasi}
+            bolehKeluarkan={bolehKeluarkanAnggota}
+            onRemoved={setDetail}
+            onHistoryDirty={muatUlangRiwayat}
+          />
+
+          {/* Seksi 7 — Jejak Riwayat & Keputusan */}
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <div className="border-b border-slate-100 pb-4">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Jejak Riwayat &amp; Keputusan
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Rekam jejak audit dan keputusan pengangkatan, pencopotan jabatan,
+                serta pemberhentian anggota ini.
+              </p>
+            </div>
+            <RiwayatKeputusanList
+              items={riwayat}
+              loading={loadingRiwayat}
+              error={galatRiwayat}
+              onRefresh={muatUlangRiwayat}
+            />
+          </section>
         </>
       )}
     </PengurusShell>

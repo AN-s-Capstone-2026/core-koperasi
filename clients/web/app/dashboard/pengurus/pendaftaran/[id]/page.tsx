@@ -21,6 +21,12 @@ import {
   tolakPendaftaranAnggota,
 } from "@/lib/pendaftaran";
 import { verifikasiDokumen } from "@/lib/dokumen";
+import { fetchRiwayatPendaftaran } from "@/lib/audit-keputusan";
+import {
+  formatLabelAksi,
+  formatRingkasJson,
+} from "@/lib/audit-keputusan-helpers";
+import type { PendaftaranRiwayatItem } from "@/types/audit-keputusan";
 import type {
   JenisAnggota,
   PendaftaranAnggotaDetail,
@@ -73,6 +79,7 @@ export default function DetailPendaftaranPage() {
   const [detail, setDetail] = useState<PendaftaranAnggotaDetail | null>(null);
   const [jenisAnggotaList, setJenisAnggotaList] = useState<JenisAnggota[]>([]);
   const [selectedJenisId, setSelectedJenisId] = useState<number | null>(null);
+  const [riwayatList, setRiwayatList] = useState<PendaftaranRiwayatItem[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
@@ -100,13 +107,20 @@ export default function DetailPendaftaranPage() {
       if (!token || !Number.isFinite(idPendaftaran)) return;
 
       setLoading(true);
-      const [resDetail, resJenis] = await Promise.all([
+      const [resDetail, resJenis, resRiwayat] = await Promise.all([
         fetchDetailPendaftaranPengurus(token, idPendaftaran),
         fetchDaftarJenisAnggota(token),
+        fetchRiwayatPendaftaran(token, idPendaftaran),
       ]);
 
       if (batal) return;
       setGalat(null);
+
+      if (resRiwayat.success) {
+        setRiwayatList(resRiwayat.data);
+      } else {
+        setRiwayatList([]);
+      }
 
       if (!resDetail.success) {
         setGalat(
@@ -685,6 +699,68 @@ export default function DetailPendaftaranPage() {
                 <strong className="text-slate-800">{detail.status}</strong>.
                 Tidak ada tindakan lanjutan yang diperlukan.
               </p>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <div className="border-b border-slate-100 pb-3 flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  Riwayat Proses &amp; Audit Pendaftaran
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Jejak perubahan status pengajuan dan verifikasi oleh pengurus.
+                </p>
+              </div>
+              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-mono text-slate-600">
+                {riwayatList.length} catatan
+              </span>
+            </div>
+
+            {riwayatList.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                Belum ada catatan riwayat audit untuk pendaftaran ini.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {riwayatList.map((rw) => {
+                  const dataBaru = formatRingkasJson(rw.data_baru);
+                  return (
+                    <div key={rw.id_log} className="py-3 first:pt-0 last:pb-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-900">
+                            {formatLabelAksi(rw.aksi)}
+                          </span>
+                          <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
+                            {rw.aksi}
+                          </code>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                              rw.status === "Sukses"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-rose-200 bg-rose-50 text-rose-700"
+                            }`}
+                          >
+                            {rw.status}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-500">
+                          {formatWaktu(rw.timestamp)}
+                        </span>
+                      </div>
+                      {rw.keterangan ? (
+                        <p className="text-xs text-slate-600">{rw.keterangan}</p>
+                      ) : null}
+                      {dataBaru !== "—" ? (
+                        <pre className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words">
+                          {dataBaru}
+                        </pre>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </section>
         </div>

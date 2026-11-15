@@ -145,6 +145,66 @@ export default function DashboardPengurusPage() {
                   </span>
                 </div>
               </Link>
+
+              <Link
+                href="/dashboard/pengurus/hak-akses"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Hak Akses (RBAC)
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Kelola permission jabatan struktural, pengelola, jenis
+                      anggota, dan delegasi user istimewa.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/organisasi"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Organisasi, Jenis & Unit
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Atur struktur jabatan, pengangkatan pengurus, jenis
+                      keanggotaan, dan daftar unit kerja aktif.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/audit-log"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Audit Log &amp; Keputusan
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Telusuri riwayat keputusan pemberhentian, pencopotan
+                      jabatan, dan audit aktivitas sistem.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
             </section>
           ) : (
             <AlertBox tone="info">

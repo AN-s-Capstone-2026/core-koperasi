@@ -49,13 +49,19 @@ export default function DashboardPengurusPage() {
   const session = usePengurusSession();
 
   const daftarPengurus = useMemo(() => {
-    return [...session.semuaPengurus].sort((a, b) => {
+    const list =
+      session.semuaPengurus.length > 0
+        ? session.semuaPengurus
+        : session.koperasiAktif
+        ? [session.koperasiAktif]
+        : [];
+    return [...list].sort((a, b) => {
       const aAktif = a.status === "Aktif" ? 0 : 1;
       const bAktif = b.status === "Aktif" ? 0 : 1;
       if (aAktif !== bAktif) return aAktif - bAktif;
       return a.koperasi.nama_koperasi.localeCompare(b.koperasi.nama_koperasi);
     });
-  }, [session.semuaPengurus]);
+  }, [session.semuaPengurus, session.koperasiAktif]);
 
   if (session.loading) {
     return <FullPageSpinner />;
@@ -79,7 +85,7 @@ export default function DashboardPengurusPage() {
         <>
           {/* Pintasan fitur */}
           {session.koperasiAktif ? (
-            <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <Link
                 href="/dashboard/pengurus/pendaftaran"
                 className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
@@ -112,6 +118,86 @@ export default function DashboardPengurusPage() {
                     <p className="mt-1 text-xs leading-relaxed text-slate-500">
                       Lihat seluruh anggota koperasi, telusuri data lengkapnya,
                       lalu perbarui keanggotaan dan jabatannya.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/koperasi"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Profil Koperasi
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Lihat identitas badan hukum serta perbarui nama, jenis,
+                      kontak, dan alamat resmi koperasi.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/hak-akses"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Hak Akses (RBAC)
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Kelola permission jabatan struktural, pengelola, jenis
+                      anggota, dan delegasi user istimewa.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/organisasi"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Organisasi, Jenis & Unit
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Atur struktur jabatan, pengangkatan pengurus, jenis
+                      keanggotaan, dan daftar unit kerja aktif.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
+
+              <Link
+                href="/dashboard/pengurus/audit-log"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Audit Log &amp; Keputusan
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Telusuri riwayat keputusan pemberhentian, pencopotan
+                      jabatan, dan audit aktivitas sistem.
                     </p>
                   </div>
                   <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">

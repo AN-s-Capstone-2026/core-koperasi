@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { loginUser } from "@/lib/auth";
+import { fetchMeAnggota } from "@/lib/koperasi";
+import {
+  adalahAkunPengurus,
+  tujuanDashboardSetelahLogin,
+} from "@/lib/roles";
 import type { LoginFormData } from "@/types/auth";
 
 export default function LoginPage() {
@@ -68,13 +73,21 @@ export default function LoginPage() {
 
       setLoginSuccess(true);
 
-      // Arahkan langsung ke dashboard anggota jika server menyatakan user adalah anggota koperasi
-      const isAnggota =
-        result.data.user?.is_anggota === true ||
-        (Array.isArray(result.data.user?.jabatan) &&
-          result.data.user.jabatan.length > 0);
+      // Prioritas: Pengurus -> /dashboard/pengurus; bila bukan pengurus, cek
+      // status keanggotaan dari payload login / GET /me/anggota.
+      if (adalahAkunPengurus(result.data.user ?? null)) {
+        router.push("/dashboard/pengurus");
+        return;
+      }
 
-      router.push(isAnggota ? "/dashboard/anggota" : "/dashboard");
+      const meAnggota =
+        result.data.user?.is_anggota === true
+          ? null
+          : await fetchMeAnggota(result.data.access_token);
+
+      router.push(
+        tujuanDashboardSetelahLogin(result.data.user ?? null, meAnggota),
+      );
     } catch (err) {
       setError("Tidak dapat terhubung ke server");
       setIsSubmitting(false);

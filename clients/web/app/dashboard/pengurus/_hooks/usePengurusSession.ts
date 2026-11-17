@@ -4,7 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { fetchCurrentUser } from "@/lib/auth";
-import { fetchMyPengurus } from "@/lib/pengurus";
+import { fetchMeAnggota, fetchProfilKoperasi } from "@/lib/koperasi";
+import {
+  adalahAkunAnggota,
+  adalahAkunPengurus,
+  adalahJabatanPengawas,
+} from "@/lib/roles";
 import type { PengurusRingkas, PengurusSessionUser } from "@/types/pengurus";
 
 /**
@@ -104,53 +109,76 @@ export function usePengurusSession(): PengurusSession {
 
     let batal = false;
 
-    // Identitas user.
-    fetchCurrentUser(token)
-      .then((data) => {
-        if (!batal) setUser(data as PengurusSessionUser);
-      })
-      .catch((err) => {
-        if (batal) return;
-        console.error("Failed to fetch /me", err);
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("refresh_token");
-        router.replace("/login");
-      });
-
-    // Jabatan pengurus.
-    fetchMyPengurus(token)
-      .then((result) => {
+    void (async () => {
+      try {
+        const data = await fetchCurrentUser(token);
         if (batal) return;
 
-        if (!result.success) {
-          if (result.error.code === "UNAUTHORIZED") {
-            localStorage.removeItem("access_token");
-            localStorage.removeItem("refresh_token");
-            router.replace("/login");
-            return;
-          }
-          setSemuaPengurus([]);
-          setLoading(false);
+        // Otorisasi area pengurus: hanya akun Pengurus aktif yang boleh masuk.
+        if (!adalahAkunPengurus(data)) {
+          const meAnggota =
+            data.is_anggota === true ? null : await fetchMeAnggota(token);
+          if (batal) return;
+
+          router.replace(
+            adalahAkunAnggota(data, meAnggota)
+              ? "/dashboard/anggota"
+              : "/dashboard",
+          );
           return;
         }
 
-        const daftar = result.data ?? [];
+        const koperasi = await fetchProfilKoperasi();
+        if (batal) return;
+
+        const idKop = koperasi?.id_koperasi ?? data.id_koperasi ?? 1;
+        const namaKop = koperasi?.nama_koperasi ?? "Koperasi";
+        const jabatanPengurus = (data.jabatan ?? []).filter(
+          (j) =>
+            (!j.status || j.status === "Aktif") &&
+            !adalahJabatanPengawas(j.nama_jabatan),
+        );
+
+        const daftar: PengurusRingkas[] =
+          jabatanPengurus.length > 0
+            ? jabatanPengurus.map((j) => ({
+                id_koperasi: idKop,
+                id_jabatan: j.id_jabatan,
+                jabatan: j.nama_jabatan,
+                status: (j.status || "Aktif") as PengurusRingkas["status"],
+                periode_mulai: j.periode_mulai,
+                periode_selesai: j.periode_selesai ?? null,
+                koperasi: { nama_koperasi: namaKop },
+              }))
+            : [
+                {
+                  id_koperasi: idKop,
+                  id_jabatan: 1,
+                  jabatan: "Pengurus Koperasi",
+                  status: "Aktif",
+                  periode_mulai: "2026-01-01",
+                  periode_selesai: null,
+                  koperasi: { nama_koperasi: namaKop },
+                },
+              ];
+
+        setUser(data as PengurusSessionUser);
         setSemuaPengurus(daftar);
 
-        // Pulihkan pilihan terakhir bila masih valid, jika tidak pakai yang pertama.
         const layak = kelompokkanKoperasi(daftar);
         const tersimpan = Number(localStorage.getItem(KOPERASI_KEY));
         const cocok = layak.some((k) => k.id_koperasi === tersimpan);
-        setIdTerpilih(cocok ? tersimpan : (layak[0]?.id_koperasi ?? null));
+        setIdTerpilih(cocok ? tersimpan : (layak[0]?.id_koperasi ?? idKop));
 
         setLoading(false);
-      })
-      .catch((err) => {
+      } catch (err) {
         if (batal) return;
-        console.error("Failed to fetch /me/pengurus", err);
-        setSemuaPengurus([]);
-        setLoading(false);
-      });
+        console.error("Failed to fetch pengurus session", err);
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+        router.replace("/login");
+      }
+    })();
 
     return () => {
       batal = true;
@@ -164,9 +192,7 @@ export function usePengurusSession(): PengurusSession {
 
   const koperasiAktif = useMemo(() => {
     const layak = entriLayak(semuaPengurus);
-    return (
-      layak.find((p) => p.id_koperasi === idTerpilih) ?? layak[0] ?? null
-    );
+    return layak.find((p) => p.id_koperasi === idTerpilih) ?? layak[0] ?? null;
   }, [semuaPengurus, idTerpilih]);
 
   return {

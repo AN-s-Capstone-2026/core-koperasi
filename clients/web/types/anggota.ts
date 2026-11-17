@@ -72,14 +72,14 @@ export interface AnggotaIndividu {
   nama_depan: string;
   nama_belakang: string | null;
   nik: string | null;
-  tempat_lahir: string;
-  tanggal_lahir: string;
-  jenis_kelamin: JenisKelamin;
-  status_hidup: StatusHidup;
-  kota: string;
-  kecamatan: string;
-  desa: string;
-  rt_rw: string;
+  tempat_lahir: string | null;
+  tanggal_lahir: string | null;
+  jenis_kelamin: JenisKelamin | string | null;
+  status_hidup: StatusHidup | string;
+  kota: string | null;
+  kecamatan: string | null;
+  desa: string | null;
+  rt_rw: string | null;
   no_telepon: string[];
 }
 
@@ -109,6 +109,17 @@ export interface BerkasAnggota {
   mime: string;
 }
 
+/** Dokumen pendaftaran pada respons `GET /anggota/:id` dari backend Go. */
+export interface AnggotaDokumen {
+  id_dokumen: number;
+  jenis: string;
+  nama_file: string;
+  ukuran_byte: number;
+  mime_type: string;
+  status: string;
+  url_preview: string;
+}
+
 export interface AnggotaDetail {
   id_anggota: number;
   id_individu: number;
@@ -128,9 +139,12 @@ export interface AnggotaDetail {
   id_pendaftaran?: number | null;
   /** `false` bila user tidak berwenang mengubah data anggota. */
   dapat_mengubah?: boolean;
+  status_ratifikasi?: string | null;
   individu: AnggotaIndividu;
   jabatan: JabatanAnggota[];
-  berkas: BerkasAnggota[];
+  /** Backend mengembalikan `dokumen[]`; `berkas[]` dipertahankan opsional untuk kompatibilitas. */
+  dokumen?: AnggotaDokumen[];
+  berkas?: BerkasAnggota[];
   /**
    * Peran anggota — lihat `docs/api/05` §D.
    *

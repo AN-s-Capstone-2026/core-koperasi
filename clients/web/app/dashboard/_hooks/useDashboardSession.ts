@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchCurrentUser, logoutUser } from "@/lib/auth";
+import { fetchMeAnggota } from "@/lib/koperasi";
+import {
+  adalahAkunAnggota,
+  adalahAkunPengurus,
+  bolehAksesAreaAnggota,
+} from "@/lib/roles";
 import type { MeResponseData } from "@/types/auth";
 import type { RoleInfo } from "@/types/role";
 import { useRoleTersedia } from "./useRoleTersedia";
@@ -55,17 +61,31 @@ export function useDashboardSession(
     let cancelled = false;
 
     fetchCurrentUser(token)
-      .then((data) => {
+      .then(async (data) => {
         if (cancelled) return;
-        // Jika berada di Dashboard Umum tetapi backend menyatakan sudah anggota,
-        // otomatis arahkan ke Dashboard Anggota (/dashboard/anggota).
-        const isAnggota =
-          data.is_anggota === true ||
-          (Array.isArray(data.jabatan) && data.jabatan.length > 0);
-        if (area === "umum" && isAnggota) {
-          router.replace("/dashboard/anggota");
+
+        if (area === "anggota") {
+          const perluCekAnggota =
+            data.is_anggota !== true && !adalahAkunPengurus(data);
+          const meAnggota = perluCekAnggota
+            ? await fetchMeAnggota(token)
+            : null;
+          if (cancelled) return;
+
+          if (!bolehAksesAreaAnggota(data, meAnggota)) {
+            router.replace("/dashboard");
+            return;
+          }
+
+          setUser({
+            ...data,
+            is_anggota:
+              data.is_anggota === true || adalahAkunAnggota(data, meAnggota),
+          });
+          setLoadingUser(false);
           return;
         }
+
         setUser(data);
         setLoadingUser(false);
       })
@@ -81,17 +101,6 @@ export function useDashboardSession(
       cancelled = true;
     };
   }, [router, area]);
-
-  // Jika roles dari endpoint pengurus/anggota membuktikan user adalah Anggota
-  // saat sedang di area umum, otomatis arahkan ke /dashboard/anggota.
-  useEffect(() => {
-    if (
-      area === "umum" &&
-      roles.some((r) => r.role === "Anggota")
-    ) {
-      router.replace("/dashboard/anggota");
-    }
-  }, [area, roles, router]);
 
   return {
     user,

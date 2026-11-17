@@ -85,7 +85,8 @@ export default function KeanggotaanKoperasiView({
 
   // Resolusi data koperasi
   const namaKoperasi =
-    koperasi?.nama_koperasi ?? DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi;
+    koperasi?.nama_koperasi ??
+    DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi;
   const noBadanHukum =
     koperasi?.no_badan_hukum ??
     DUMMY_KEANGGOTAAN_KOPERASI.koperasi.no_badan_hukum;
@@ -197,7 +198,8 @@ export default function KeanggotaanKoperasiView({
             Informasi Keanggotaan & Koperasi
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Data keanggotaan Anda dan rincian profil koperasi tempat Anda terdaftar.
+            Data keanggotaan Anda dan rincian profil koperasi tempat Anda
+            terdaftar.
           </p>
         </div>
         <div className="flex items-center gap-2">

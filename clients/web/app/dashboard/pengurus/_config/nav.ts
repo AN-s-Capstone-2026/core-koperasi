@@ -25,9 +25,45 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "dokumen",
+    label: "Verifikasi Dokumen",
+    href: "/dashboard/pengurus/dokumen",
+    badge: null,
+  },
+  {
     id: "anggota",
     label: "Buku Anggota",
     href: "/dashboard/pengurus/anggota",
+    badge: null,
+  },
+  {
+    id: "pengelola",
+    label: "Pengelola",
+    href: "/dashboard/pengurus/pengelola",
+    badge: null,
+  },
+  {
+    id: "hak-akses",
+    label: "Hak Akses (RBAC)",
+    href: "/dashboard/pengurus/hak-akses",
+    badge: null,
+  },
+  {
+    id: "organisasi",
+    label: "Organisasi & Unit",
+    href: "/dashboard/pengurus/organisasi",
+    badge: null,
+  },
+  {
+    id: "audit-log",
+    label: "Audit & Keputusan",
+    href: "/dashboard/pengurus/audit-log",
+    badge: null,
+  },
+  {
+    id: "koperasi",
+    label: "Profil Koperasi",
+    href: "/dashboard/pengurus/koperasi",
     badge: null,
   },
   {

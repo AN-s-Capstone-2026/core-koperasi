@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
-import { turunkanRole } from "@/lib/roles";
+import { turunkanRoleDariUser } from "@/lib/roles";
 
 import RoleSwitcher from "../../_components/RoleSwitcher";
 import { PENGURUS_NAV } from "../_config/nav";
@@ -52,8 +52,8 @@ export default function PengurusShell({
 }: PengurusShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const inisial = namaTampilan(session.user).charAt(0).toUpperCase();
-  // Peran sah diturunkan dari jabatan yang sudah dimuat sesi (tanpa fetch baru).
-  const roles = turunkanRole(session.semuaPengurus);
+  // Opsi ganti role hanya dibuka bila user login benar-benar berstatus Pengurus (`GET /me`).
+  const roles = turunkanRoleDariUser(session.user);
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">

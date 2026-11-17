@@ -124,6 +124,18 @@ services:
     networks:
       - koperasi-net
 
+  frontend:
+    build:
+      context: ./clients/web
+      dockerfile: Dockerfile
+      args:
+        # Pakai /api agar otomatis mengikuti domain/IP/tunnel tempat web dibuka
+        NEXT_PUBLIC_API_URL: "/api"
+    container_name: koperasi-frontend
+    restart: unless-stopped
+    networks:
+      - koperasi-net
+
   tunnel:
     image: cloudflare/cloudflared:latest
     container_name: koperasi-tunnel

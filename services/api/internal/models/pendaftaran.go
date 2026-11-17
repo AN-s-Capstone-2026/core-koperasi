@@ -71,6 +71,7 @@ type PendaftaranApproval struct {
 	NomorAnggota           string  `json:"no_anggota"`
 	IDJenisAnggotaDiajukan int     `json:"id_jenis_anggota_diajukan"`
 	IDJenisAnggotaFinal    int     `json:"id_jenis_anggota_final"`
+	AlasanPengecualian     string  `json:"alasan_pengecualian,omitempty"`
 	StatusRatifikasi       string  `json:"status_ratifikasi"`
 	Catatan                string  `json:"catatan"`
 	Email                  *string `json:"-"`

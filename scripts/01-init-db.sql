@@ -349,6 +349,77 @@ CREATE TABLE akses_layanan (
     UNIQUE (id_anggota, id_layanan)
 );
 
+-- =====================================================================
+-- SIMPANAN & TAGIHAN (L1-L3)
+-- =====================================================================
+
+CREATE TABLE konfigurasi_simpanan (
+    id_koperasi INT PRIMARY KEY REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    nominal_pokok BIGINT NOT NULL DEFAULT 0 CHECK (nominal_pokok >= 0),
+    nominal_wajib BIGINT NOT NULL DEFAULT 0 CHECK (nominal_wajib >= 0),
+    jatuh_tempo_hari SMALLINT NOT NULL DEFAULT 10 CHECK (jatuh_tempo_hari BETWEEN 1 AND 28),
+    berlaku_mulai CHAR(7),
+    diperbarui_oleh INT REFERENCES users(id_user) ON DELETE SET NULL,
+    diperbarui_pada TIMESTAMPTZ,
+    CHECK (berlaku_mulai IS NULL OR berlaku_mulai ~ '^[0-9]{4}-(0[1-9]|1[0-2])$')
+);
+
+CREATE TABLE riwayat_konfigurasi_simpanan (
+    id_konfigurasi SERIAL PRIMARY KEY,
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    nominal_pokok BIGINT NOT NULL CHECK (nominal_pokok >= 0),
+    nominal_wajib BIGINT NOT NULL CHECK (nominal_wajib >= 0),
+    jatuh_tempo_hari SMALLINT NOT NULL CHECK (jatuh_tempo_hari BETWEEN 1 AND 28),
+    berlaku_mulai CHAR(7) NOT NULL
+        CHECK (berlaku_mulai ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    diperbarui_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    diperbarui_pada TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (id_koperasi, berlaku_mulai)
+);
+
+CREATE TABLE nominal_simpanan_periode (
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    periode CHAR(7) NOT NULL CHECK (periode ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    nominal_wajib BIGINT NOT NULL CHECK (nominal_wajib >= 0),
+    diubah_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    diubah_pada TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_koperasi, periode)
+);
+
+CREATE TABLE tagihan_simpanan (
+    id_tagihan SERIAL PRIMARY KEY,
+    no_tagihan VARCHAR(120) NOT NULL UNIQUE,
+    id_anggota INT NOT NULL REFERENCES anggota(id_anggota) ON DELETE RESTRICT,
+    jenis_simpanan VARCHAR(10) NOT NULL CHECK (jenis_simpanan IN ('Pokok', 'Wajib')),
+    periode CHAR(7) NOT NULL CHECK (periode ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    nominal BIGINT NOT NULL CHECK (nominal > 0),
+    terbayar BIGINT NOT NULL DEFAULT 0 CHECK (terbayar >= 0 AND terbayar <= nominal),
+    jatuh_tempo DATE NOT NULL,
+    UNIQUE (id_anggota, jenis_simpanan, periode)
+);
+
+CREATE INDEX idx_tagihan_simpanan_periode ON tagihan_simpanan (periode, jenis_simpanan);
+CREATE INDEX idx_tagihan_simpanan_anggota ON tagihan_simpanan (id_anggota, periode DESC);
+
+CREATE FUNCTION buat_konfigurasi_simpanan_default()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO konfigurasi_simpanan (id_koperasi) VALUES (NEW.id_koperasi)
+    ON CONFLICT (id_koperasi) DO NOTHING;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_koperasi_konfigurasi_simpanan
+AFTER INSERT ON koperasi
+FOR EACH ROW EXECUTE FUNCTION buat_konfigurasi_simpanan_default();
+
+INSERT INTO konfigurasi_simpanan (id_koperasi)
+SELECT id_koperasi FROM koperasi
+ON CONFLICT (id_koperasi) DO NOTHING;
+
 
 -- =====================================================================
 -- RUMPUN 9: DOKUMEN

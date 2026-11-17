@@ -34,9 +34,12 @@ var (
 	ErrPendaftaranAlreadyMember     = errors.New("individual is already a member")
 	ErrPendaftaranCannotDelete      = errors.New("application cannot be deleted")
 	ErrPendaftaranInvalidInput      = errors.New("invalid application input")
+	ErrPendaftaranExceptionalReason = errors.New("extraordinary membership reason is required")
+	ErrPendaftaranUnexpectedReason  = errors.New("exception reason only applies to extraordinary membership")
 )
 
 const koperasiID = 1
+const extraordinaryMemberTypeName = "Anggota Luar Biasa"
 
 type storedDocumentObject struct {
 	key      string
@@ -75,6 +78,14 @@ func (s *PendaftaranService) CreateDraft(ctx context.Context, userID, memberType
 	if err != nil {
 		return nil, err
 	}
+	return s.createDraftForProfile(ctx, profile, memberTypeID)
+}
+
+func (s *PendaftaranService) createDraftForProfile(
+	ctx context.Context,
+	profile *repositories.ApplicantProfile,
+	memberTypeID int,
+) (*models.PendaftaranListItem, error) {
 	if !completeApplicantProfile(profile) {
 		return nil, ErrPendaftaranProfileIncomplete
 	}
@@ -90,6 +101,13 @@ func (s *PendaftaranService) CreateDraft(ctx context.Context, userID, memberType
 	repo := s.repo.WithTx(tx)
 	if err := repo.LockIndividu(ctx, profile.IDIndividu); err != nil {
 		return nil, err
+	}
+	isMember, err := repo.HasMember(ctx, koperasiID, profile.IDIndividu)
+	if err != nil {
+		return nil, err
+	}
+	if isMember {
+		return nil, ErrPendaftaranAlreadyMember
 	}
 
 	active, err := repo.ActiveJenisExists(ctx, memberTypeID)
@@ -262,8 +280,16 @@ func (s *PendaftaranService) transition(
 	return tx.Commit(ctx)
 }
 
-func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewerID, finalMemberTypeID int) (*models.PendaftaranApproval, error) {
+func (s *PendaftaranService) Approve(
+	ctx context.Context,
+	applicationID, reviewerID, finalMemberTypeID int,
+	exceptionReason string,
+) (*models.PendaftaranApproval, error) {
 	if applicationID <= 0 || reviewerID <= 0 || finalMemberTypeID <= 0 {
+		return nil, ErrPendaftaranInvalidInput
+	}
+	exceptionReason = strings.TrimSpace(exceptionReason)
+	if len([]rune(exceptionReason)) > 500 {
 		return nil, ErrPendaftaranInvalidInput
 	}
 	tx, err := s.pool.Begin(ctx)
@@ -282,12 +308,18 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 	if err := s.validateRequiredDocuments(ctx, repo, application.IDIndividu); err != nil {
 		return nil, err
 	}
-	activeType, err := repo.LockActiveJenis(ctx, finalMemberTypeID)
+	finalTypeName, activeType, err := repo.LockActiveJenis(ctx, finalMemberTypeID)
 	if err != nil {
 		return nil, err
 	}
 	if !activeType {
 		return nil, ErrPendaftaranFinalJenisInvalid
+	}
+	if finalTypeName == extraordinaryMemberTypeName && exceptionReason == "" {
+		return nil, ErrPendaftaranExceptionalReason
+	}
+	if finalTypeName != extraordinaryMemberTypeName && exceptionReason != "" {
+		return nil, ErrPendaftaranUnexpectedReason
 	}
 	if err := repo.LockKoperasi(ctx, koperasiID); err != nil {
 		return nil, err
@@ -313,13 +345,17 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 	if err := repo.SetApproved(ctx, applicationID, memberID, reviewerID); err != nil {
 		return nil, err
 	}
+	decisionNote := fmt.Sprintf(
+		"Disetujui dari pendaftaran %s; jenis diajukan %d, jenis final %d",
+		application.Nomor, application.IDJenisAnggota, finalMemberTypeID,
+	)
+	if exceptionReason != "" {
+		decisionNote += "; alasan pengecualian: " + exceptionReason
+	}
 	if err := s.keputusan.RecordTx(ctx, tx, KeputusanInput{
 		Entitas: "anggota", IDEntitas: memberID, Jenis: "approve",
 		Dasar: "pengurus", IDPengurus: &reviewerID, Status: "sementara",
-		Catatan: fmt.Sprintf(
-			"Disetujui dari pendaftaran %s; jenis diajukan %d, jenis final %d",
-			application.Nomor, application.IDJenisAnggota, finalMemberTypeID,
-		),
+		Catatan: decisionNote,
 	}); err != nil {
 		return nil, err
 	}
@@ -338,6 +374,7 @@ func (s *PendaftaranService) Approve(ctx context.Context, applicationID, reviewe
 		IDAnggota: memberID, NomorAnggota: number,
 		IDJenisAnggotaDiajukan: application.IDJenisAnggota,
 		IDJenisAnggotaFinal:    finalMemberTypeID,
+		AlasanPengecualian:     exceptionReason,
 		StatusRatifikasi:       "sementara",
 		Catatan:                "menunggu ratifikasi Rapat Anggota",
 		Email:                  email, Nama: name,

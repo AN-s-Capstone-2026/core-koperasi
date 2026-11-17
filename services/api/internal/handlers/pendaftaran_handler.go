@@ -59,6 +59,9 @@ func (h *PendaftaranHandler) Create(c fiber.Ctx) error {
 		if errors.Is(err, services.ErrPendaftaranExists) {
 			return response.Fail(c, 409, "PENDAFTARAN_EXISTS", "masih ada pendaftaran aktif")
 		}
+		if errors.Is(err, services.ErrPendaftaranAlreadyMember) {
+			return response.Fail(c, 409, "ALREADY_MEMBER", "individu sudah menjadi anggota koperasi")
+		}
 		if errors.Is(err, services.ErrPendaftaranKTPRequired) {
 			return response.Fail(c, 400, "DOKUMEN_KTP_REQUIRED", "dokumen KTP aktif harus berstatus Diterima")
 		}
@@ -198,6 +201,7 @@ type updatePendaftaranStatusRequest struct {
 
 type approvePendaftaranRequest struct {
 	IDJenisAnggotaFinal int `json:"id_jenis_anggota_final"`
+	AlasanPengecualian  string `json:"alasan_pengecualian,omitempty"`
 }
 
 func (h *PendaftaranHandler) MoveToReview(c fiber.Ctx) error {
@@ -242,7 +246,7 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 	if err != nil {
 		return response.Fail(c, 400, "INVALID_ID", "id pendaftaran tidak valid")
 	}
-	approved, err := h.service.Approve(c.Context(), id, userID, req.IDJenisAnggotaFinal)
+	approved, err := h.service.Approve(c.Context(), id, userID, req.IDJenisAnggotaFinal, req.AlasanPengecualian)
 	if err != nil {
 		if errors.Is(err, repositories.ErrNotFound) {
 			return response.Fail(c, 404, "NOT_FOUND", "pendaftaran atau koperasi tidak ditemukan")
@@ -255,6 +259,15 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 		}
 		if errors.Is(err, services.ErrPendaftaranFinalJenisInvalid) {
 			return response.Fail(c, 400, "INVALID_JENIS_ANGGOTA_FINAL", "jenis anggota final tidak aktif atau tidak ditemukan")
+		}
+		if errors.Is(err, services.ErrPendaftaranExceptionalReason) {
+			return response.Fail(c, 400, "EXCEPTION_REASON_REQUIRED", "alasan pengecualian wajib diisi untuk Anggota Luar Biasa")
+		}
+		if errors.Is(err, services.ErrPendaftaranUnexpectedReason) {
+			return response.Fail(c, 400, "EXCEPTION_REASON_NOT_APPLICABLE", "alasan pengecualian hanya berlaku untuk Anggota Luar Biasa")
+		}
+		if errors.Is(err, services.ErrPendaftaranInvalidInput) {
+			return response.Fail(c, 400, "INVALID_INPUT", "alasan pengecualian maksimal 500 karakter")
 		}
 		if errors.Is(err, services.ErrPendaftaranAlreadyMember) {
 			return response.Fail(c, 409, "ALREADY_MEMBER", "individu sudah menjadi anggota koperasi")
@@ -269,6 +282,7 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 			"no_anggota":                approved.NomorAnggota,
 			"id_jenis_anggota_diajukan": approved.IDJenisAnggotaDiajukan,
 			"id_jenis_anggota_final":    approved.IDJenisAnggotaFinal,
+			"alasan_pengecualian":       approved.AlasanPengecualian,
 		},
 		"Sukses", "",
 	)
@@ -280,6 +294,7 @@ func (h *PendaftaranHandler) Approve(c fiber.Ctx) error {
 			"no_anggota":                approved.NomorAnggota,
 			"id_jenis_anggota_diajukan": approved.IDJenisAnggotaDiajukan,
 			"id_jenis_anggota_final":    approved.IDJenisAnggotaFinal,
+			"alasan_pengecualian":       approved.AlasanPengecualian,
 			"status_ratifikasi":         approved.StatusRatifikasi,
 			"catatan":                   approved.Catatan,
 		},

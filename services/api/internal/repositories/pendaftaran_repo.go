@@ -91,22 +91,22 @@ func (r *PendaftaranRepository) ActiveJenisExists(ctx context.Context, idJenis i
 	return exists, err
 }
 
-func (r *PendaftaranRepository) LockActiveJenis(ctx context.Context, idJenis int) (bool, error) {
-	var activeID int
+func (r *PendaftaranRepository) LockActiveJenis(ctx context.Context, idJenis int) (string, bool, error) {
+	var name string
 	err := r.db.QueryRow(ctx,
-		`SELECT id_jenis_anggota
+		`SELECT nama_jenis
 		 FROM jenis_anggota
 		 WHERE id_jenis_anggota = $1 AND status = 'Aktif'
 		 FOR SHARE`,
 		idJenis,
-	).Scan(&activeID)
+	).Scan(&name)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return "", false, nil
 	}
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	return true, nil
+	return name, true, nil
 }
 
 func (r *PendaftaranRepository) HasActiveApplication(ctx context.Context, idIndividu int) (bool, error) {

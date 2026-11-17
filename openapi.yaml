@@ -2077,6 +2077,296 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/konfigurasi:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_konfigurasi
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+            responses:
+                "200":
+                    description: Effective configuration and history
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        put:
+            tags: [simpanan]
+            operationId: put_simpanan_konfigurasi
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SimpananConfigurationRequest'
+            responses:
+                "200":
+                    description: Configuration saved with calculated impact
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Validation error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Nominal is below amounts already paid
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/nominal-periode:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_nominal_periode
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: dari
+                  in: query
+                  schema:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+                - name: sampai
+                  in: query
+                  schema:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+                - name: page
+                  in: query
+                  schema:
+                    type: integer
+                    default: 1
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    maximum: 100
+                    default: 20
+            responses:
+                "200":
+                    description: Paginated period nominal overrides
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+    /koperasi/{idKoperasi}/simpanan/nominal-periode/{periode}:
+        put:
+            tags: [simpanan]
+            operationId: put_simpanan_nominal_periode
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: periode
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SimpananPeriodOverrideRequest'
+            responses:
+                "200":
+                    description: Period override saved
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Validation error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Period is not applicable or nominal is below amounts paid
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_tagihan
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: jenis
+                  in: query
+                  schema:
+                    type: string
+                    enum: [Pokok, Wajib]
+                - name: periode
+                  in: query
+                  schema:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+                - name: status
+                  in: query
+                  schema:
+                    type: string
+                    enum: [Belum Dibayar, Dibayar Sebagian, Jatuh Tempo, Lunas]
+                - name: q
+                  in: query
+                  schema:
+                    type: string
+                - name: urut
+                  in: query
+                  schema:
+                    type: string
+                    enum: [periode, nama, sisa, jatuh_tempo]
+                    default: periode
+                - name: order
+                  in: query
+                  schema:
+                    type: string
+                    enum: [asc, desc]
+                    default: desc
+                - name: page
+                  in: query
+                  schema:
+                    type: integer
+                    default: 1
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    maximum: 100
+                    default: 20
+            responses:
+                "200":
+                    description: Paginated invoices with derived statuses
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan/ringkasan:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_tagihan_ringkasan
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: periode
+                  in: query
+                  schema:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+            responses:
+                "200":
+                    description: Overdue and selected-period payment summary
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan/matriks:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_tagihan_matriks
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: tahun
+                  in: query
+                  schema:
+                    type: integer
+                - name: jenis
+                  in: query
+                  schema:
+                    type: string
+                    enum: [Pokok, Wajib]
+                    default: Wajib
+                - name: page
+                  in: query
+                  schema:
+                    type: integer
+                    default: 1
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    maximum: 100
+                    default: 20
+            responses:
+                "200":
+                    description: Paginated member-by-month matrix for members with invoices in the year
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan/generate:
+        post:
+            tags: [simpanan]
+            operationId: post_simpanan_tagihan_generate
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+            requestBody:
+                required: false
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GenerateSimpananInvoicesRequest'
+            responses:
+                "200":
+                    description: Manual generation results
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
     /koperasi:
         get:
             tags:
@@ -3644,6 +3934,47 @@ paths:
                                 $ref: '#/components/schemas/errorBody'
 components:
     schemas:
+        SimpananConfigurationRequest:
+            type: object
+            properties:
+                nominal_pokok:
+                    type: integer
+                    format: int64
+                    minimum: 0
+                nominal_wajib:
+                    type: integer
+                    format: int64
+                    minimum: 0
+                jatuh_tempo_hari:
+                    type: integer
+                    minimum: 1
+                    maximum: 28
+                berlaku_mulai:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+            required:
+                - nominal_pokok
+                - nominal_wajib
+                - jatuh_tempo_hari
+                - berlaku_mulai
+        SimpananPeriodOverrideRequest:
+            type: object
+            properties:
+                nominal_wajib:
+                    type: integer
+                    format: int64
+                    minimum: 0
+            required:
+                - nominal_wajib
+        GenerateSimpananInvoicesRequest:
+            type: object
+            properties:
+                sampai:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+                jenis_simpanan:
+                    type: string
+                    enum: [Pokok, Wajib]
         AnggotaListItem:
             type: object
             properties:

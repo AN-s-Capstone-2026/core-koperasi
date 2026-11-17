@@ -40,9 +40,9 @@ func MaxDokumenBytes() int64 {
 }
 
 type DokumenService struct {
-	pool     *pgxpool.Pool
-	repo     *repositories.DokumenRepository
-	storage  *storage.MinIOStorage
+	pool    *pgxpool.Pool
+	repo    *repositories.DokumenRepository
+	storage *storage.MinIOStorage
 }
 
 func NewDokumenService(pool *pgxpool.Pool, repo *repositories.DokumenRepository, objectStorage *storage.MinIOStorage) *DokumenService {
@@ -76,7 +76,6 @@ func (s *DokumenService) Upload(ctx context.Context, in UploadDokumenInput) (*mo
 		(in.Tujuan != "pendaftaran" && in.IDPendaftaran != nil) {
 		return nil, ErrDokumenInvalidInput
 	}
-
 	idIndividu, err := s.repo.FindIndividuIDByUser(ctx, in.UserID)
 	if errors.Is(err, repositories.ErrNotFound) {
 		return nil, ErrDokumenProfileIncomplete
@@ -115,8 +114,8 @@ func (s *DokumenService) Upload(ctx context.Context, in UploadDokumenInput) (*mo
 
 	now := time.Now()
 	extension := map[string]string{
-		"image/jpeg": ".jpg",
-		"image/png":  ".png",
+		"image/jpeg":      ".jpg",
+		"image/png":       ".png",
 		"application/pdf": ".pdf",
 	}[in.MIMEType]
 	key := fmt.Sprintf("dokumen/%d/%04d/%02d/%s%s",

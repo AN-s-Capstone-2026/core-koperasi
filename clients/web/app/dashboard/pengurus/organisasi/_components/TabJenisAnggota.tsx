@@ -22,11 +22,13 @@ import type {
 interface TabJenisAnggotaProps {
   accessToken: string;
   canManageJenisAnggota: boolean;
+  hakAksesHref?: string;
 }
 
 export function TabJenisAnggota({
   accessToken,
   canManageJenisAnggota,
+  hakAksesHref = "/dashboard/pengurus/hak-akses",
 }: TabJenisAnggotaProps) {
   const [items, setItems] = useState<JenisAnggotaItem[]>([]);
   const [detailMap, setDetailMap] = useState<
@@ -231,7 +233,7 @@ export function TabJenisAnggota({
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
-            href="/dashboard/pengurus/hak-akses"
+            href={hakAksesHref}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
           >
             Atur Permission →

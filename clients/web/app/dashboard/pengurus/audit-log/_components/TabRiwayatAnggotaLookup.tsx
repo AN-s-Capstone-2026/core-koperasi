@@ -11,10 +11,12 @@ import type { AnggotaDropdownItem } from "@/types/organisasi";
 
 interface TabRiwayatAnggotaLookupProps {
   accessToken: string;
+  anggotaHrefPrefix?: string;
 }
 
 export function TabRiwayatAnggotaLookup({
   accessToken,
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: TabRiwayatAnggotaLookupProps) {
   const [anggotaList, setAnggotaList] = useState<AnggotaDropdownItem[]>([]);
   const [listRestricted, setListRestricted] = useState(false);
@@ -119,7 +121,7 @@ export function TabRiwayatAnggotaLookup({
           </div>
           {selectedAnggotaId ? (
             <Link
-              href={`/dashboard/pengurus/anggota/${selectedAnggotaId}`}
+              href={`${anggotaHrefPrefix}/${selectedAnggotaId}`}
               className="self-start sm:self-auto rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
             >
               Buka Detail Anggota #{selectedAnggotaId} →

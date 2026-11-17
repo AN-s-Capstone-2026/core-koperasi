@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { getTugasNavItemsForPermissions } from "@/lib/tugas-anggota";
 import DashboardShell from "../../_components/DashboardShell";
 import type { DashboardSession } from "../../_hooks/useDashboardSession";
 import { ANGGOTA_NAV } from "../_config/nav";
@@ -20,6 +21,10 @@ export default function AnggotaShell({
   subtitle,
   children,
 }: AnggotaShellProps) {
+  const tugasNavItems = getTugasNavItemsForPermissions(
+    session.user?.permissions,
+  );
+
   return (
     <DashboardShell
       session={session}
@@ -27,6 +32,11 @@ export default function AnggotaShell({
       title={title}
       subtitle={subtitle}
       navItems={ANGGOTA_NAV}
+      extraNavSections={
+        tugasNavItems.length > 0
+          ? [{ headerLabel: "Tugas & Wewenang", items: tugasNavItems }]
+          : undefined
+      }
       portalLabel="Area Anggota"
       navHeaderLabel="Menu Anggota"
       izinkanGantiRole

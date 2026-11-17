@@ -383,6 +383,14 @@ export function TabUserIstimewa({
                 },
               )}
             </div>
+            <p className="text-[11px] text-slate-500">
+              Keempat jenis di atas bersifat menambah izin (additive) di luar
+              izin bawaan jabatan/peran. <span className="font-medium">Delegasi</span>,{" "}
+              <span className="font-medium">Override</span>, dan{" "}
+              <span className="font-medium">Exception</span> wajib memiliki
+              tanggal selesai, sedangkan <span className="font-medium">System</span>{" "}
+              dapat berlaku permanen.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

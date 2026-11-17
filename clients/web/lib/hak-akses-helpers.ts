@@ -92,22 +92,26 @@ export const LABEL_JENIS_ISTIMEWA: Record<
 > = {
   delegasi: {
     label: "Delegasi",
-    deskripsi: "Pelimpahan wewenang sementara pada rentang tanggal tertentu.",
+    deskripsi:
+      "Pelimpahan wewenang sementara dari pejabat berhalangan/cuti ke pengguna lain (wajib tanggal selesai).",
     badgeClass: "bg-sky-50 border-sky-200 text-sky-800",
   },
   override: {
     label: "Override",
-    deskripsi: "Penambahan izin khusus di atas jabatan atau peran standar.",
+    deskripsi:
+      "Penambahan izin sementara di luar batas jabatan/peran standar untuk kebutuhan mendesak (wajib tanggal selesai).",
     badgeClass: "bg-amber-50 border-amber-200 text-amber-800",
   },
   exception: {
     label: "Exception",
-    deskripsi: "Pengecualian akses operasional untuk kasus mendesak.",
+    deskripsi:
+      "Pengecualian khusus bagi satu individu untuk kasus tertentu di luar prosedur standar (wajib tanggal selesai).",
     badgeClass: "bg-violet-50 border-violet-200 text-violet-800",
   },
   system: {
     label: "System",
-    deskripsi: "Hak akses level sistem (dapat bersifat permanen tanpa akhir).",
+    deskripsi:
+      "Hak akses administratif tingkat sistem tanpa perlu jabatan struktural (dapat permanen tanpa tanggal selesai).",
     badgeClass: "bg-emerald-50 border-emerald-200 text-emerald-800",
   },
 };

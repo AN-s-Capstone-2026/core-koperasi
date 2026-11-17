@@ -1409,6 +1409,7 @@ paths:
             tags:
                 - jabatan
             operationId: get_jabatan
+            description: Jabatan items include kategori; names containing "Pengawas" case-insensitively are categorized as Pengawas.
             responses:
                 "200":
                     description: OK
@@ -2301,7 +2302,7 @@ paths:
                     pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
             responses:
                 "200":
-                    description: Overdue and selected-period payment summary
+                    description: Overdue totals and overdue invoice count cumulatively through the selected period
                     content:
                         application/json:
                             schema:
@@ -2367,6 +2368,201 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/successBody'
+    /koperasi/{idKoperasi}/anggota/{idAnggota}/simpanan:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_anggota
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+            responses:
+                "200":
+                    description: Member savings, invoices, voluntary balance, and recent transactions
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "404":
+                    description: Member not found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/konfigurasi/pratinjau:
+        post:
+            tags: [simpanan]
+            operationId: post_simpanan_konfigurasi_pratinjau
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SimpananConfigurationRequest'
+            responses:
+                "200":
+                    description: Calculated configuration impact without writing data
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Invalid configuration
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/transaksi:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_transaksi
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: jenis
+                  in: query
+                  schema:
+                    type: string
+                    enum: [Pokok, Wajib, Sukarela]
+                - name: id_anggota
+                  in: query
+                  schema:
+                    type: integer
+                - name: dari
+                  in: query
+                  schema:
+                    type: string
+                    format: date
+                - name: sampai
+                  in: query
+                  schema:
+                    type: string
+                    format: date
+                - name: page
+                  in: query
+                  schema:
+                    type: integer
+                    minimum: 1
+                    default: 1
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    minimum: 1
+                    maximum: 100
+                    default: 20
+            responses:
+                "200":
+                    description: Paginated transactions with payment allocations
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "403":
+                    description: Forbidden
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags: [simpanan]
+            operationId: post_simpanan_transaksi
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: Idempotency-Key
+                  in: header
+                  required: true
+                  schema:
+                    type: string
+                    minLength: 8
+                    maxLength: 255
+                    pattern: '^[A-Za-z0-9._:-]+$'
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SimpananTransactionRequest'
+            responses:
+                "201":
+                    description: Savings deposit recorded
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "400":
+                    description: Invalid transaction or allocation
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "409":
+                    description: Conflicting transaction state or request in progress
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+                "422":
+                    description: Idempotency key reused with a different request
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/transaksi/{idTransaksi}:
+        get:
+            tags: [simpanan]
+            operationId: get_simpanan_transaksi_detail
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                - name: idTransaksi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+            responses:
+                "200":
+                    description: Transaction details including allocations
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                "404":
+                    description: Transaction not found
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
     /koperasi:
         get:
             tags:
@@ -3975,6 +4171,80 @@ components:
                 jenis_simpanan:
                     type: string
                     enum: [Pokok, Wajib]
+        SimpananTransactionAllocation:
+            type: object
+            properties:
+                periode:
+                    type: string
+                    pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+                nominal:
+                    type: integer
+                    format: int64
+                    minimum: 1
+            required:
+                - periode
+                - nominal
+        SimpananTransactionRequest:
+            type: object
+            description: Pokok requires one full-payment allocation; Wajib accepts one or more allocations; Sukarela requires nominal and no allocations.
+            properties:
+                jenis_simpanan:
+                    type: string
+                    enum: [Pokok, Wajib, Sukarela]
+                arah:
+                    type: string
+                    enum: [Setor, Tarik]
+                    description: Setor is accepted; Tarik is rejected because withdrawals are out of scope.
+                id_anggota:
+                    type: integer
+                    minimum: 1
+                alokasi:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SimpananTransactionAllocation'
+                nominal:
+                    type: integer
+                    format: int64
+                    minimum: 1
+                tanggal_bayar:
+                    type: string
+                    format: date
+                metode:
+                    type: string
+                    enum: [Tunai, Transfer]
+                catatan:
+                    type:
+                        - string
+                        - "null"
+            required:
+                - jenis_simpanan
+                - id_anggota
+                - tanggal_bayar
+                - metode
+        JabatanListItem:
+            type: object
+            properties:
+                id_jabatan:
+                    type: integer
+                nama_jabatan:
+                    type: string
+                kategori:
+                    type: string
+                    enum: [Pengurus, Pengawas]
+            required:
+                - id_jabatan
+                - nama_jabatan
+                - kategori
+        JabatanAktifRingkas:
+            type: object
+            properties:
+                id_jabatan:
+                    type: integer
+                nama_jabatan:
+                    type: string
+            required:
+                - id_jabatan
+                - nama_jabatan
         AnggotaListItem:
             type: object
             properties:
@@ -3998,6 +4268,12 @@ components:
                 tanggal_masuk:
                     type: string
                     format: date-time
+                status_pengurus:
+                    type: boolean
+                jabatan_aktif:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/JabatanAktifRingkas'
             required:
                 - id_anggota
                 - no_anggota
@@ -4007,6 +4283,8 @@ components:
                 - nama_unit
                 - status_keanggotaan
                 - tanggal_masuk
+                - status_pengurus
+                - jabatan_aktif
         AssignJabatanPermissionRequest:
             type: object
             properties:

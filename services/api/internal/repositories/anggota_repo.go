@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -113,7 +114,24 @@ func (r *AnggotaRepository) List(ctx context.Context, koperasiID int, filters An
 	rows, err := r.db.Query(ctx, `
 		SELECT a.id_anggota, a.no_anggota,
 		       i.nama_depan || ' ' || COALESCE(i.nama_belakang,''),
-		       i.nik, ja.nama_jenis, uk.nama_unit, a.status_keanggotaan, a.tanggal_masuk
+		       i.nik, ja.nama_jenis, uk.nama_unit, a.status_keanggotaan, a.tanggal_masuk,
+		       EXISTS (
+		         SELECT 1 FROM jabatan_anggota pa
+		         JOIN jabatan pj ON pj.id_jabatan = pa.id_jabatan
+		         WHERE pa.id_anggota = a.id_anggota AND pa.status = 'Aktif'
+		           AND pa.periode_selesai IS NULL AND pa.periode_mulai <= CURRENT_DATE
+		           AND lower(pj.nama_jabatan) NOT LIKE '%pengawas%'
+		       ),
+		       COALESCE((
+		         SELECT json_agg(json_build_object('id_jabatan', pj.id_jabatan,
+		                                           'nama_jabatan', pj.nama_jabatan)
+		                         ORDER BY pj.tingkat, pj.id_jabatan)
+		         FROM jabatan_anggota pa
+		         JOIN jabatan pj ON pj.id_jabatan = pa.id_jabatan
+		         WHERE pa.id_anggota = a.id_anggota AND pa.status = 'Aktif'
+		           AND pa.periode_selesai IS NULL AND pa.periode_mulai <= CURRENT_DATE
+		           AND lower(pj.nama_jabatan) NOT LIKE '%pengawas%'
+		       ), '[]'::json)
 		FROM anggota a
 		JOIN individu i ON i.id_individu=a.id_individu
 		JOIN jenis_anggota ja ON ja.id_jenis_anggota=a.id_jenis_anggota
@@ -127,8 +145,12 @@ func (r *AnggotaRepository) List(ctx context.Context, koperasiID int, filters An
 	items := make([]models.AnggotaListItem, 0)
 	for rows.Next() {
 		var item models.AnggotaListItem
+		var positions []byte
 		if err := rows.Scan(&item.ID, &item.Nomor, &item.Nama, &item.NIK, &item.NamaJenis,
-			&item.NamaUnit, &item.Status, &item.TanggalMasuk); err != nil {
+			&item.NamaUnit, &item.Status, &item.TanggalMasuk, &item.StatusPengurus, &positions); err != nil {
+			return nil, 0, err
+		}
+		if err := json.Unmarshal(positions, &item.JabatanAktif); err != nil {
 			return nil, 0, err
 		}
 		items = append(items, item)

@@ -6,14 +6,21 @@ import (
 )
 
 type AnggotaListItem struct {
-	ID           int       `json:"id_anggota"`
-	Nomor        string    `json:"no_anggota"`
-	Nama         string    `json:"nama"`
-	NIK          string    `json:"nik"`
-	NamaJenis    string    `json:"nama_jenis"`
-	NamaUnit     *string   `json:"nama_unit"`
-	Status       string    `json:"status_keanggotaan"`
-	TanggalMasuk time.Time `json:"tanggal_masuk"`
+	ID             int                   `json:"id_anggota"`
+	Nomor          string                `json:"no_anggota"`
+	Nama           string                `json:"nama"`
+	NIK            string                `json:"nik"`
+	NamaJenis      string                `json:"nama_jenis"`
+	NamaUnit       *string               `json:"nama_unit"`
+	Status         string                `json:"status_keanggotaan"`
+	TanggalMasuk   time.Time             `json:"tanggal_masuk"`
+	StatusPengurus bool                  `json:"status_pengurus"`
+	JabatanAktif   []JabatanAktifRingkas `json:"jabatan_aktif"`
+}
+
+type JabatanAktifRingkas struct {
+	IDJabatan   int    `json:"id_jabatan"`
+	NamaJabatan string `json:"nama_jabatan"`
 }
 
 type AnggotaDetail struct {

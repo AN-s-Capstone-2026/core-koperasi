@@ -29,10 +29,11 @@ type JabatanAktifDTO struct {
 }
 
 type JabatanDTO struct {
-	IDJabatan     int     `json:"id_jabatan"`
-	NamaJabatan   string  `json:"nama_jabatan"`
-	Tingkat       int     `json:"tingkat"`
-	Deskripsi     *string `json:"deskripsi"`
+	IDJabatan   int     `json:"id_jabatan"`
+	NamaJabatan string  `json:"nama_jabatan"`
+	Tingkat     int     `json:"tingkat"`
+	Deskripsi   *string `json:"deskripsi"`
+	Kategori    string  `json:"kategori"`
 }
 
 type StrukturalDTO struct {
@@ -40,6 +41,7 @@ type StrukturalDTO struct {
 	NamaJabatan string `json:"nama_jabatan"`
 	Urutan      *int   `json:"urutan"`
 	Status      string `json:"status"`
+	Kategori    string `json:"kategori"`
 }
 
 func (r *JabatanRepository) WithTx(tx pgx.Tx) *JabatanRepository {
@@ -87,7 +89,8 @@ func (r *JabatanRepository) ListActiveByIndividu(ctx context.Context, idIndividu
 
 // ListAll — list semua jabatan (katalog global), urut by tingkat.
 func (r *JabatanRepository) ListAll(ctx context.Context) ([]JabatanDTO, error) {
-	q := `SELECT id_jabatan, nama_jabatan, tingkat, deskripsi
+	q := `SELECT id_jabatan, nama_jabatan, tingkat, deskripsi,
+	             CASE WHEN lower(nama_jabatan) LIKE '%pengawas%' THEN 'Pengawas' ELSE 'Pengurus' END
 	      FROM jabatan ORDER BY tingkat ASC, id_jabatan ASC`
 
 	rows, err := r.db.Query(ctx, q)
@@ -99,7 +102,7 @@ func (r *JabatanRepository) ListAll(ctx context.Context) ([]JabatanDTO, error) {
 	result := []JabatanDTO{}
 	for rows.Next() {
 		var j JabatanDTO
-		if err := rows.Scan(&j.IDJabatan, &j.NamaJabatan, &j.Tingkat, &j.Deskripsi); err != nil {
+		if err := rows.Scan(&j.IDJabatan, &j.NamaJabatan, &j.Tingkat, &j.Deskripsi, &j.Kategori); err != nil {
 			return nil, err
 		}
 		result = append(result, j)
@@ -115,7 +118,8 @@ func (r *JabatanRepository) ListAll(ctx context.Context) ([]JabatanDTO, error) {
 // idKoperasi di-hardcode 1 karena sistem single koperasi, tapi tetap parameter
 // untuk future-proof.
 func (r *JabatanRepository) ListStruktural(ctx context.Context, idKoperasi int) ([]StrukturalDTO, error) {
-	q := `SELECT j.id_jabatan, j.nama_jabatan, s.urutan, s.status
+	q := `SELECT j.id_jabatan, j.nama_jabatan, s.urutan, s.status,
+	             CASE WHEN lower(j.nama_jabatan) LIKE '%pengawas%' THEN 'Pengawas' ELSE 'Pengurus' END
 	      FROM struktural s
 	      JOIN jabatan j ON j.id_jabatan = s.id_jabatan
 	      WHERE s.id_koperasi = $1
@@ -130,7 +134,7 @@ func (r *JabatanRepository) ListStruktural(ctx context.Context, idKoperasi int) 
 	result := []StrukturalDTO{}
 	for rows.Next() {
 		var s StrukturalDTO
-		if err := rows.Scan(&s.IDJabatan, &s.NamaJabatan, &s.Urutan, &s.Status); err != nil {
+		if err := rows.Scan(&s.IDJabatan, &s.NamaJabatan, &s.Urutan, &s.Status, &s.Kategori); err != nil {
 			return nil, err
 		}
 		result = append(result, s)
@@ -212,14 +216,14 @@ func (r *JabatanRepository) DeleteStruktural(ctx context.Context, idKoperasi, id
 // ============================================================
 
 type JabatanAnggotaDTO struct {
-	IDAnggota       int     `json:"id_anggota"`
-	IDJabatan       int     `json:"id_jabatan"`
-	NamaJabatan     string  `json:"nama_jabatan"`
-	NamaLengkap     string  `json:"nama_lengkap"`
-	PeriodeMulai    string  `json:"periode_mulai"`
-	PeriodeSelesai  *string `json:"periode_selesai"`
-	NoSK            string  `json:"no_sk"`
-	Status          string  `json:"status"`
+	IDAnggota        int     `json:"id_anggota"`
+	IDJabatan        int     `json:"id_jabatan"`
+	NamaJabatan      string  `json:"nama_jabatan"`
+	NamaLengkap      string  `json:"nama_lengkap"`
+	PeriodeMulai     string  `json:"periode_mulai"`
+	PeriodeSelesai   *string `json:"periode_selesai"`
+	NoSK             string  `json:"no_sk"`
+	Status           string  `json:"status"`
 	StatusRatifikasi *string `json:"status_ratifikasi"`
 }
 
@@ -333,7 +337,7 @@ func (r *JabatanRepository) FindJabatanAnggota(ctx context.Context, idAnggota, i
 type AnggotaSimple struct {
 	IDAnggota         int
 	IDIndividu        int
-	IDUser            *int   // nullable (kalau user belum link ke individu)
+	IDUser            *int // nullable (kalau user belum link ke individu)
 	StatusKeanggotaan string
 }
 

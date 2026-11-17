@@ -154,6 +154,13 @@ Semua endpoint daftar (`S3`, `S5`, `S7`, `S10`) wajib mengirim `meta` di level a
   - `selesai` → replay status HTTP (`201`) dan body identik + header `Idempotent-Replayed: true`
   - `gagal` (4xx terminal) → replay error tersimpan
   - `in_progress` → `409 REQUEST_IN_PROGRESS` + header `Retry-After: 2`
+- `no_referensi` memakai urutan per jenis simpanan dan bulan: `TRX/SP/YYYY/MM/NNNN`
+  untuk Pokok, `TRX/SW/YYYY/MM/NNNN` untuk Wajib, dan `TRX/SS/YYYY/MM/NNNN` untuk
+  Sukarela.
+- Saldo transaksi Sukarela merupakan saldo historis berdasarkan `tanggal_bayar`.
+  Apabila transaksi bertanggal lampau dicatat, backend menghitung ulang
+  `saldo_sebelum`/`saldo_sesudah` transaksi Sukarela berikutnya menurut urutan
+  `tanggal_bayar`, lalu `id_transaksi`.
 
 ### 3.10 Ringkasan Titik Rawan Bug (Checklist Implementasi)
 
@@ -408,7 +415,7 @@ Contoh `details` untuk `NOMINAL_DI_BAWAH_TERBAYAR` (dan item `konflik` pada `S13
 ### S6. `GET /koperasi/:idKoperasi/simpanan/tagihan/ringkasan`
 - **Permission:** `simpanan.view`
 - **Query Opsional:** `?periode=2026-11` (default bulan berjalan `Asia/Jakarta`).
-- `total_tunggakan` menjumlahkan sisa semua tagihan yang belum lunas dan sudah lewat jatuh tempo, lintas periode dan anggota. `jumlah_anggota_menunggak` menghitung anggota unik dengan tagihan demikian. `jumlah_tagihan_jatuh_tempo` menghitung tagihan belum lunas yang sudah lewat jatuh tempo pada `periode` yang diminta. `total_terbayar_bulan_ini` menjumlahkan `terbayar` tagihan dengan periode yang diminta, bukan transaksi berdasarkan tanggal pembayaran.
+- `total_tunggakan` menjumlahkan sisa semua tagihan yang belum lunas dan sudah lewat jatuh tempo, lintas periode dan anggota. `jumlah_anggota_menunggak` menghitung anggota unik dengan tagihan demikian. `jumlah_tagihan_jatuh_tempo` menghitung secara kumulatif tagihan belum lunas yang sudah lewat jatuh tempo dengan `periode <= periode` yang diminta. `total_terbayar_bulan_ini` menjumlahkan `terbayar` tagihan dengan periode yang diminta, bukan transaksi berdasarkan tanggal pembayaran.
 - **Response `200 OK`:**
 
 ```json
@@ -547,6 +554,7 @@ Contoh `details` untuk `NOMINAL_DI_BAWAH_TERBAYAR` (dan item `konflik` pada `S13
   - `tagihan_outstanding`: hanya tagihan dengan `sisa > 0`, urut `periode` menaik.
   - `tagihan` *(sangat disarankan untuk dashboard anggota)*: seluruh tagihan anggota termasuk yang sudah `Lunas`, urut `periode` menurun. Jika field ini belum dikirim, UI akan jatuh ke `tagihan_outstanding` (sehingga filter/tab `Lunas` di halaman anggota akan kosong).
   - `konfigurasi_terisi`: `false` jika nominal pokok dan wajib masih `0`.
+  - `total_tunggakan` memakai definisi yang sama dengan S6: jumlah sisa tagihan belum lunas yang sudah lewat jatuh tempo.
   - `saldo_sukarela`: `null` jika anggota belum pernah bertransaksi sukarela; selama Q4 ditunda, `saldo = total_setoran`.
   - `riwayat_transaksi`: maksimal 10 transaksi terbaru.
 - **Error:** `403 FORBIDDEN`, `404 ANGGOTA_NOT_FOUND`.
@@ -757,7 +765,7 @@ Tambahkan 2 field opsional di setiap item `data[]`:
 
 ### 7.2 Pembeda Pengawas pada `#14 GET /koperasi/:idKoperasi/jabatan`
 
-Pastikan `#14` menyaring jabatan pengawas (`kategori != 'Pengawas'`), **atau** kirim field opsional `kategori`: `"Pengurus" | "Pengawas"` pada tiap item agar frontend dapat menyaring dropdown aksi cepat `Jadikan` / `Cabut Pengurus` dengan akurat.
+Kirim field `kategori`: `"Pengurus" | "Pengawas"` pada tiap item agar frontend dapat menyaring dropdown aksi cepat `Jadikan` / `Cabut Pengurus` dengan akurat. Untuk skema saat ini, kategorinya ditentukan dari nama jabatan: nama yang mengandung kata `"Pengawas"` (tanpa membedakan kapitalisasi) berkategori `Pengawas`; nama lainnya berkategori `Pengurus`.
 
 ---
 
@@ -847,7 +855,7 @@ IDEMPOTENCY_KEY(
 )
 ```
 
-Implementasi `L1`–`L3` hanya menambahkan empat tabel pertama yang dibutuhkan untuk konfigurasi, override, dan tagihan. Tabel transaksi, alokasi pembayaran, dan idempotensi disiapkan saat `L4` dikerjakan. Sampai itu tersedia, `terbayar` tetap `0` dan `tanggal_bayar_terakhir` bernilai `null`. DDL ditambahkan ke `scripts/01-init-db.sql` dan permission ke `scripts/02-seed.sql`; SQL tidak dijalankan pada database mana pun.
+Implementasi `L1`–`L7` menambahkan empat tabel pertama untuk konfigurasi, override, dan tagihan, serta tiga tabel transaksi, alokasi pembayaran, dan idempotensi untuk `L4`. DDL ditambahkan ke `scripts/01-init-db.sql` dan permission ke `scripts/02-seed.sql`; SQL tidak dijalankan pada database mana pun.
 
 ---
 

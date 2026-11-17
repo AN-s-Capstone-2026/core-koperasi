@@ -292,6 +292,10 @@ func Register(
 		middleware.RequireCooperativePermission(simpananSvc, "simpanan.config"),
 		simpananHandler.SaveConfiguration,
 	)
+	simpanan.Post("/konfigurasi/pratinjau",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.PreviewConfiguration,
+	)
 	simpanan.Get("/nominal-periode",
 		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
 		simpananHandler.ListOverrides,
@@ -315,6 +319,20 @@ func Register(
 	simpanan.Post("/tagihan/generate",
 		middleware.RequireCooperativePermission(simpananSvc, "simpanan.config"),
 		simpananHandler.GenerateInvoices,
+	)
+	simpanan.Post("/transaksi",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.record"),
+		simpananHandler.RecordTransaction,
+	)
+	simpanan.Get("/transaksi", simpananHandler.ListTransactions)
+	simpanan.Get("/transaksi/:idTransaksi",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.TransactionDetails,
+	)
+	app.Get(
+		"/koperasi/:idKoperasi/anggota/:idAnggota/simpanan",
+		middleware.AuthRequired(authSvc),
+		simpananHandler.MemberSavings,
 	)
 
 	// ===== Anggota =====

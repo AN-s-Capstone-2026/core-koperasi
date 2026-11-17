@@ -350,7 +350,7 @@ CREATE TABLE akses_layanan (
 );
 
 -- =====================================================================
--- SIMPANAN & TAGIHAN (L1-L3)
+-- SIMPANAN & TAGIHAN (L1-L7)
 -- =====================================================================
 
 CREATE TABLE konfigurasi_simpanan (
@@ -400,6 +400,56 @@ CREATE TABLE tagihan_simpanan (
 
 CREATE INDEX idx_tagihan_simpanan_periode ON tagihan_simpanan (periode, jenis_simpanan);
 CREATE INDEX idx_tagihan_simpanan_anggota ON tagihan_simpanan (id_anggota, periode DESC);
+
+CREATE TABLE transaksi_simpanan (
+    id_transaksi SERIAL PRIMARY KEY,
+    no_referensi VARCHAR(80) NOT NULL UNIQUE,
+    id_anggota INT NOT NULL REFERENCES anggota(id_anggota) ON DELETE RESTRICT,
+    jenis_simpanan VARCHAR(10) NOT NULL
+        CHECK (jenis_simpanan IN ('Pokok', 'Wajib', 'Sukarela')),
+    nominal BIGINT NOT NULL CHECK (nominal > 0),
+    tanggal_bayar DATE NOT NULL,
+    metode VARCHAR(20) NOT NULL CHECK (metode IN ('Tunai', 'Transfer')),
+    dicatat_oleh INT NOT NULL REFERENCES users(id_user) ON DELETE RESTRICT,
+    catatan TEXT,
+    saldo_sebelum BIGINT,
+    saldo_sesudah BIGINT,
+    idempotency_key VARCHAR(255) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (
+        (jenis_simpanan = 'Sukarela' AND saldo_sebelum IS NOT NULL AND saldo_sesudah IS NOT NULL)
+        OR
+        (jenis_simpanan <> 'Sukarela' AND saldo_sebelum IS NULL AND saldo_sesudah IS NULL)
+    )
+);
+
+CREATE INDEX idx_transaksi_simpanan_anggota_tanggal
+    ON transaksi_simpanan (id_anggota, tanggal_bayar DESC, id_transaksi DESC);
+CREATE INDEX idx_transaksi_simpanan_jenis_tanggal
+    ON transaksi_simpanan (jenis_simpanan, tanggal_bayar DESC);
+
+CREATE TABLE alokasi_pembayaran (
+    id_transaksi INT NOT NULL REFERENCES transaksi_simpanan(id_transaksi) ON DELETE RESTRICT,
+    id_tagihan INT NOT NULL REFERENCES tagihan_simpanan(id_tagihan) ON DELETE RESTRICT,
+    nominal BIGINT NOT NULL CHECK (nominal > 0),
+    PRIMARY KEY (id_transaksi, id_tagihan)
+);
+
+CREATE INDEX idx_alokasi_pembayaran_tagihan ON alokasi_pembayaran (id_tagihan);
+
+CREATE TABLE idempotency_key (
+    id_koperasi INT NOT NULL REFERENCES koperasi(id_koperasi) ON DELETE RESTRICT,
+    kunci VARCHAR(255) NOT NULL,
+    request_hash CHAR(64) NOT NULL,
+    status VARCHAR(20) NOT NULL
+        CHECK (status IN ('in_progress', 'selesai', 'gagal')),
+    http_status SMALLINT,
+    response_body JSON,
+    dibuat_pada TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    kedaluwarsa TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (id_koperasi, kunci),
+    CHECK (kedaluwarsa >= dibuat_pada + INTERVAL '30 days')
+);
 
 CREATE FUNCTION buat_konfigurasi_simpanan_default()
 RETURNS TRIGGER

@@ -96,3 +96,91 @@ func TestValidInvoiceFilters(t *testing.T) {
 		})
 	}
 }
+
+func TestCanonicalRequestHashIgnoresObjectKeyOrderAndWhitespace(t *testing.T) {
+	first := CanonicalRequestHash([]byte(`{"jenis_simpanan":"Wajib","id_anggota":7}`))
+	second := CanonicalRequestHash([]byte("{ \"id_anggota\": 7, \"jenis_simpanan\": \"Wajib\" }"))
+	if first != second {
+		t.Fatalf("canonical hashes differ for equivalent JSON: %s != %s", first, second)
+	}
+	if first == CanonicalRequestHash([]byte(`{"jenis_simpanan":"Wajib","id_anggota":8}`)) {
+		t.Fatal("canonical hash did not change when a request value changed")
+	}
+}
+
+func TestValidIdempotencyKey(t *testing.T) {
+	for _, test := range []struct {
+		key  string
+		want bool
+	}{
+		{"request-2026:11", true},
+		{"1234567", false},
+		{"bad key 123", false},
+		{"invalid/key", false},
+	} {
+		if got := ValidIdempotencyKey(test.key); got != test.want {
+			t.Errorf("ValidIdempotencyKey(%q) = %t, want %t", test.key, got, test.want)
+		}
+	}
+}
+
+func TestTransactionReferencePrefix(t *testing.T) {
+	for kind, want := range map[string]string{
+		"Pokok":    "TRX/SP/2026/11/",
+		"Wajib":    "TRX/SW/2026/11/",
+		"Sukarela": "TRX/SS/2026/11/",
+	} {
+		if got := transactionReferencePrefix(kind, "2026-11-04"); got != want {
+			t.Errorf("transactionReferencePrefix(%q) = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+func TestValidateSimpananTransactionInput(t *testing.T) {
+	nominal := int64(25000)
+	valid := CatatTransaksiSimpananInput{
+		JenisSimpanan: "Wajib", IDAnggota: 4,
+		Alokasi:      []AlokasiSimpananInput{{Periode: "2026-11", Nominal: nominal}},
+		TanggalBayar: "2026-11-04", Metode: "Tunai",
+	}
+	if err := validateTransactionInput(valid); err != nil {
+		t.Fatalf("valid transaction input rejected: %v", err)
+	}
+	valid.Arah = "Setor"
+	if err := validateTransactionInput(valid); err != nil {
+		t.Fatalf("Setor transaction input rejected: %v", err)
+	}
+	valid.Arah = "Tarik"
+	if err := validateTransactionInput(valid); err == nil || err.Code != "VALIDATION_ERROR" {
+		t.Fatalf("withdrawal direction error = %v, want VALIDATION_ERROR", err)
+	}
+	valid.Arah = ""
+	valid.Alokasi = append(valid.Alokasi, valid.Alokasi[0])
+	if err := validateTransactionInput(valid); err == nil || err.Code != "ALOKASI_TIDAK_VALID" {
+		t.Fatalf("duplicate allocation error = %v, want ALOKASI_TIDAK_VALID", err)
+	}
+}
+
+func TestInvoiceStatusUsesDueDateAndPaidAmount(t *testing.T) {
+	today := time.Date(2026, 11, 17, 0, 0, 0, 0, jakartaLocation())
+	due := time.Date(2026, 11, 10, 0, 0, 0, 0, jakartaLocation())
+	if got := invoiceStatus(100, 100, due, today); got != "Lunas" {
+		t.Fatalf("paid invoice status = %q, want Lunas", got)
+	}
+	if got := invoiceStatus(100, 20, due, today); got != "Jatuh Tempo" {
+		t.Fatalf("overdue partial payment status = %q, want Jatuh Tempo", got)
+	}
+	if got := invoiceStatus(100, 0, due, today); got != "Jatuh Tempo" {
+		t.Fatalf("overdue unpaid status = %q, want Jatuh Tempo", got)
+	}
+}
+
+func TestTransactionDateAllowsJakartaTodayAndRejectsFuture(t *testing.T) {
+	today := time.Date(2026, 11, 17, 0, 0, 0, 0, jakartaLocation())
+	if !transactionDateAllowed("2026-11-17", today) {
+		t.Fatal("transaction dated today in Jakarta should be accepted")
+	}
+	if transactionDateAllowed("2026-11-18", today) {
+		t.Fatal("future transaction date should be rejected")
+	}
+}

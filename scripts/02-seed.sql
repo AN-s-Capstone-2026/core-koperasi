@@ -53,6 +53,7 @@ INSERT INTO permission (kode_permission, modul, aksi, deskripsi) VALUES
     ('audit_log.view',         'audit',         'view',   'Lihat audit log'),
     ('dokumen.verify',        'dokumen',       'verify', 'Verifikasi dokumen'),
     ('simpanan.view',          'simpanan',      'view',   'Lihat konfigurasi dan tagihan simpanan'),
+    ('simpanan.record',        'simpanan',      'record', 'Mencatat transaksi setoran simpanan'),
     ('simpanan.config',        'simpanan',      'config', 'Mengubah konfigurasi simpanan dan generate tagihan');
 
 -- 6. ROLE (disiapkan untuk multi-role — belum dipakai endpoint)

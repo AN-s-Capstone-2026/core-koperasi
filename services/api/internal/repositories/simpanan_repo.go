@@ -70,6 +70,18 @@ func (r *SimpananRepository) LockCooperative(ctx context.Context, koperasiID int
 	return err
 }
 
+func (r *SimpananRepository) ShareLockCooperative(ctx context.Context, koperasiID int) error {
+	var id int
+	err := r.db.QueryRow(ctx,
+		`SELECT id_koperasi FROM koperasi WHERE id_koperasi = $1 FOR SHARE`,
+		koperasiID,
+	).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
+}
+
 func (r *SimpananRepository) UserName(ctx context.Context, userID int) (string, error) {
 	var name string
 	err := r.db.QueryRow(ctx, `
@@ -419,6 +431,34 @@ func (r *SimpananRepository) InvoicesForRecalculation(
 	return result, rows.Err()
 }
 
+func (r *SimpananRepository) ExistingInvoiceKeys(
+	ctx context.Context,
+	koperasiID int,
+	start, end string,
+) (map[string]struct{}, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT t.id_anggota, t.jenis_simpanan, t.periode
+		FROM tagihan_simpanan t
+		JOIN anggota a ON a.id_anggota = t.id_anggota
+		WHERE a.id_koperasi = $1 AND t.periode >= $2 AND t.periode <= $3`,
+		koperasiID, start, end,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make(map[string]struct{})
+	for rows.Next() {
+		var memberID int
+		var kind, period string
+		if err := rows.Scan(&memberID, &kind, &period); err != nil {
+			return nil, err
+		}
+		result[fmt.Sprintf("%d:%s:%s", memberID, kind, period)] = struct{}{}
+	}
+	return result, rows.Err()
+}
+
 func (r *SimpananRepository) UpdateInvoice(
 	ctx context.Context,
 	id int64,
@@ -484,7 +524,12 @@ func (r *SimpananRepository) ListInvoices(
 		SELECT t.id_tagihan, t.no_tagihan, a.id_anggota, a.no_anggota,
 		       concat_ws(' ', i.nama_depan, i.nama_belakang), t.jenis_simpanan,
 		       t.periode, t.nominal, t.terbayar, t.nominal - t.terbayar,
-		       t.jatuh_tempo, %s, NULL::date
+		       t.jatuh_tempo, %s, (
+		         SELECT MAX(tx.tanggal_bayar)
+		         FROM alokasi_pembayaran ap
+		         JOIN transaksi_simpanan tx ON tx.id_transaksi = ap.id_transaksi
+		         WHERE ap.id_tagihan = t.id_tagihan
+		       )
 		FROM tagihan_simpanan t
 		JOIN anggota a ON a.id_anggota = t.id_anggota
 		JOIN individu i ON i.id_individu = a.id_individu
@@ -504,14 +549,19 @@ func (r *SimpananRepository) ListInvoices(
 	for rows.Next() {
 		var item models.TagihanSimpanan
 		var due time.Time
+		var lastPaid *time.Time
 		if err := rows.Scan(
 			&item.IDTagihan, &item.NoTagihan, &item.IDAnggota, &item.NoAnggota,
 			&item.Nama, &item.JenisSimpanan, &item.Periode, &item.Nominal,
-			&item.Terbayar, &item.Sisa, &due, &item.Status, &item.TanggalBayarTerakhir,
+			&item.Terbayar, &item.Sisa, &due, &item.Status, &lastPaid,
 		); err != nil {
 			return nil, 0, err
 		}
 		item.JatuhTempo = due.Format("2006-01-02")
+		if lastPaid != nil {
+			paid := lastPaid.Format("2006-01-02")
+			item.TanggalBayarTerakhir = &paid
+		}
 		result = append(result, item)
 	}
 	return result, total, rows.Err()
@@ -539,7 +589,7 @@ func (r *SimpananRepository) InvoiceSummary(
 		  COUNT(DISTINCT a.id_anggota)
 		    FILTER (WHERE t.nominal > t.terbayar AND t.jatuh_tempo < $2::date),
 		  COUNT(*) FILTER (
-		    WHERE t.periode = $3 AND t.nominal > t.terbayar AND t.jatuh_tempo < $2::date
+		    WHERE t.periode <= $3 AND t.nominal > t.terbayar AND t.jatuh_tempo < $2::date
 		  ),
 		  COALESCE(SUM(t.terbayar) FILTER (WHERE t.periode = $3), 0)
 		FROM tagihan_simpanan t

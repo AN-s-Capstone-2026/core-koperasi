@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  DUMMY_DATA_DASHBOARD_ANGGOTA,
   fetchDataDashboardAnggota,
   formatRupiah,
   formatTanggalIndo,
@@ -183,20 +182,19 @@ export default function TagihanSimpananView({
       const hasil = !identitasKurang && token
         ? await fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
         : {
-            success: false,
-            data: DUMMY_DATA_DASHBOARD_ANGGOTA,
+            success: false as const,
             error: {
               code: kodeGalat,
               message:
                 identitasKurang
-                  ? "Identitas keanggotaan belum tersedia pada sesi ini. Data yang tampil adalah contoh."
+                  ? "Identitas keanggotaan belum tersedia pada sesi ini."
                   : "Sesi berakhir. Silakan login ulang untuk melihat data terbaru.",
             },
           };
 
       if (batal) return;
 
-      setDataDashboard(hasil.data);
+      setDataDashboard(hasil.success ? hasil.data : null);
       setGalat(hasil.success ? null : hasil.error);
       setLoading(false);
     })();
@@ -320,7 +318,7 @@ export default function TagihanSimpananView({
             Memuat data {activeTab === "tagihan" ? "tagihan" : "simpanan sukarela"}...
           </p>
         </div>
-      ) : activeTab === "tagihan" ? (
+      ) : galat && !dataDashboard ? null : activeTab === "tagihan" ? (
         /* ==============================================================
          * TAB 1: TAGIHAN
          * ============================================================== */

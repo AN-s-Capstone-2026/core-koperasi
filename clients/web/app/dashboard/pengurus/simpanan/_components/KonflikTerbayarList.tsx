@@ -16,10 +16,13 @@ import { formatPeriodePanjang } from "../../_utils/format";
 export default function KonflikTerbayarList({
   konflik,
   batas = 5,
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: {
   konflik: readonly KonflikTerbayar[];
   /** Jumlah baris yang ditampilkan sebelum diringkas. */
   batas?: number;
+  /** Prefix tautan Buku Anggota; `null` menampilkan teks biasa. */
+  anggotaHrefPrefix?: string | null;
 }) {
   if (konflik.length === 0) return null;
 
@@ -39,12 +42,18 @@ export default function KonflikTerbayarList({
             className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px]"
           >
             <span className="min-w-0">
-              <Link
-                href={`/dashboard/pengurus/anggota/${baris.id_anggota}`}
-                className="font-medium text-red-900 underline-offset-2 hover:underline"
-              >
-                {baris.no_anggota}
-              </Link>
+              {anggotaHrefPrefix ? (
+                <Link
+                  href={`${anggotaHrefPrefix}/${baris.id_anggota}`}
+                  className="font-medium text-red-900 underline-offset-2 hover:underline"
+                >
+                  {baris.no_anggota}
+                </Link>
+              ) : (
+                <span className="font-medium text-red-900">
+                  {baris.no_anggota}
+                </span>
+              )}
               <span className="ml-1.5 text-red-700">
                 {baris.jenis_simpanan} · {formatPeriodePanjang(baris.periode)}
               </span>

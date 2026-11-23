@@ -74,6 +74,10 @@ interface OverrideNominalPanelProps {
     periode: string,
     payload: UbahNominalPeriodePayload,
   ) => Promise<HasilAksi<NominalPeriode>>;
+  /** Apakah pengguna berhak mengubah override periode (`simpanan.config`). */
+  canConfig?: boolean;
+  /** Prefix tautan Buku Anggota pada daftar konflik. */
+  anggotaHrefPrefix?: string | null;
 }
 
 export default function OverrideNominalPanel({
@@ -83,6 +87,8 @@ export default function OverrideNominalPanel({
   bulanBerjalan,
   menyimpan,
   simpanNominal,
+  canConfig = true,
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: OverrideNominalPanelProps) {
   const [periode, setPeriode] = useState(bulanBerjalan);
   const [nominal, setNominal] = useState("");
@@ -161,7 +167,23 @@ export default function OverrideNominalPanel({
       </div>
 
       <div className="grid gap-5 px-6 py-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-        <form onSubmit={kirim} noValidate className="space-y-3">
+        <form
+          onSubmit={(event) => {
+            if (!canConfig) {
+              event.preventDefault();
+              return;
+            }
+            return kirim(event);
+          }}
+          noValidate
+          className="space-y-3"
+        >
+          {!canConfig && (
+            <AlertBox tone="info">
+              Mode lihat saja. Perubahan override periode memerlukan izin{" "}
+              <code>simpanan.config</code>.
+            </AlertBox>
+          )}
           <div>
             <label htmlFor="override-periode" className={LABEL_KELAS}>
               Periode
@@ -170,7 +192,7 @@ export default function OverrideNominalPanel({
               id="override-periode"
               type="month"
               value={periode}
-              disabled={menyimpan}
+              disabled={menyimpan || !canConfig}
               onChange={(event) => {
                 setPeriode(event.target.value);
                 setGalat(null);
@@ -192,7 +214,7 @@ export default function OverrideNominalPanel({
               min={0}
               step={1}
               value={nominal}
-              disabled={menyimpan}
+              disabled={menyimpan || !canConfig}
               onChange={(event) => {
                 setNominal(event.target.value);
                 setGalat(null);
@@ -224,29 +246,31 @@ export default function OverrideNominalPanel({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="submit"
-              disabled={menyimpan || pesanValidasi !== null}
-              className="rounded-lg bg-slate-900 px-3.5 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {menyimpan ? "Menyimpan…" : "Simpan override"}
-            </button>
-            <button
-              type="button"
-              disabled={menyimpan}
-              onClick={() => {
-                setPeriode(bulanBerjalan);
-                setNominal("");
-                setGalat(null);
-                setKonflik([]);
-                setSukses(null);
-              }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
-            >
-              Reset
-            </button>
-          </div>
+          {canConfig && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="submit"
+                disabled={menyimpan || pesanValidasi !== null}
+                className="rounded-lg bg-slate-900 px-3.5 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {menyimpan ? "Menyimpan…" : "Simpan override"}
+              </button>
+              <button
+                type="button"
+                disabled={menyimpan}
+                onClick={() => {
+                  setPeriode(bulanBerjalan);
+                  setNominal("");
+                  setGalat(null);
+                  setKonflik([]);
+                  setSukses(null);
+                }}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Reset
+              </button>
+            </div>
+          )}
 
           {galat && (
             <div role="alert">
@@ -254,7 +278,10 @@ export default function OverrideNominalPanel({
                 <p>{galat}</p>
                 {konflik.length > 0 && (
                   <div className="mt-2">
-                    <KonflikTerbayarList konflik={konflik} />
+                    <KonflikTerbayarList
+                      konflik={konflik}
+                      anggotaHrefPrefix={anggotaHrefPrefix}
+                    />
                   </div>
                 )}
               </AlertBox>
@@ -294,7 +321,10 @@ export default function OverrideNominalPanel({
               <table className="w-full min-w-[480px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-100">
-                    {["Periode", "Nominal", "Diubah oleh", "Waktu", ""].map(
+                    {(canConfig
+                      ? ["Periode", "Nominal", "Diubah oleh", "Waktu", ""]
+                      : ["Periode", "Nominal", "Diubah oleh", "Waktu"]
+                    ).map(
                       (judul) => (
                         <th
                           key={judul || "aksi"}
@@ -347,16 +377,18 @@ export default function OverrideNominalPanel({
                         <td className="whitespace-nowrap px-3 py-2 text-[10px] text-slate-500">
                           {formatWaktu(baris.diubah_pada)}
                         </td>
-                        <td className="px-3 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => ubahBaris(baris)}
-                            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-medium text-slate-700 transition hover:bg-slate-50"
-                            aria-label={`Ubah override ${formatPeriodePanjang(baris.periode)}`}
-                          >
-                            Ubah
-                          </button>
-                        </td>
+                        {canConfig && (
+                          <td className="px-3 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => ubahBaris(baris)}
+                              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[10px] font-medium text-slate-700 transition hover:bg-slate-50"
+                              aria-label={`Ubah override ${formatPeriodePanjang(baris.periode)}`}
+                            >
+                              Ubah
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

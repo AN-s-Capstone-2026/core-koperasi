@@ -22,6 +22,12 @@ import {
   formatLabelAksi,
   formatRingkasJson,
 } from "@/lib/audit-keputusan-helpers";
+import {
+  adalahJenisAnggotaLuarBiasa,
+  MAX_ALASAN_PENGECUALIAN,
+  terjemahkanErrorPersetujuanPendaftaran,
+  validasiPersetujuanPendaftaran,
+} from "@/lib/pendaftaran-helpers";
 import type { PendaftaranRiwayatItem } from "@/types/audit-keputusan";
 import type {
   JenisAnggota,
@@ -98,6 +104,8 @@ export function DetailPendaftaranWorkspace({
 
   // Dialog Setujui & Pilih Role
   const [dialogSetujui, setDialogSetujui] = useState(false);
+  const [alasanPengecualian, setAlasanPengecualian] = useState("");
+  const [errorSetujui, setErrorSetujui] = useState<string | null>(null);
 
   useEffect(() => {
     let batal = false;
@@ -141,12 +149,17 @@ export function DetailPendaftaranWorkspace({
       setDetail(resDetail.data);
 
       if (resJenis.success && resJenis.data) {
-        setJenisAnggotaList(resJenis.data);
-        // Default role selection ke id_jenis_anggota permohonan atau opsi pertama
-        if (resDetail.data.id_jenis_anggota) {
-          setSelectedJenisId(resDetail.data.id_jenis_anggota);
-        } else if (resJenis.data.length > 0) {
-          setSelectedJenisId(resJenis.data[0].id_jenis_anggota);
+        const aktifJenis = resJenis.data.filter((j) => j.status === "Aktif");
+        const daftarJenis = aktifJenis.length > 0 ? aktifJenis : resJenis.data;
+        setJenisAnggotaList(daftarJenis);
+        // Default role selection ke id_jenis_anggota permohonan (jika aktif) atau opsi pertama
+        const cocokDiajukan = daftarJenis.find(
+          (j) => j.id_jenis_anggota === resDetail.data.id_jenis_anggota,
+        );
+        if (cocokDiajukan) {
+          setSelectedJenisId(cocokDiajukan.id_jenis_anggota);
+        } else if (daftarJenis.length > 0) {
+          setSelectedJenisId(daftarJenis[0].id_jenis_anggota);
         }
       }
 
@@ -189,6 +202,8 @@ export function DetailPendaftaranWorkspace({
   const handleBukaModalSetujui = () => {
     setPesanError(null);
     setPesanSukses(null);
+    setErrorSetujui(null);
+    setAlasanPengecualian("");
     if (!selectedJenisId && jenisAnggotaList.length > 0) {
       setSelectedJenisId(jenisAnggotaList[0].id_jenis_anggota);
     }
@@ -228,11 +243,29 @@ export function DetailPendaftaranWorkspace({
     }
   };
 
+  const jenisTerpilihObj =
+    jenisAnggotaList.find((j) => j.id_jenis_anggota === selectedJenisId) ??
+    null;
+  const perluAlasanPengecualian = adalahJenisAnggotaLuarBiasa(
+    jenisTerpilihObj?.nama_jenis,
+  );
+
   // Handler Konfirmasi Setujui & Tentukan Role (Skenario A - Persetujuan Satu Pintu)
   const handleKonfirmasiSetujui = async () => {
     const token = localStorage.getItem("access_token");
-    if (!token || !detail || !selectedJenisId) return;
+    if (!token || !detail) return;
 
+    const validasi = validasiPersetujuanPendaftaran({
+      idJenisAnggotaFinal: selectedJenisId,
+      namaJenisFinal: jenisTerpilihObj?.nama_jenis,
+      alasanPengecualian,
+    });
+    if (!validasi.ok) {
+      setErrorSetujui(validasi.message);
+      return;
+    }
+
+    setErrorSetujui(null);
     setPesanError(null);
     setPesanSukses(null);
     setMemproses(true);
@@ -252,13 +285,16 @@ export function DetailPendaftaranWorkspace({
       token,
       detail.id_pendaftaran,
       detail.status,
-      selectedJenisId,
+      validasi.payload,
     );
     setMemproses(false);
 
     if (!res.success) {
-      setPesanError(
-        res.error.message || "Gagal menyetujui pendaftaran anggota.",
+      setErrorSetujui(
+        terjemahkanErrorPersetujuanPendaftaran(
+          res.error.code,
+          res.error.message,
+        ),
       );
       return;
     }
@@ -266,10 +302,9 @@ export function DetailPendaftaranWorkspace({
     if (res.data) {
       setDialogSetujui(false);
       const namaRoleTerpilih =
-        jenisAnggotaList.find((j) => j.id_jenis_anggota === selectedJenisId)
-          ?.nama_jenis || "Anggota";
+        jenisTerpilihObj?.nama_jenis || "Anggota";
       setPesanSukses(
-        `Pendaftaran berhasil disetujui! Nomor Anggota baru: ${res.data.no_anggota}. Seluruh dokumen disahkan, dan peran anggota ditetapkan sebagai "${namaRoleTerpilih}".`,
+        `Pendaftaran berhasil disetujui! Nomor Anggota baru: ${res.data.no_anggota}. Seluruh dokumen disahkan, dan kategori keanggotaan final ditetapkan sebagai "${namaRoleTerpilih}".`,
       );
       muatUlang();
     }
@@ -392,8 +427,8 @@ export function DetailPendaftaranWorkspace({
               </div>
               <p className="leading-relaxed">
                 Pemohon telah disahkan menjadi anggota koperasi dengan kategori{" "}
-                <strong>{detail.nama_jenis}</strong> pada{" "}
-                {formatTanggal(detail.tanggal_verifikasi)}.
+                <strong>{detail.nama_jenis_final || detail.nama_jenis}</strong>{" "}
+                pada {formatTanggal(detail.tanggal_verifikasi)}.
               </p>
               {anggotaHref ? (
                 <div className="pt-2">
@@ -743,21 +778,34 @@ export function DetailPendaftaranWorkspace({
        * ============================================================ */}
       {dialogSetujui && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-5">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl space-y-5">
             <div className="border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900">
-                Persetujuan Pendaftaran &amp; Penetapan Role Anggota
+                Persetujuan Pendaftaran &amp; Penetapan Kategori Final
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                Tentukan kategori / role keanggotaan yang akan diberikan kepada{" "}
-                <strong>{detail?.nama_pendaftar}</strong> saat disahkan.
+                Tentukan kategori keanggotaan final yang akan diberikan kepada{" "}
+                <strong>{detail?.nama_pendaftar}</strong> saat disahkan
+                {detail?.nama_jenis ? (
+                  <>
+                    {" "}
+                    (diajukan pemohon:{" "}
+                    <span className="font-medium text-slate-700">
+                      {detail.nama_jenis}
+                    </span>
+                    )
+                  </>
+                ) : null}
+                .
               </p>
             </div>
+
+            {errorSetujui && <AlertBox tone="error">{errorSetujui}</AlertBox>}
 
             {/* Pilihan Role / Jenis Anggota */}
             <div className="space-y-3">
               <label className="text-xs font-semibold text-slate-800 block">
-                Pilih Role / Jenis Keanggotaan:
+                Pilih Kategori Keanggotaan Final:
               </label>
 
               {jenisAnggotaList.length === 0 ? (
@@ -768,12 +816,17 @@ export function DetailPendaftaranWorkspace({
                 <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                   {jenisAnggotaList.map((jenis) => {
                     const terpilih = selectedJenisId === jenis.id_jenis_anggota;
+                    const pilihJenis = () => {
+                      setSelectedJenisId(jenis.id_jenis_anggota);
+                      setErrorSetujui(null);
+                      if (!adalahJenisAnggotaLuarBiasa(jenis.nama_jenis)) {
+                        setAlasanPengecualian("");
+                      }
+                    };
                     return (
                       <label
                         key={jenis.id_jenis_anggota}
-                        onClick={() =>
-                          setSelectedJenisId(jenis.id_jenis_anggota)
-                        }
+                        onClick={pilihJenis}
                         className={`block p-3.5 rounded-xl border cursor-pointer transition ${
                           terpilih
                             ? "border-slate-900 bg-slate-50 shadow-xs ring-1 ring-slate-900"
@@ -798,9 +851,7 @@ export function DetailPendaftaranWorkspace({
                             type="radio"
                             name="pilih_role_anggota"
                             checked={terpilih}
-                            onChange={() =>
-                              setSelectedJenisId(jenis.id_jenis_anggota)
-                            }
+                            onChange={pilihJenis}
                             className="mt-1 h-4 w-4 text-slate-900 focus:ring-slate-900"
                           />
                         </div>
@@ -810,6 +861,36 @@ export function DetailPendaftaranWorkspace({
                 </div>
               )}
             </div>
+
+            {perluAlasanPengecualian && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="alasan-pengecualian"
+                  className="text-xs font-semibold text-slate-800 block"
+                >
+                  Alasan Pengecualian{" "}
+                  <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  id="alasan-pengecualian"
+                  value={alasanPengecualian}
+                  onChange={(e) => {
+                    setAlasanPengecualian(e.target.value);
+                    if (errorSetujui) setErrorSetujui(null);
+                  }}
+                  rows={3}
+                  maxLength={MAX_ALASAN_PENGECUALIAN}
+                  placeholder="Jelaskan dasar pengecualian penetapan sebagai Anggota Luar Biasa..."
+                  className="w-full rounded-lg border border-slate-300 p-3 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+                />
+                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                  <span>Wajib untuk kategori Anggota Luar Biasa</span>
+                  <span>
+                    {alasanPengecualian.length}/{MAX_ALASAN_PENGECUALIAN}
+                  </span>
+                </div>
+              </div>
+            )}
 
             <div className="rounded-lg bg-amber-50 border border-amber-200/80 p-3 text-[11px] text-amber-900 leading-relaxed">
               <strong>Catatan Pengesahan:</strong> Sistem akan otomatis
@@ -821,7 +902,10 @@ export function DetailPendaftaranWorkspace({
             <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setDialogSetujui(false)}
+                onClick={() => {
+                  setErrorSetujui(null);
+                  setDialogSetujui(false);
+                }}
                 disabled={memproses}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
               >
@@ -829,8 +913,12 @@ export function DetailPendaftaranWorkspace({
               </button>
               <button
                 type="button"
-                onClick={handleKonfirmasiSetujui}
-                disabled={memproses || !selectedJenisId}
+                onClick={() => void handleKonfirmasiSetujui()}
+                disabled={
+                  memproses ||
+                  !selectedJenisId ||
+                  (perluAlasanPengecualian && !alasanPengecualian.trim())
+                }
                 className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50"
               >
                 {memproses ? (

@@ -98,6 +98,10 @@ interface KonfigurasiSimpananFormProps {
   ) => Promise<HasilAksi<HasilSimpanKonfigurasi>>;
   /** Segarkan ringkasan tagihan setelah nominal berubah. */
   onSukses: () => void;
+  /** Apakah pengguna berhak mengubah konfigurasi (`simpanan.config`). */
+  canConfig?: boolean;
+  /** Prefix tautan Buku Anggota pada daftar konflik. */
+  anggotaHrefPrefix?: string | null;
 }
 
 export default function KonfigurasiSimpananForm({
@@ -107,6 +111,8 @@ export default function KonfigurasiSimpananForm({
   pratinjau,
   simpan,
   onSukses,
+  canConfig = true,
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: KonfigurasiSimpananFormProps) {
   const bawaan = useMemo(
     () => nilaiAwal(konfigurasi, bulanBerjalan),
@@ -306,9 +312,24 @@ export default function KonfigurasiSimpananForm({
           )}
         </div>
 
-        <form onSubmit={periksa} noValidate>
+        <form
+          onSubmit={(event) => {
+            if (!canConfig) {
+              event.preventDefault();
+              return;
+            }
+            return periksa(event);
+          }}
+          noValidate
+        >
           <div className="grid gap-5 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div className="space-y-4">
+              {!canConfig && (
+                <AlertBox tone="info">
+                  Mode lihat saja (<code>simpanan.view</code>). Untuk mengubah
+                  nominal simpanan diperlukan izin <code>simpanan.config</code>.
+                </AlertBox>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="konfigurasi-pokok" className={LABEL_KELAS}>
@@ -321,7 +342,7 @@ export default function KonfigurasiSimpananForm({
                     min={0}
                     step={1}
                     value={nilai.pokok}
-                    disabled={menyimpan}
+                    disabled={menyimpan || !canConfig}
                     onChange={(event) => ubah({ pokok: event.target.value })}
                     className={`${KELAS_INPUT} mt-1.5`}
                   />
@@ -341,7 +362,7 @@ export default function KonfigurasiSimpananForm({
                     min={0}
                     step={1}
                     value={nilai.wajib}
-                    disabled={menyimpan}
+                    disabled={menyimpan || !canConfig}
                     onChange={(event) => ubah({ wajib: event.target.value })}
                     className={`${KELAS_INPUT} mt-1.5`}
                   />
@@ -364,7 +385,7 @@ export default function KonfigurasiSimpananForm({
                     max={28}
                     step={1}
                     value={nilai.jatuhTempo}
-                    disabled={menyimpan}
+                    disabled={menyimpan || !canConfig}
                     onChange={(event) =>
                       ubah({ jatuhTempo: event.target.value })
                     }
@@ -383,7 +404,7 @@ export default function KonfigurasiSimpananForm({
                     id="konfigurasi-berlaku-mulai"
                     type="month"
                     value={nilai.mulai}
-                    disabled={menyimpan}
+                    disabled={menyimpan || !canConfig}
                     onChange={(event) => ubah({ mulai: event.target.value })}
                     className={`${KELAS_INPUT} mt-1.5`}
                   />
@@ -440,7 +461,10 @@ export default function KonfigurasiSimpananForm({
                   <p>{galat}</p>
                   {konflik.length > 0 && (
                     <div className="mt-2">
-                      <KonflikTerbayarList konflik={konflik} />
+                      <KonflikTerbayarList
+                        konflik={konflik}
+                        anggotaHrefPrefix={anggotaHrefPrefix}
+                      />
                     </div>
                   )}
                 </AlertBox>
@@ -468,32 +492,34 @@ export default function KonfigurasiSimpananForm({
               </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={!kotor || menyimpan}
-                onClick={() => {
-                  setSuntingan(null);
-                  setGalat(null);
-                  setKonflik([]);
-                  setSukses(null);
-                }}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Batalkan perubahan
-              </button>
-              <button
-                type="submit"
-                disabled={
-                  !kotor || payload === null || sedangPeriksa || menyimpan
-                }
-                className="rounded-lg bg-slate-900 px-3.5 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {sedangPeriksa || menyimpan
-                  ? "Memeriksa dampak…"
-                  : "Simpan nominal"}
-              </button>
-            </div>
+            {canConfig && (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={!kotor || menyimpan}
+                  onClick={() => {
+                    setSuntingan(null);
+                    setGalat(null);
+                    setKonflik([]);
+                    setSukses(null);
+                  }}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Batalkan perubahan
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    !kotor || payload === null || sedangPeriksa || menyimpan
+                  }
+                  className="rounded-lg bg-slate-900 px-3.5 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {sedangPeriksa || menyimpan
+                    ? "Memeriksa dampak…"
+                    : "Simpan nominal"}
+                </button>
+              </div>
+            )}
           </div>
         </form>
       </section>

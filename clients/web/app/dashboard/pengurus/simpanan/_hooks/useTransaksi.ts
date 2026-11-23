@@ -42,6 +42,8 @@ const PESAN_SESI_BERAKHIR = "Sesi berakhir. Silakan login ulang.";
 export interface OpsiTransaksi {
   /** Filter S10. `page`/`limit` dikelola pemanggil. */
   filter?: FilterTransaksi;
+  /** Nonaktifkan pemuatan riwayat S10 saat izin `simpanan.view` tidak tersedia. */
+  enabled?: boolean;
 }
 
 export interface UseTransaksi {
@@ -109,8 +111,10 @@ export function useTransaksi(
    */
   const kunciFilter = JSON.stringify({ filter: opsi.filter ?? {} });
 
+  const aktif = opsi.enabled !== false;
+
   useEffect(() => {
-    if (idKoperasi === null) return;
+    if (idKoperasi === null || !aktif) return;
 
     const snapshot = JSON.parse(kunciFilter) as SnapshotOpsi;
     let batal = false;
@@ -146,7 +150,7 @@ export function useTransaksi(
     return () => {
       batal = true;
     };
-  }, [idKoperasi, kunciFilter, reloadKey]);
+  }, [idKoperasi, aktif, kunciFilter, reloadKey]);
 
   /** Muat ulang dari aksi pengguna. */
   const reload = useCallback(() => {
@@ -233,12 +237,12 @@ export function useTransaksi(
     [idKoperasi],
   );
 
-  const siap = idKoperasi !== null && koperasiSelesai === idKoperasi;
+  const siap = aktif && idKoperasi !== null && koperasiSelesai === idKoperasi;
 
   return {
     transaksi: siap ? transaksi : [],
     meta: siap ? meta : null,
-    loading: idKoperasi === null ? false : !siap || loading,
+    loading: !aktif || idKoperasi === null ? false : !siap || loading,
     error: siap ? error : null,
     reload,
     mencatat,

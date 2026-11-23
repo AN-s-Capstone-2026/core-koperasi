@@ -66,6 +66,8 @@ interface CatatTransaksiPanelProps {
   /** Segarkan kartu ringkasan & daftar tagihan setelah transaksi sukses. */
   onSukses: () => void;
   onLihatBukti: (idTransaksi: number) => void;
+  /** Tautan ke halaman pengaturan; `null` menyembunyikan pintasan saat nominal belum diatur. */
+  pengaturanHref?: string | null;
 }
 
 const KELAS_INPUT =
@@ -128,6 +130,7 @@ export default function CatatTransaksiPanel({
   mencatat,
   onSukses,
   onLihatBukti,
+  pengaturanHref = "/dashboard/pengurus/simpanan/pengaturan",
 }: CatatTransaksiPanelProps) {
   const [idAnggota, setIdAnggota] = useState<number | null>(
     awal?.idAnggota ?? null,
@@ -528,14 +531,19 @@ export default function CatatTransaksiPanel({
               tagihanWajib.length === 0 && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
                   Nominal simpanan belum diatur, sehingga belum ada bulan yang
-                  bisa dibayar.{" "}
-                  <Link
-                    href="/dashboard/pengurus/simpanan/pengaturan"
-                    className="font-medium underline underline-offset-2"
-                  >
-                    Atur nominal
-                  </Link>
-                  .
+                  bisa dibayar.
+                  {pengaturanHref ? (
+                    <>
+                      {" "}
+                      <Link
+                        href={pengaturanHref}
+                        className="font-medium underline underline-offset-2"
+                      >
+                        Atur nominal
+                      </Link>
+                      .
+                    </>
+                  ) : null}
                 </p>
               )}
           </div>

@@ -24,6 +24,8 @@ interface DetailTransaksiDialogProps {
   awal: TransaksiSimpanan | null;
   ambilDetail: (id: number) => Promise<HasilAksi<TransaksiSimpanan>>;
   onTutup: () => void;
+  /** Prefix tautan detail anggota; `null` menyembunyikan tombol "Buka Buku Anggota". */
+  anggotaHrefPrefix?: string | null;
 }
 
 function Baris({ label, nilai }: { label: string; nilai: ReactNode }) {
@@ -42,6 +44,7 @@ export default function DetailTransaksiDialog({
   awal,
   ambilDetail,
   onTutup,
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: DetailTransaksiDialogProps) {
   const [data, setData] = useState<TransaksiSimpanan | null>(awal);
   const [memuat, setMemuat] = useState(true);
@@ -302,9 +305,9 @@ export default function DetailTransaksiDialog({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-4">
-          {transaksi && (
+          {transaksi && anggotaHrefPrefix && (
             <Link
-              href={`/dashboard/pengurus/anggota/${transaksi.id_anggota}`}
+              href={`${anggotaHrefPrefix}/${transaksi.id_anggota}`}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
             >
               Buka Buku Anggota

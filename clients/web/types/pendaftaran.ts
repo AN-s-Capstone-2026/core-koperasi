@@ -112,6 +112,8 @@ export interface PendaftaranAnggotaItem {
   email: string | null;
   id_jenis_anggota: number;
   nama_jenis: string;
+  id_jenis_anggota_final?: number | null;
+  nama_jenis_final?: string | null;
   tanggal_submit: string | null;
   status: StatusPendaftaranAnggota;
 }
@@ -132,6 +134,8 @@ export interface PendaftaranAnggotaDetail {
   status: StatusPendaftaranAnggota;
   id_jenis_anggota: number;
   nama_jenis: string;
+  id_jenis_anggota_final?: number | null;
+  nama_jenis_final?: string | null;
   nama_pendaftar: string;
   email: string | null;
   nik: string;
@@ -179,3 +183,8 @@ export interface DraftPendaftaranData {
 export type PendaftaranAnggotaCreateApiResponse =
   | (ApiSuccessResponse<DraftPendaftaranData> & { data: DraftPendaftaranData })
   | ApiErrorResponse;
+
+export interface SetujuiPendaftaranPayload {
+  id_jenis_anggota_final: number;
+  alasan_pengecualian?: string;
+}

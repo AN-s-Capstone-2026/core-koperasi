@@ -50,6 +50,22 @@ test("getUnlockedTugasModules dan getTugasActionForPermission memetakan modul de
   });
 
   assert.equal(getTugasActionForPermission("pengelola.manage"), null);
+
+  assert.deepEqual(getTugasActionForPermission("simpanan.view"), {
+    label: "Buka Simpanan & Tagihan",
+    href: "/dashboard/anggota/tugas/simpanan",
+    moduleId: "tugas-simpanan",
+  });
+  assert.deepEqual(getTugasActionForPermission("simpanan.record"), {
+    label: "Buka Catat Setoran",
+    href: "/dashboard/anggota/tugas/simpanan/transaksi",
+    moduleId: "tugas-simpanan",
+  });
+  assert.deepEqual(getTugasActionForPermission("simpanan.config"), {
+    label: "Buka Pengaturan Simpanan",
+    href: "/dashboard/anggota/tugas/simpanan/pengaturan",
+    moduleId: "tugas-simpanan",
+  });
 });
 
 test("findTugasModuleBySlug mengembalikan metadata modul yang valid", () => {
@@ -58,5 +74,13 @@ test("findTugasModuleBySlug mengembalikan metadata modul yang valid", () => {
   assert.deepEqual(mod.requiredPermissions, [
     "audit_log.view",
     "anggota.view.all",
+  ]);
+
+  const simpananMod = findTugasModuleBySlug("simpanan");
+  assert.equal(simpananMod.id, "tugas-simpanan");
+  assert.deepEqual(simpananMod.requiredPermissions, [
+    "simpanan.view",
+    "simpanan.record",
+    "simpanan.config",
   ]);
 });

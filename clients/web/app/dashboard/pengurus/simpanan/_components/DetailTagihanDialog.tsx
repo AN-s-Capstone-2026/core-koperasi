@@ -39,6 +39,12 @@ interface DetailTagihanDialogProps {
   tagihan: TagihanSimpanan;
   idKoperasi: number | null;
   onTutup: () => void;
+  /** Prefix tautan ke detail anggota; `null` menyembunyikan tombol "Buka Buku Anggota". */
+  anggotaHrefPrefix?: string | null;
+  /** Prefix tautan ke tab pencatatan transaksi. */
+  transaksiBaseHref?: string;
+  /** Tampilkan tombol "Catat Bayar" (memerlukan izin `simpanan.record`). */
+  canRecord?: boolean;
 }
 
 function Baris({ label, nilai }: { label: string; nilai: ReactNode }) {
@@ -56,6 +62,9 @@ export default function DetailTagihanDialog({
   tagihan,
   idKoperasi,
   onTutup,
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
+  transaksiBaseHref = "/dashboard/pengurus/simpanan/transaksi",
+  canRecord = true,
 }: DetailTagihanDialogProps) {
   const { data, loading, error, reload } = useSimpananAnggota(
     idKoperasi,
@@ -144,7 +153,7 @@ export default function DetailTagihanDialog({
   const tercatat = pembayaran.reduce((jumlah, baris) => jumlah + baris.nominal, 0);
   const selisih = Math.max(0, rincian.terbayar - tercatat);
 
-  const tautanTransaksi = `/dashboard/pengurus/simpanan/transaksi?id_anggota=${tagihan.id_anggota}&periode=${encodeURIComponent(tagihan.periode)}&jenis=${tagihan.jenis_simpanan}`;
+  const tautanTransaksi = `${transaksiBaseHref}?id_anggota=${tagihan.id_anggota}&periode=${encodeURIComponent(tagihan.periode)}&jenis=${tagihan.jenis_simpanan}`;
 
   return (
     <div
@@ -334,18 +343,30 @@ export default function DetailTagihanDialog({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-4">
-          <Link
-            href={`/dashboard/pengurus/anggota/${tagihan.id_anggota}`}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
-          >
-            Buka Buku Anggota
-          </Link>
-          <Link
-            href={tautanTransaksi}
-            className="rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800"
-          >
-            Catat Bayar
-          </Link>
+          {anggotaHrefPrefix && (
+            <Link
+              href={`${anggotaHrefPrefix}/${tagihan.id_anggota}`}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              Buka Buku Anggota
+            </Link>
+          )}
+          {canRecord ? (
+            <Link
+              href={tautanTransaksi}
+              className="rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800"
+            >
+              Catat Bayar
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={onTutup}
+              className="rounded-lg bg-slate-900 px-3 py-2 text-[11px] font-medium text-white transition hover:bg-slate-800"
+            >
+              Tutup
+            </button>
+          )}
         </div>
       </div>
     </div>

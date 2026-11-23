@@ -11,6 +11,7 @@ export interface TugasAnggotaModule {
     | "pendaftaran"
     | "dokumen"
     | "anggota"
+    | "simpanan"
     | "organisasi"
     | "hak-akses"
     | "audit-log"
@@ -55,6 +56,20 @@ export const TUGAS_ANGGOTA_MODULES: readonly TugasAnggotaModule[] = [
       "anggota.view.all",
       "anggota.manage",
       "anggota.keluarkan",
+    ],
+  },
+  {
+    id: "tugas-simpanan",
+    slug: "simpanan",
+    label: "Simpanan & Tagihan",
+    title: "Simpanan & Tagihan Koperasi",
+    subtitle:
+      "Pantau tagihan, catat setoran, atau kelola konfigurasi nominal simpanan sesuai hak akses Anda.",
+    href: "/dashboard/anggota/tugas/simpanan",
+    requiredPermissions: [
+      "simpanan.view",
+      "simpanan.record",
+      "simpanan.config",
     ],
   },
   {
@@ -164,6 +179,20 @@ export function findTugasModuleBySlug(
 export function getTugasActionForPermission(
   kodePermission: string,
 ): { label: string; href: string; moduleId: string } | null {
+  if (kodePermission === "simpanan.record") {
+    return {
+      label: "Buka Catat Setoran",
+      href: "/dashboard/anggota/tugas/simpanan/transaksi",
+      moduleId: "tugas-simpanan",
+    };
+  }
+  if (kodePermission === "simpanan.config") {
+    return {
+      label: "Buka Pengaturan Simpanan",
+      href: "/dashboard/anggota/tugas/simpanan/pengaturan",
+      moduleId: "tugas-simpanan",
+    };
+  }
   const mod = TUGAS_ANGGOTA_MODULES.find((m) =>
     m.requiredPermissions.includes(kodePermission),
   );

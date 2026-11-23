@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { DUMMY_KEANGGOTAAN_KOPERASI } from "@/lib/dummy-koperasi";
+import { useEffect, useState } from "react";
+import { fetchMeAnggota, fetchProfilKoperasi } from "@/lib/koperasi";
 import {
-  DUMMY_RINGKASAN_TAGIHAN,
-  DUMMY_SIMPANAN_SUKARELA,
+  fetchDataDashboardAnggota,
   formatRupiah,
+  type DataDashboardAnggota,
 } from "@/lib/tagihan-simpanan";
 import type { MeResponseData } from "@/types/auth";
+import type { KoperasiPublicData, MeAnggotaData } from "@/types/koperasi";
 
 interface OverviewAnggotaViewProps {
   user: MeResponseData | null;
@@ -16,6 +18,75 @@ interface OverviewAnggotaViewProps {
 export default function OverviewAnggotaView({
   user,
 }: OverviewAnggotaViewProps) {
+  const [koperasi, setKoperasi] = useState<KoperasiPublicData | null>(null);
+  const [meAnggota, setMeAnggota] = useState<MeAnggotaData | null>(null);
+  const [simpanan, setSimpanan] = useState<DataDashboardAnggota | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [simpananError, setSimpananError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let batal = false;
+
+    void (async () => {
+      const token =
+        typeof window !== "undefined"
+          ? localStorage.getItem("access_token")
+          : null;
+
+      try {
+        const [kopRes, anggRes] = await Promise.all([
+          fetchProfilKoperasi(),
+          token ? fetchMeAnggota(token) : Promise.resolve(null),
+        ]);
+        if (batal) return;
+
+        setKoperasi(kopRes);
+        setMeAnggota(anggRes);
+
+        const idKop = user?.id_koperasi ?? kopRes?.id_koperasi ?? null;
+        const idAngg = user?.id_anggota ?? anggRes?.id_anggota ?? null;
+
+        if (token && idKop !== null && idAngg !== null) {
+          const hasil = await fetchDataDashboardAnggota(token, idKop, idAngg);
+          if (batal) return;
+          if (hasil.success) {
+            setSimpanan(hasil.data);
+            setSimpananError(null);
+          } else {
+            setSimpanan(null);
+            setSimpananError(hasil.error.message);
+          }
+        } else {
+          setSimpanan(null);
+          setSimpananError(
+            "Identitas keanggotaan belum tersedia untuk memuat ringkasan simpanan.",
+          );
+        }
+      } catch {
+        if (batal) return;
+        setSimpanan(null);
+        setSimpananError("Gagal memuat ringkasan simpanan dari server.");
+      } finally {
+        if (!batal) setLoading(false);
+      }
+    })();
+
+    return () => {
+      batal = true;
+    };
+  }, [user?.id_anggota, user?.id_koperasi, reloadKey]);
+
+  const statusKeanggotaan =
+    meAnggota?.status_keanggotaan ?? (user?.is_anggota ? "Aktif" : "—");
+  const noAnggota = meAnggota?.no_anggota ?? null;
+  const namaKoperasi = koperasi?.nama_koperasi ?? "Koperasi";
+  const jenisAnggota = meAnggota?.nama_jenis ?? "Anggota Koperasi";
+  const unitKerja = meAnggota?.unit_kerja || "—";
+
+  const ringkasan = simpanan?.ringkasan ?? null;
+  const sukarela = simpanan?.simpanan_sukarela ?? null;
+
   return (
     <div className="space-y-6">
       {/* Welcome Banner Anggota */}
@@ -23,8 +94,8 @@ export default function OverviewAnggotaView({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700">
             <span>
-              ✓ Anggota Aktif •{" "}
-              {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.no_anggota}
+              ✓ Anggota {statusKeanggotaan}
+              {noAnggota ? ` • ${noAnggota}` : ""}
             </span>
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
@@ -32,11 +103,9 @@ export default function OverviewAnggotaView({
           </h2>
           <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
             Pantau informasi keanggotaan Anda di{" "}
-            <span className="font-medium text-slate-700">
-              {DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
-            </span>
-            , rincian tagihan simpanan wajib/pokok, serta saldo simpanan
-            sukarela Anda.
+            <span className="font-medium text-slate-700">{namaKoperasi}</span>,
+            rincian tagihan simpanan wajib/pokok, serta saldo simpanan sukarela
+            Anda.
           </p>
         </div>
         <div className="shrink-0 flex items-center gap-2">
@@ -44,10 +113,31 @@ export default function OverviewAnggotaView({
             href="/dashboard/anggota/tagihan-simpanan"
             className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
           >
-            Cek Tagihan & Simpanan
+            Cek Tagihan &amp; Simpanan
           </Link>
         </div>
       </section>
+
+      {!loading && simpananError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span className="text-amber-900">
+            Ringkasan tagihan &amp; simpanan belum dapat dimuat: {simpananError}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setReloadKey((k) => k + 1);
+            }}
+            className="self-start rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100 transition sm:self-auto"
+          >
+            ↻ Coba lagi
+          </button>
+        </div>
+      )}
 
       {/* Summary Cards Anggota (4 Kolom) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -56,11 +146,17 @@ export default function OverviewAnggotaView({
             Status Keanggotaan
           </p>
           <p className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.status_keanggotaan}
+            <span
+              className={`h-2 w-2 rounded-full ${
+                statusKeanggotaan === "Aktif"
+                  ? "bg-emerald-500"
+                  : "bg-slate-400"
+              }`}
+            />
+            {loading ? "Memuat..." : statusKeanggotaan}
           </p>
           <p className="text-[11px] text-slate-400">
-            {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.jenis_anggota}
+            {loading ? "Memeriksa keanggotaan..." : jenisAnggota}
           </p>
         </div>
 
@@ -69,10 +165,22 @@ export default function OverviewAnggotaView({
             Tagihan Belum Dibayar
           </p>
           <p className="text-base font-semibold text-amber-800">
-            {formatRupiah(DUMMY_RINGKASAN_TAGIHAN.total_belum_dibayar)}
+            {loading
+              ? "Memuat..."
+              : ringkasan
+                ? formatRupiah(ringkasan.total_belum_dibayar)
+                : "—"}
           </p>
           <p className="text-[11px] text-slate-400">
-            {DUMMY_RINGKASAN_TAGIHAN.jumlah_tagihan_aktif} periode belum lunas
+            {loading
+              ? "Mengambil data S8..."
+              : ringkasan
+                ? !ringkasan.konfigurasi_terisi
+                  ? "Nominal simpanan belum diatur"
+                  : ringkasan.jumlah_tagihan_aktif > 0
+                    ? `${ringkasan.jumlah_tagihan_aktif} periode belum lunas`
+                    : "Seluruh tagihan lunas"
+                : "Data belum tersedia"}
           </p>
         </div>
 
@@ -81,10 +189,18 @@ export default function OverviewAnggotaView({
             Saldo Simpanan Sukarela
           </p>
           <p className="text-base font-semibold text-emerald-700">
-            {formatRupiah(DUMMY_SIMPANAN_SUKARELA.saldo_aktif)}
+            {loading
+              ? "Memuat..."
+              : simpanan
+                ? formatRupiah(sukarela?.saldo_aktif ?? 0)
+                : "—"}
           </p>
           <p className="text-[11px] text-slate-400">
-            Rekening: {DUMMY_SIMPANAN_SUKARELA.no_anggota}
+            {loading
+              ? "Mengambil saldo..."
+              : noAnggota
+                ? `Rekening: ${noAnggota}`
+                : "Nomor anggota belum tersedia"}
           </p>
         </div>
 
@@ -168,7 +284,7 @@ export default function OverviewAnggotaView({
                   Rp
                 </span>
                 <h4 className="text-xs font-semibold text-slate-900 mt-3 group-hover:underline">
-                  Tagihan & Simpanan
+                  Tagihan &amp; Simpanan
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
                   Cek tagihan simpanan wajib/pokok dan saldo simpanan sukarela.
@@ -197,25 +313,25 @@ export default function OverviewAnggotaView({
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
                 <p className="text-[11px] text-slate-500">Nama Koperasi</p>
                 <p className="font-semibold text-slate-900 mt-0.5">
-                  {DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
+                  {loading ? "Memuat..." : koperasi?.nama_koperasi ?? "—"}
                 </p>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/80">
                 <p className="text-[11px] text-slate-500">Unit Kerja</p>
                 <p className="font-semibold text-slate-900 mt-0.5">
-                  {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.unit_kerja}
+                  {loading ? "Memuat..." : unitKerja}
                 </p>
               </div>
             </div>
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Mode Simulasi:</span>
+            <span>Akses Akun:</span>
             <Link
-              href="/dashboard"
+              href="/dashboard/anggota/keanggotaan"
               className="font-medium text-slate-700 hover:text-slate-900 underline"
             >
-              Lihat Dashboard Umum
+              Lihat KTA &amp; Profil
             </Link>
           </div>
         </div>

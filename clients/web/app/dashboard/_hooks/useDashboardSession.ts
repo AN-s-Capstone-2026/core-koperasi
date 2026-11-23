@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fetchCurrentUser, logoutUser } from "@/lib/auth";
-import { fetchMeAnggota } from "@/lib/koperasi";
+import { fetchMeAnggota, fetchProfilKoperasi } from "@/lib/koperasi";
 import {
   adalahAkunAnggota,
-  adalahAkunPengurus,
   bolehAksesAreaAnggota,
 } from "@/lib/roles";
 import type { MeResponseData } from "@/types/auth";
@@ -65,11 +64,12 @@ export function useDashboardSession(
         if (cancelled) return;
 
         if (area === "anggota") {
-          const perluCekAnggota =
-            data.is_anggota !== true && !adalahAkunPengurus(data);
-          const meAnggota = perluCekAnggota
-            ? await fetchMeAnggota(token)
-            : null;
+          const [meAnggota, koperasi] = await Promise.all([
+            data.id_anggota != null ? Promise.resolve(null) : fetchMeAnggota(token),
+            data.id_koperasi != null
+              ? Promise.resolve(null)
+              : fetchProfilKoperasi(),
+          ]);
           if (cancelled) return;
 
           if (!bolehAksesAreaAnggota(data, meAnggota)) {
@@ -81,6 +81,8 @@ export function useDashboardSession(
             ...data,
             is_anggota:
               data.is_anggota === true || adalahAkunAnggota(data, meAnggota),
+            id_anggota: data.id_anggota ?? meAnggota?.id_anggota ?? null,
+            id_koperasi: data.id_koperasi ?? koperasi?.id_koperasi ?? null,
           });
           setLoadingUser(false);
           return;

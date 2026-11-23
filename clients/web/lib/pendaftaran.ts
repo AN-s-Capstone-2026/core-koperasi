@@ -12,6 +12,7 @@ import type {
   PendaftaranAnggotaCreateApiResponse,
   PendaftaranAnggotaListApiResponse,
   PendaftaranAnggotaDetailApiResponse,
+  SetujuiPendaftaranPayload,
 } from "@/types/pendaftaran";
 
 /**
@@ -181,11 +182,16 @@ export async function setujuiPendaftaran(
   accessToken: string,
   idKoperasi: number,
   idPendaftaran: number,
+  payload?: SetujuiPendaftaranPayload,
 ): Promise<PendaftaranAksiApiResponse> {
   const hasil = await request(
     `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/setujui`,
     accessToken,
-    { method: "POST" },
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload ?? {}),
+    },
   );
   return safeJson<PendaftaranAksiApiResponse>(hasil);
 }
@@ -403,6 +409,9 @@ export async function mulaiReviewPendaftaran(
 export interface SetujuiPendaftaranData {
   id_anggota: number;
   no_anggota: string;
+  id_jenis_anggota_diajukan: number;
+  id_jenis_anggota_final: number;
+  alasan_pengecualian?: string;
   status_ratifikasi: string;
   catatan: string;
 }
@@ -414,16 +423,16 @@ export type SetujuiPendaftaranApiResponse =
   | ApiErrorResponse;
 
 /**
- * Menyetujui pendaftaran anggota baru (T-943) dan menetapkan jenis/role keanggotaan.
- * Jika permohonan masih 'Submitted', akan dipindahkan ke 'In_Review' terlebih dahulu.
- * Setelah persetujuan berhasil dan nomor anggota dibuat, jenis keanggotaan diperbarui
- * sesuai pilihan pengurus jika ditentukan.
+ * Menyetujui pendaftaran anggota baru (T-943) dengan menetapkan jenis
+ * keanggotaan final (`id_jenis_anggota_final`) dan alasan pengecualian bila
+ * ditetapkan sebagai Anggota Luar Biasa.
+ * Jika permohonan masih 'Submitted', dipindahkan ke 'In_Review' lebih dulu.
  */
 export async function setujuiPendaftaranAnggota(
   accessToken: string,
   idPendaftaran: number,
   statusSaatIni: string,
-  idJenisAnggotaTerpilih?: number,
+  payload: SetujuiPendaftaranPayload,
 ): Promise<SetujuiPendaftaranApiResponse> {
   // 1. Jika masih Submitted, pindahkan ke In_Review terlebih dahulu
   if (statusSaatIni === "Submitted") {
@@ -433,29 +442,24 @@ export async function setujuiPendaftaranAnggota(
     }
   }
 
-  // 2. Kirim permintaan persetujuan pendaftaran
+  // 2. Kirim permintaan persetujuan pendaftaran beserta jenis anggota final
+  const bodyPayload: SetujuiPendaftaranPayload = {
+    id_jenis_anggota_final: payload.id_jenis_anggota_final,
+    ...(payload.alasan_pengecualian?.trim()
+      ? { alasan_pengecualian: payload.alasan_pengecualian.trim() }
+      : {}),
+  };
+
   const hasil = await request(
     `${API_BASE_URL}/pendaftaran-anggota/${idPendaftaran}/setujui`,
     accessToken,
-    { method: "POST" },
-  );
-  const approveRes = await safeJson<SetujuiPendaftaranApiResponse>(hasil);
-
-  if (!approveRes.success || !approveRes.data) {
-    return approveRes;
-  }
-
-  // 3. Jika pengurus menentukan jenis/role anggota, perbarui keanggotaan
-  if (idJenisAnggotaTerpilih && idJenisAnggotaTerpilih > 0) {
-    const idAnggotaBaru = approveRes.data.id_anggota;
-    await request(`${API_BASE_URL}/anggota/${idAnggotaBaru}`, accessToken, {
-      method: "PATCH",
+    {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id_jenis_anggota: idJenisAnggotaTerpilih }),
-    });
-  }
-
-  return approveRes;
+      body: JSON.stringify(bodyPayload),
+    },
+  );
+  return safeJson<SetujuiPendaftaranApiResponse>(hasil);
 }
 
 /**

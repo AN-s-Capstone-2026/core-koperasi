@@ -102,6 +102,21 @@ const PERMISSION_METADATA: Record<
     modul: "Dokumen",
     desc: "Memvalidasi berkas identitas dan dokumen persyaratan",
   },
+  "simpanan.view": {
+    label: "Lihat Simpanan & Tagihan",
+    modul: "Simpanan",
+    desc: "Melihat konfigurasi, tagihan, matriks arisan, dan riwayat setoran",
+  },
+  "simpanan.record": {
+    label: "Catat Setoran Simpanan",
+    modul: "Simpanan",
+    desc: "Mencatat setoran simpanan anggota dan pelunasan tagihan",
+  },
+  "simpanan.config": {
+    label: "Kelola Pengaturan Simpanan",
+    modul: "Simpanan",
+    desc: "Mengubah konfigurasi nominal, override anggota, dan generate tagihan",
+  },
 };
 
 function formatTanggalIndo(iso?: string | null): string {

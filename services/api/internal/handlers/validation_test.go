@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gofiber/fiber/v3"
@@ -70,6 +71,35 @@ func TestPendaftaranValidStatuses(t *testing.T) {
 	for _, status := range []string{"", "draft", "Pending", "Approved "} {
 		if validPendaftaranStatus(status) {
 			t.Errorf("validPendaftaranStatus(%q) = true", status)
+		}
+	}
+}
+
+func TestApprovePendaftaranRequiresFinalMemberType(t *testing.T) {
+	app := fiber.New()
+	app.Use(func(c fiber.Ctx) error {
+		c.Locals("user_id", 1)
+		return c.Next()
+	})
+	handler := NewPendaftaranHandler(nil, nil, nil)
+	app.Post("/:id/setujui", handler.Approve)
+
+	for _, body := range []string{
+		"",
+		`{}`,
+		`{"id_jenis_anggota":2}`,
+		`{"id_jenis_anggota_final":0}`,
+		`{"id_jenis_anggota_final":-1}`,
+	} {
+		request := httptest.NewRequest("POST", "/1/setujui", strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		response, err := app.Test(request)
+		if err != nil {
+			t.Fatalf("app.Test(%q) error = %v", body, err)
+		}
+		response.Body.Close()
+		if response.StatusCode != fiber.StatusBadRequest {
+			t.Errorf("approval body %q status = %d, want 400", body, response.StatusCode)
 		}
 	}
 }

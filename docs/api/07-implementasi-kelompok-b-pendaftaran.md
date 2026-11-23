@@ -8,10 +8,11 @@ dimaksud tiket pecahan adalah T-941A/B/C (bukan T-914).
 
 ```text
 Profil lengkap + KTP/KK diterima
-  -> user membuat Draft
+  -> user membuat Draft dengan jenis anggota yang diajukan
   -> user mengirim (Submitted)
   -> pengurus mulai review (In_Review)
-  -> pengurus menyetujui (Approved + anggota dibuat)
+  -> pengurus menetapkan jenis anggota final saat menyetujui
+  -> anggota dibuat (Approved)
      atau menolak (Rejected)
 ```
 
@@ -40,15 +41,24 @@ dokumen.
 ## Validasi dan transaksi
 
 - T-937 mensyaratkan profil individu lengkap, setidaknya satu nomor telepon,
-  jenis anggota berstatus aktif, tidak ada pendaftaran aktif lain, serta
-  dokumen KTP dan KK aktif dengan status `Diterima`.
+  jenis anggota yang diajukan berstatus aktif, tidak ada pendaftaran aktif
+  lain, serta dokumen KTP dan KK aktif dengan status `Diterima`. Jenis yang
+  diajukan adalah preferensi pemohon, bukan keputusan final.
 - Nomor pendaftaran menggunakan format `REG-YYYYMMDD-NNNNN`.
 - T-940 menerima status `Draft` atau `Revision` dan memastikan KTP/KK masih
   diterima sebelum mengubah status menjadi `Submitted`.
 - T-941A hanya menerima body `{"status":"In_Review"}` dan transisi
   `Submitted -> In_Review`.
-- T-941B melakukan pembuatan anggota, perubahan pendaftaran menjadi `Approved`,
-  dan pencatatan keputusan `sementara` dalam transaksi PostgreSQL yang sama.
+- T-941B wajib menerima body
+  `{"id_jenis_anggota_final": 2}`. Hanya pengurus dengan permission
+  `pendaftaran.review` yang dapat menetapkan jenis final ini. Backend
+  memvalidasi jenis final masih aktif, lalu dalam satu transaksi membuat
+  anggota dengan jenis final, menghubungkan anggota ke pendaftaran melalui
+  `id_anggota`, mengubah status menjadi `Approved`, dan mencatat keputusan
+  `sementara`. Jenis yang diajukan tetap di
+  `pendaftaran_anggota.id_jenis_anggota`; jenis final dibaca dari
+  `anggota.id_jenis_anggota` melalui `pendaftaran_anggota.id_anggota`.
+  Dengan begitu, tidak perlu kolom atau migrasi database tambahan.
   Baris koperasi dikunci saat membuat nomor anggota berurutan agar dua
   persetujuan bersamaan tidak mendapatkan nomor yang sama. Email hanya dicoba
   jika SMTP dikonfigurasi.
@@ -75,19 +85,33 @@ dokumen.
 - `services/api/internal/routes/routes.go` dan
   `services/api/cmd/api/main.go` — pendaftaran dependency dan route.
 - `openapi.yaml` — spesifikasi endpoint dan response Kelompok B.
-- `scripts/01-init-db.sql` — membatasi hanya satu aplikasi aktif per individu.
+- `scripts/01-init-db.sql` — membatasi hanya satu aplikasi aktif per individu
+  menggunakan struktur pendaftaran yang sudah ada.
 - `scripts/04-pendaftaran-aktif-index.sql` — migrasi constraint database yang
   sudah ada.
 
-## Catatan migrasi penting
+## Pengelola yang mengajukan menjadi anggota
+
+Pengelola yang sudah memiliki akun dan profil tidak perlu mendaftar akun atau
+membuat identitas baru. Ia mengunggah dokumen menggunakan akun yang sama,
+menunggu dokumen diverifikasi, lalu mengikuti alur pendaftaran di atas.
+Pendaftaran merujuk ke `id_individu` yang sama; saat disetujui, backend
+membuat relasi anggota untuk individu tersebut dengan jenis final yang
+ditentukan pengurus. Relasi/status pengelola tidak dihapus atau diubah oleh
+persetujuan anggota. Backend menolak pembuatan jika individu tersebut sudah
+menjadi anggota koperasi.
+
+## Catatan database
 
 Skema awal memiliki `UNIQUE (id_individu)` tanpa melihat status, sehingga
 individu tidak dapat mendaftar ulang setelah aplikasi ditolak. Skema baru
 mengganti batas tersebut dengan unique partial index untuk status aktif:
 `Draft`, `Submitted`, `In_Review`, dan `Revision`.
 
-Container PostgreSQL yang sudah memiliki volume tidak menjalankan ulang script
-init secara otomatis. Terapkan migrasi ke database lokal yang sudah ada dengan:
+Perubahan penetapan jenis final dalam implementasi ini memakai kolom dan relasi
+yang sudah ada. Tidak memerlukan perubahan skema atau migrasi database. Migrasi
+`04-pendaftaran-aktif-index.sql` di bawah adalah migrasi lama yang hanya
+diperlukan jika database masih menggunakan constraint pendaftaran lama:
 
 ```powershell
 docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/04-pendaftaran-aktif-index.sql'
@@ -113,10 +137,15 @@ keduanya. Setelah draft dibuat, dokumen tambahan dapat diunggah dengan
 4. Ambil detail sebagai pemilik, reviewer, dan user lain. Pastikan GET tidak
    mengubah status dan data pribadi sudah dimasking.
 5. Submit draft; pastikan jalur status salah atau dokumen kurang ditolak.
-6. Sebagai reviewer, jalankan `Submitted -> In_Review`, lalu setujui. Periksa
-   satu row anggota, status pendaftaran, dan keputusan `sementara`.
-7. Uji jalur penolakan terpisah, termasuk alasan kosong dan transisi salah.
-8. Uji hapus pendaftaran yang boleh dihapus dan pastikan object dokumen
+6. Sebagai reviewer, jalankan `Submitted -> In_Review`, lalu setujui dengan
+   `{"id_jenis_anggota_final": 2}`. Coba jenis final nonaktif dan pastikan
+   request ditolak tanpa membuat anggota. Periksa jenis yang diajukan dan
+   jenis final, satu row anggota, status pendaftaran, dan keputusan `sementara`.
+7. Ulangi alur dengan profil pengelola non-anggota. Pastikan ID individu tetap
+   sama, relasi pengelola tetap ada, dan anggota dibuat dengan jenis final
+   pilihan pengurus.
+8. Uji jalur penolakan terpisah, termasuk alasan kosong dan transisi salah.
+9. Uji hapus pendaftaran yang boleh dihapus dan pastikan object dokumen
    terkait dibersihkan. Pastikan riwayat hanya menampilkan event ID tersebut.
 
 ## Hasil pemeriksaan

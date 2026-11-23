@@ -91,6 +91,24 @@ func (r *PendaftaranRepository) ActiveJenisExists(ctx context.Context, idJenis i
 	return exists, err
 }
 
+func (r *PendaftaranRepository) LockActiveJenis(ctx context.Context, idJenis int) (string, bool, error) {
+	var name string
+	err := r.db.QueryRow(ctx,
+		`SELECT nama_jenis
+		 FROM jenis_anggota
+		 WHERE id_jenis_anggota = $1 AND status = 'Aktif'
+		 FOR SHARE`,
+		idJenis,
+	).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return name, true, nil
+}
+
 func (r *PendaftaranRepository) HasActiveApplication(ctx context.Context, idIndividu int) (bool, error) {
 	var exists bool
 	err := r.db.QueryRow(ctx,
@@ -153,11 +171,14 @@ func (r *PendaftaranRepository) List(
 		`SELECT p.id_pendaftaran, p.no_pendaftaran,
 		        concat_ws(' ', i.nama_depan, i.nama_belakang),
 		        u.email, p.id_jenis_anggota, j.nama_jenis,
+		        a_final.id_jenis_anggota, jf.nama_jenis,
 		        p.tanggal_submit, p.status
 		 FROM pendaftaran_anggota p
 		 JOIN individu i ON i.id_individu = p.id_individu
 		 JOIN users u ON u.id_individu = p.id_individu
 		 JOIN jenis_anggota j ON j.id_jenis_anggota = p.id_jenis_anggota
+		 LEFT JOIN anggota a_final ON a_final.id_anggota = p.id_anggota
+		 LEFT JOIN jenis_anggota jf ON jf.id_jenis_anggota = a_final.id_jenis_anggota
 		 WHERE ($1::boolean OR u.id_user = $2)
 		   AND ($3::varchar IS NULL OR p.status = $3)
 		 ORDER BY p.created_at DESC, p.id_pendaftaran DESC
@@ -174,7 +195,8 @@ func (r *PendaftaranRepository) List(
 		var item models.PendaftaranListItem
 		if err := rows.Scan(
 			&item.ID, &item.Nomor, &item.NamaPendaftar, &item.Email,
-			&item.IDJenisAnggota, &item.NamaJenis, &item.TanggalSubmit, &item.Status,
+			&item.IDJenisAnggota, &item.NamaJenis, &item.IDJenisFinal, &item.NamaJenisFinal,
+			&item.TanggalSubmit, &item.Status,
 		); err != nil {
 			return nil, 0, err
 		}
@@ -200,6 +222,7 @@ func (r *PendaftaranRepository) FindByID(ctx context.Context, id int) (*models.P
 	err := r.db.QueryRow(ctx,
 		`SELECT p.id_pendaftaran, p.no_pendaftaran, p.status,
 		        p.id_jenis_anggota, j.nama_jenis,
+		        a_final.id_jenis_anggota, jf.nama_jenis,
 		        i.nama_depan, i.nama_belakang, u.email, i.nik,
 		        i.tempat_lahir, i.tanggal_lahir, i.jenis_kelamin,
 		        i.kota, i.kecamatan, i.desa, i.rt_rw,
@@ -209,11 +232,13 @@ func (r *PendaftaranRepository) FindByID(ctx context.Context, id int) (*models.P
 		 JOIN individu i ON i.id_individu = p.id_individu
 		 JOIN users u ON u.id_individu = p.id_individu
 		 JOIN jenis_anggota j ON j.id_jenis_anggota = p.id_jenis_anggota
+		 LEFT JOIN anggota a_final ON a_final.id_anggota = p.id_anggota
+		 LEFT JOIN jenis_anggota jf ON jf.id_jenis_anggota = a_final.id_jenis_anggota
 		 WHERE p.id_pendaftaran = $1`,
 		id,
 	).Scan(
 		&detail.ID, &detail.Nomor, &detail.Status,
-		&detail.IDJenisAnggota, &detail.NamaJenis,
+		&detail.IDJenisAnggota, &detail.NamaJenis, &detail.IDJenisFinal, &detail.NamaJenisFinal,
 		&namaDepan, &namaBelakang, &detail.Email, &detail.NIK,
 		&detail.TempatLahir, &tanggalLahir, &detail.JenisKelamin,
 		&detail.Kota, &detail.Kecamatan, &detail.Desa, &detail.RTRW,
@@ -449,7 +474,7 @@ func (r *PendaftaranRepository) NextMemberNumber(ctx context.Context, idKoperasi
 	return fmt.Sprintf("A-%04d", next), nil
 }
 
-func (r *PendaftaranRepository) CreateMember(ctx context.Context, idKoperasi int, application *LockedApplication, number string) (int, error) {
+func (r *PendaftaranRepository) CreateMember(ctx context.Context, idKoperasi int, application *LockedApplication, memberTypeID int, number string) (int, error) {
 	var id int
 	err := r.db.QueryRow(ctx,
 		`INSERT INTO anggota (
@@ -457,7 +482,7 @@ func (r *PendaftaranRepository) CreateMember(ctx context.Context, idKoperasi int
 			tanggal_masuk, status_keanggotaan
 		) VALUES ($1,$2,$3,$4,CURRENT_DATE,'Aktif')
 		RETURNING id_anggota`,
-		idKoperasi, application.IDIndividu, application.IDJenisAnggota, number,
+		idKoperasi, application.IDIndividu, memberTypeID, number,
 	).Scan(&id)
 	return id, err
 }

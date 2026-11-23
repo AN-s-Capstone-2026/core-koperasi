@@ -146,10 +146,10 @@ func (h *UserHandler) CreateIndividu(c fiber.Ctx) error {
 		Entitas:   "individu",
 		IDEntitas: fmt.Sprintf("%d", ind.ID),
 		DataBaru: map[string]any{
-			"nik":         maskNIK(ind.NIK),
-			"nama_depan":  ind.NamaDepan,
-			"kota":        ind.Kota,
-			"no_telepon":  maskedTelepons,
+			"nik":        maskNIK(ind.NIK),
+			"nama_depan": ind.NamaDepan,
+			"kota":       ind.Kota,
+			"no_telepon": maskedTelepons,
 		},
 		IP:        c.IP(),
 		UserAgent: c.Get("User-Agent"),
@@ -216,9 +216,9 @@ func (h *UserHandler) UpdateIndividu(c fiber.Ctx) error {
 	// Ambil data lama (untuk audit) — dari user ID, cek dulu punya individu
 	var oldIndMasked map[string]any
 	if u, err := h.userRepo.FindByID(c.Context(), userID); err == nil && u.IDIndividu != nil {
-    if old, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu); err == nil {
-        oldIndMasked = maskIndividuForAudit(old)
-    }
+		if old, err := h.userSvc.GetIndividu(c.Context(), *u.IDIndividu); err == nil {
+			oldIndMasked = maskIndividuForAudit(old)
+		}
 	}
 
 	ind, err := h.userSvc.UpdateIndividu(c.Context(), userID, services.UpdateIndividuInput{

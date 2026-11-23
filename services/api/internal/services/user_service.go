@@ -127,6 +127,7 @@ func (s *UserService) CreateIndividuForUser(
 
 	return ind, nil
 }
+
 // UpdateIndividuInput — field yang boleh diubah.
 type UpdateIndividuInput struct {
 	Kota      *string

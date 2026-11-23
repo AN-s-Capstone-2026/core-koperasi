@@ -26,8 +26,10 @@ func Register(
 	pengelolaHandler *handlers.PengelolaHandler,
 	adminUserHandler *handlers.AdminUserHandler,
 	auditLogHandler *handlers.AuditLogHandler,
+	simpananHandler *handlers.SimpananHandler,
 	authSvc *services.AuthService,
 	permSvc *services.PermissionService,
+	simpananSvc *services.SimpananService,
 	rdb *redis.Client,
 ) {
 
@@ -275,6 +277,62 @@ func Register(
 	pendaftaran.Get("/:id/riwayat",
 		middleware.RequirePermission(permSvc, "pendaftaran.review"),
 		pendaftaranHandler.History,
+	)
+
+	// ===== Simpanan & tagihan =====
+	simpanan := app.Group(
+		"/koperasi/:idKoperasi/simpanan",
+		middleware.AuthRequired(authSvc),
+	)
+	simpanan.Get("/konfigurasi",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.Configuration,
+	)
+	simpanan.Put("/konfigurasi",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.config"),
+		simpananHandler.SaveConfiguration,
+	)
+	simpanan.Post("/konfigurasi/pratinjau",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.PreviewConfiguration,
+	)
+	simpanan.Get("/nominal-periode",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.ListOverrides,
+	)
+	simpanan.Put("/nominal-periode/:periode",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.config"),
+		simpananHandler.SavePeriodOverride,
+	)
+	simpanan.Get("/tagihan",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.ListInvoices,
+	)
+	simpanan.Get("/tagihan/ringkasan",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.InvoiceSummary,
+	)
+	simpanan.Get("/tagihan/matriks",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.Matrix,
+	)
+	simpanan.Post("/tagihan/generate",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.config"),
+		simpananHandler.GenerateInvoices,
+	)
+	simpanan.Post("/transaksi",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.record"),
+		simpananHandler.RecordTransaction,
+	)
+	simpanan.Get("/transaksi", simpananHandler.ListTransactions)
+	simpanan.Get("/transaksi/:idTransaksi",
+		middleware.RequireCooperativePermission(simpananSvc, "simpanan.view"),
+		simpananHandler.TransactionDetails,
+	)
+	app.Get(
+		"/koperasi/:idKoperasi/anggota/:idAnggota/simpanan",
+		middleware.AuthRequired(authSvc),
+		simpananHandler.MemberSavings,
 	)
 
 	// ===== Anggota =====

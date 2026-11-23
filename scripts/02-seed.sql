@@ -34,7 +34,7 @@ INSERT INTO jenis_anggota (id_koperasi, nama_jenis, urutan, status) VALUES
     (1, 'Anggota Luar Biasa', 2, 'Aktif'),
     (1, 'Calon Anggota', 3, 'Aktif');
 
--- 5. PERMISSION (16 kode)
+-- 5. PERMISSION
 INSERT INTO permission (kode_permission, modul, aksi, deskripsi) VALUES
     ('user.view.all',          'user',          'view',   'Lihat semua user'),
     ('user.manage',            'user',          'manage', 'Update status user'),
@@ -51,7 +51,10 @@ INSERT INTO permission (kode_permission, modul, aksi, deskripsi) VALUES
     ('hak_akses.view',         'hak_akses',     'view',   'Lihat hak akses'),
     ('hak_akses.manage',       'hak_akses',     'manage', 'Assign/cabut hak akses'),
     ('audit_log.view',         'audit',         'view',   'Lihat audit log'),
-    ('dokumen.verify',         'dokumen',       'verify', 'Verifikasi dokumen');
+    ('dokumen.verify',        'dokumen',       'verify', 'Verifikasi dokumen'),
+    ('simpanan.view',          'simpanan',      'view',   'Lihat konfigurasi dan tagihan simpanan'),
+    ('simpanan.record',        'simpanan',      'record', 'Mencatat transaksi setoran simpanan'),
+    ('simpanan.config',        'simpanan',      'config', 'Mengubah konfigurasi simpanan dan generate tagihan');
 
 -- 6. ROLE (disiapkan untuk multi-role — belum dipakai endpoint)
 INSERT INTO role (nama, scope, id_jabatan) VALUES

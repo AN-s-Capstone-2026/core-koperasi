@@ -62,6 +62,7 @@ func main() {
 	pengelolaRepo := repositories.NewPengelolaRepository(pool)
 	adminUserRepo := repositories.NewAdminUserRepository(pool)
 	auditLogRepo := repositories.NewAuditLogRepository(pool)
+	simpananRepo := repositories.NewSimpananRepository(pool)
 
 	// Service
 	authSvc := services.NewAuthService(userRepo, tokenRepo, rdb, cfg)
@@ -79,6 +80,7 @@ func main() {
 	)
 	anggotaSvc := services.NewAnggotaService(pool, anggotaRepo, objectStorage, keputusanSvc, permSvc, authSvc)
 	pengelolaSvc := services.NewPengelolaService(pool, pengelolaRepo, keputusanSvc, permSvc)
+	simpananSvc := services.NewSimpananService(pool, simpananRepo)
 	pengelolaSvc.SetTokenRevoker(authSvc)
 
 	_ = keputusanSvc
@@ -97,6 +99,7 @@ func main() {
 	hakAksesHandler := handlers.NewHakAksesHandler(hakAksesRepo, jabatanRepo, permSvc, auditSvc)
 	adminUserHandler := handlers.NewAdminUserHandler(adminUserRepo, auditSvc)
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
+	simpananHandler := handlers.NewSimpananHandler(simpananSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -138,8 +141,10 @@ func main() {
 		pengelolaHandler,
 		adminUserHandler,
 		auditLogHandler,
+		simpananHandler,
 		authSvc,
 		permSvc,
+		simpananSvc,
 		rdb,
 	)
 

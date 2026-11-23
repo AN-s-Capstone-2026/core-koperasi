@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { DUMMY_KEANGGOTAAN_KOPERASI } from "@/lib/dummy-koperasi";
+import { useCallback, useEffect, useState } from "react";
 import {
   fetchProfilKoperasi,
   fetchMeAnggota,
@@ -40,12 +39,17 @@ export default function KeanggotaanKoperasiView({
   const [keanggotaan, setKeanggotaan] = useState<MeAnggotaData | null>(null);
   const [jabatanList, setJabatanList] = useState<JabatanAnggotaItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const muatUlang = useCallback(() => {
+    setLoading(true);
+    setReloadKey((k) => k + 1);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadData() {
-      setLoading(true);
       const token =
         typeof window !== "undefined"
           ? localStorage.getItem("access_token")
@@ -60,51 +64,44 @@ export default function KeanggotaanKoperasiView({
 
         if (!isMounted) return;
 
-        if (kopRes.status === "fulfilled" && kopRes.value) {
-          setKoperasi(kopRes.value);
-        }
-        if (anggRes.status === "fulfilled" && anggRes.value) {
-          setKeanggotaan(anggRes.value);
-        }
-        if (jabRes.status === "fulfilled" && jabRes.value) {
-          setJabatanList(jabRes.value);
-        }
+        setKoperasi(
+          kopRes.status === "fulfilled" && kopRes.value ? kopRes.value : null,
+        );
+        setKeanggotaan(
+          anggRes.status === "fulfilled" && anggRes.value
+            ? anggRes.value
+            : null,
+        );
+        setJabatanList(
+          jabRes.status === "fulfilled" && Array.isArray(jabRes.value)
+            ? jabRes.value
+            : [],
+        );
       } catch (err) {
         console.error("Gagal memuat data keanggotaan/koperasi:", err);
+        if (!isMounted) return;
+        setKoperasi(null);
+        setKeanggotaan(null);
+        setJabatanList([]);
       } finally {
         if (isMounted) setLoading(false);
       }
     }
 
-    loadData();
+    void loadData();
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [reloadKey]);
 
-  // Resolusi data koperasi
-  const namaKoperasi =
-    koperasi?.nama_koperasi ??
-    DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi;
-  const noBadanHukum =
-    koperasi?.no_badan_hukum ??
-    DUMMY_KEANGGOTAAN_KOPERASI.koperasi.no_badan_hukum;
-  const nomorIndukKoperasi =
-    koperasi?.nomor_induk_koperasi ??
-    DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nomor_induk_koperasi;
-  const tanggalPendirian = koperasi?.tanggal_pendirian
-    ? formatTanggalIndo(koperasi.tanggal_pendirian)
-    : DUMMY_KEANGGOTAAN_KOPERASI.koperasi.tanggal_pendirian;
-  const bentukKoperasi =
-    koperasi?.bentuk ?? DUMMY_KEANGGOTAAN_KOPERASI.koperasi.bentuk;
-  const jenisKoperasi = koperasi?.jenis ?? "Serba Usaha";
-  const statusKoperasi =
-    koperasi?.status ?? DUMMY_KEANGGOTAAN_KOPERASI.koperasi.status;
-  const noTelponKoperasi =
-    koperasi?.nomor_telpon ?? DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nomor_telpon;
-  const emailKoperasi =
-    koperasi?.email ?? DUMMY_KEANGGOTAAN_KOPERASI.koperasi.email;
+  const namaAnggota =
+    user?.nama ||
+    (user?.individu
+      ? `${user.individu.nama_depan} ${user.individu.nama_belakang || ""}`.trim()
+      : null) ||
+    user?.username ||
+    "Anggota Koperasi";
 
   const alamatKantor = koperasi
     ? [
@@ -114,45 +111,9 @@ export default function KeanggotaanKoperasiView({
         koperasi.kota || "",
       ]
         .filter(Boolean)
-        .join(", ")
-    : DUMMY_KEANGGOTAAN_KOPERASI.koperasi.alamat_lengkap;
+        .join(", ") || "—"
+    : "—";
 
-  // Resolusi data keanggotaan user
-  const namaAnggota =
-    user?.nama ??
-    (user?.individu
-      ? `${user.individu.nama_depan} ${user.individu.nama_belakang || ""}`.trim()
-      : "Anggota Koperasi");
-
-  const noAnggota =
-    keanggotaan?.no_anggota ??
-    (user?.id_user
-      ? `ANG-${user.id_user.toString().padStart(4, "0")}`
-      : DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.no_anggota);
-
-  const statusKeanggotaan =
-    keanggotaan?.status_keanggotaan ??
-    (user?.is_anggota
-      ? "Aktif"
-      : DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.status_keanggotaan);
-
-  const jenisAnggota =
-    keanggotaan?.nama_jenis ??
-    (user?.is_anggota
-      ? "Anggota Penuh (Primer)"
-      : DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.jenis_anggota);
-
-  const tanggalMasuk = keanggotaan?.tanggal_masuk
-    ? formatTanggalIndo(keanggotaan.tanggal_masuk)
-    : DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.tanggal_masuk;
-
-  const unitKerja =
-    keanggotaan?.unit_kerja ??
-    (koperasi?.kota
-      ? `Kantor ${koperasi.kota}`
-      : DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.unit_kerja);
-
-  // Filter susunan pengurus & pengawas dari API jika ada, fallback ke dummy jika belum di-assign di DB
   const apiPengurus = jabatanList.filter(
     (j) => !j.nama_jabatan.toLowerCase().includes("pengawas"),
   );
@@ -160,31 +121,25 @@ export default function KeanggotaanKoperasiView({
     j.nama_jabatan.toLowerCase().includes("pengawas"),
   );
 
-  const listPengurus =
-    apiPengurus.length > 0
-      ? apiPengurus.map((j) => ({
-          nama: j.nama_lengkap,
-          jabatan: j.nama_jabatan,
-          periode: `${formatTanggalIndo(j.periode_mulai)} - ${
-            j.periode_selesai
-              ? formatTanggalIndo(j.periode_selesai)
-              : "Sekarang"
-          }`,
-        }))
-      : DUMMY_KEANGGOTAAN_KOPERASI.pengurus;
+  const listPengurus = apiPengurus.map((j) => ({
+    id: `${j.id_anggota}-${j.id_jabatan}`,
+    nama: j.nama_lengkap,
+    jabatan: j.nama_jabatan,
+    periode: `${formatTanggalIndo(j.periode_mulai)} - ${
+      j.periode_selesai ? formatTanggalIndo(j.periode_selesai) : "Sekarang"
+    }`,
+  }));
 
-  const listPengawas =
-    apiPengawas.length > 0
-      ? apiPengawas.map((j) => ({
-          nama: j.nama_lengkap,
-          jabatan: j.nama_jabatan,
-          periode: `${formatTanggalIndo(j.periode_mulai)} - ${
-            j.periode_selesai
-              ? formatTanggalIndo(j.periode_selesai)
-              : "Sekarang"
-          }`,
-        }))
-      : DUMMY_KEANGGOTAAN_KOPERASI.pengawas;
+  const listPengawas = apiPengawas.map((j) => ({
+    id: `${j.id_anggota}-${j.id_jabatan}`,
+    nama: j.nama_lengkap,
+    jabatan: j.nama_jabatan,
+    periode: `${formatTanggalIndo(j.periode_mulai)} - ${
+      j.periode_selesai ? formatTanggalIndo(j.periode_selesai) : "Sekarang"
+    }`,
+  }));
+
+  const adaDataLengkap = Boolean(koperasi && keanggotaan);
 
   return (
     <div className="space-y-6">
@@ -195,338 +150,414 @@ export default function KeanggotaanKoperasiView({
             Afiliasi Koperasi Terdaftar
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Informasi Keanggotaan & Koperasi
+            Informasi Keanggotaan &amp; Koperasi
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Data keanggotaan Anda dan rincian profil koperasi tempat Anda
             terdaftar.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {koperasi ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {loading ? (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-700">
+              <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-600 border-t-transparent" />
+              <span className="font-medium">Memuat Data...</span>
+            </div>
+          ) : adaDataLengkap ? (
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-800">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-medium">
-                Data Koperasi Resmi Terverifikasi
-              </span>
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="font-medium">Data Resmi Terverifikasi</span>
             </div>
           ) : (
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] text-amber-800">
               <span>ℹ</span>
-              <span className="font-medium">
-                {loading
-                  ? "Memuat Data Koperasi..."
-                  : "Data Simulasi (Dummy Data)"}
-              </span>
+              <span className="font-medium">Sebagian Data Tidak Ditemukan</span>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={muatUlang}
+            disabled={loading}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition"
+          >
+            ↻ Muat Ulang
+          </button>
         </div>
       </div>
 
-      {/* 1. KTA DIGITAL (Kartu Tanda Anggota) */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 p-6 sm:p-8 text-white shadow-md border border-slate-700/60">
-        <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute -left-12 -bottom-12 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+      {loading ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center shadow-xs">
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-slate-900 border-t-transparent mx-auto" />
+          <p className="mt-3 text-xs text-slate-500">
+            Memuat data keanggotaan dan profil koperasi...
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* 1. KTA DIGITAL (Kartu Tanda Anggota) */}
+          {keanggotaan ? (
+            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 p-6 sm:p-8 text-white shadow-md border border-slate-700/60">
+              <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+              <div className="absolute -left-12 -bottom-12 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 space-y-6">
-          {/* Top Bar KTA */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-700/60">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-white text-slate-900 flex items-center justify-center font-bold text-sm shadow-xs">
-                KP
+              <div className="relative z-10 space-y-6">
+                {/* Top Bar KTA */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-700/60">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-white text-slate-900 flex items-center justify-center font-bold text-sm shadow-xs">
+                      KP
+                    </div>
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
+                        Kartu Tanda Anggota (KTA) Digital
+                      </p>
+                      <h3 className="text-sm sm:text-base font-semibold tracking-tight text-white">
+                        {koperasi?.nama_koperasi ?? "Profil Koperasi Belum Tersedia"}
+                      </h3>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-300">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                      Status: {keanggotaan.status_keanggotaan}
+                    </span>
+                    {keanggotaan.status_ratifikasi && (
+                      <span className="rounded-full bg-slate-700/80 px-2.5 py-1 text-[11px] font-medium text-slate-300 border border-slate-600/60">
+                        Ratifikasi: {keanggotaan.status_ratifikasi}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Body KTA: Nomor Anggota & Nama */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+                      Nomor Anggota
+                    </p>
+                    <p className="text-lg sm:text-xl font-mono font-bold tracking-widest text-slate-100 mt-0.5">
+                      {keanggotaan.no_anggota}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+                      Nama Pemegang Kartu
+                    </p>
+                    <p className="text-base sm:text-lg font-semibold text-slate-100 mt-0.5">
+                      {namaAnggota}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Footer KTA */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-700/60 text-xs">
+                  <div>
+                    <p className="text-[10px] text-slate-400 font-medium">
+                      Jenis Keanggotaan
+                    </p>
+                    <p className="font-medium text-slate-200 mt-0.5">
+                      {keanggotaan.nama_jenis}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-slate-400 font-medium">
+                      Tanggal Bergabung
+                    </p>
+                    <p className="font-medium text-slate-200 mt-0.5">
+                      {formatTanggalIndo(keanggotaan.tanggal_masuk)}
+                    </p>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1">
+                    <p className="text-[10px] text-slate-400 font-medium">
+                      Unit Kerja
+                    </p>
+                    <p className="font-medium text-slate-200 mt-0.5">
+                      {keanggotaan.unit_kerja || "—"}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
-                  Kartu Tanda Anggota (KTA) Digital
-                </p>
-                <h3 className="text-sm sm:text-base font-semibold tracking-tight text-white">
-                  {namaKoperasi}
-                </h3>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                Status: {statusKeanggotaan}
-              </span>
-              {keanggotaan?.status_ratifikasi && (
-                <span className="rounded-full bg-slate-700/80 px-2.5 py-1 text-[11px] font-medium text-slate-300 border border-slate-600/60">
-                  Ratifikasi: {keanggotaan.status_ratifikasi}
+            </section>
+          ) : (
+            <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-6 shadow-xs space-y-2">
+              <h3 className="text-sm font-semibold text-amber-950">
+                Data Keanggotaan Tidak Ditemukan
+              </h3>
+              <p className="text-xs text-amber-900/90 leading-relaxed">
+                Informasi kartu anggota dan status keanggotaan Anda belum
+                ditemukan dari server. Pastikan akun Anda sudah disahkan menjadi
+                anggota atau coba muat ulang halaman ini.
+              </p>
+            </section>
+          )}
+
+          {/* 2. RINGKASAN METRIK KOPERASI & PROFIL KOPERASI */}
+          {koperasi ? (
+            <>
+              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
+                  <p className="text-xs font-medium text-slate-500">
+                    Status Keanggotaan
+                  </p>
+                  <p className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        keanggotaan?.status_keanggotaan === "Aktif"
+                          ? "bg-emerald-500"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                    {keanggotaan?.status_keanggotaan ?? "Tidak Ditemukan"}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {keanggotaan?.status_ratifikasi
+                      ? `Status ratifikasi: ${keanggotaan.status_ratifikasi}`
+                      : keanggotaan
+                        ? "Terdaftar di buku anggota"
+                        : "Data keanggotaan belum tersedia"}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
+                  <p className="text-xs font-medium text-slate-500">
+                    Bentuk &amp; Jenis Koperasi
+                  </p>
+                  <p className="text-base font-semibold text-slate-900">
+                    {koperasi.bentuk} ({koperasi.jenis})
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Klasifikasi badan hukum
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
+                  <p className="text-xs font-medium text-slate-500">
+                    Nomor Induk Koperasi
+                  </p>
+                  <p
+                    className="text-base font-semibold text-slate-900 font-mono truncate"
+                    title={koperasi.nomor_induk_koperasi}
+                  >
+                    {koperasi.nomor_induk_koperasi || "—"}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Tercatat di Kemenkop UKM
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
+                  <p className="text-xs font-medium text-slate-500">
+                    Status Operasional
+                  </p>
+                  <p className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        koperasi.status === "Aktif"
+                          ? "bg-emerald-500"
+                          : "bg-amber-500"
+                      }`}
+                    />
+                    {koperasi.status}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Status operasional koperasi
+                  </p>
+                </div>
+              </section>
+            </>
+          ) : (
+            <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-6 shadow-xs space-y-2">
+              <h3 className="text-sm font-semibold text-amber-950">
+                Profil Koperasi Tidak Ditemukan
+              </h3>
+              <p className="text-xs text-amber-900/90 leading-relaxed">
+                Data identitas, legalitas, dan kontak resmi koperasi belum
+                tersedia atau gagal diambil dari server.
+              </p>
+            </section>
+          )}
+
+          {/* 3. SUSUNAN PENGURUS & PENGAWAS (2 Kolom) */}
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Dewan Pengurus */}
+            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+              <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Dewan Pengurus Koperasi
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pengelola operasional dan manajemen koperasi
+                  </p>
+                </div>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
+                  {listPengurus.length} Jabatan Aktif
                 </span>
+              </div>
+
+              {listPengurus.length > 0 ? (
+                <div className="space-y-3">
+                  {listPengurus.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between p-3 rounded-lg bg-slate-50/70 border border-slate-200/80"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-semibold text-xs shrink-0">
+                          {p.nama
+                            .replace(
+                              /^Drs\.\s*|H\.\s*|Ir\.\s*|Prof\.\s*|Dr\.\s*/g,
+                              "",
+                            )
+                            .split(" ")
+                            .map((n) => n[0])
+                            .slice(0, 2)
+                            .join("")}
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {p.nama}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {p.jabatan}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        {p.periode}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-5 text-center text-xs text-slate-500">
+                  Data pengurus koperasi yang berstatus aktif tidak ditemukan.
+                </div>
               )}
             </div>
-          </div>
 
-          {/* Body KTA: Nomor Anggota & Nama */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
-                Nomor Anggota
-              </p>
-              <p className="text-lg sm:text-xl font-mono font-bold tracking-widest text-slate-100 mt-0.5">
-                {noAnggota}
-              </p>
-            </div>
-            <div>
-              <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
-                Nama Pemegang Kartu
-              </p>
-              <p className="text-base sm:text-lg font-semibold text-slate-100 mt-0.5">
-                {namaAnggota}
-              </p>
-            </div>
-          </div>
-
-          {/* Footer KTA */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-700/60 text-xs">
-            <div>
-              <p className="text-[10px] text-slate-400 font-medium">
-                Jenis Keanggotaan
-              </p>
-              <p className="font-medium text-slate-200 mt-0.5">
-                {jenisAnggota}
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-400 font-medium">
-                Tanggal Bergabung
-              </p>
-              <p className="font-medium text-slate-200 mt-0.5">
-                {tanggalMasuk}
-              </p>
-            </div>
-            <div className="col-span-2 sm:col-span-1">
-              <p className="text-[10px] text-slate-400 font-medium">
-                Unit Kerja
-              </p>
-              <p className="font-medium text-slate-200 mt-0.5">{unitKerja}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. RINGKASAN METRIK KOPERASI (4 Kolom) */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
-          <p className="text-xs font-medium text-slate-500">
-            Status Keanggotaan
-          </p>
-          <p className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {statusKeanggotaan}
-          </p>
-          <p className="text-[11px] text-slate-400">
-            {keanggotaan?.status_ratifikasi
-              ? `Status ratifikasi: ${keanggotaan.status_ratifikasi}`
-              : "Terdaftar di buku anggota"}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
-          <p className="text-xs font-medium text-slate-500">
-            Bentuk & Jenis Koperasi
-          </p>
-          <p className="text-base font-semibold text-slate-900">
-            {bentukKoperasi} ({jenisKoperasi})
-          </p>
-          <p className="text-[11px] text-slate-400">Klasifikasi badan hukum</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
-          <p className="text-xs font-medium text-slate-500">
-            Nomor Induk Koperasi
-          </p>
-          <p
-            className="text-base font-semibold text-slate-900 font-mono truncate"
-            title={nomorIndukKoperasi}
-          >
-            {nomorIndukKoperasi}
-          </p>
-          <p className="text-[11px] text-slate-400">Tercatat di Kemenkop UKM</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
-          <p className="text-xs font-medium text-slate-500">
-            Status Operasional
-          </p>
-          <p className="text-base font-semibold text-slate-900 flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {statusKoperasi}
-          </p>
-          <p className="text-[11px] text-slate-400">
-            Koperasi beroperasi resmi
-          </p>
-        </div>
-      </section>
-
-      {/* 3. SUSUNAN PENGURUS & PENGAWAS (2 Kolom) */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Dewan Pengurus */}
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-          <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                Dewan Pengurus Koperasi
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Pengelola operasional dan manajemen koperasi
-              </p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
-              {apiPengurus.length > 0 ? "Data Resmi Aktif" : "Periode Berjalan"}
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {listPengurus.map((p, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between p-3 rounded-lg bg-slate-50/70 border border-slate-200/80"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-semibold text-xs shrink-0">
-                    {p.nama
-                      .replace(
-                        /^Drs\.\s*|H\.\s*|Ir\.\s*|Prof\.\s*|Dr\.\s*/g,
-                        "",
-                      )
-                      .split(" ")
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join("")}
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900">
-                      {p.nama}
-                    </p>
-                    <p className="text-[11px] text-slate-500">{p.jabatan}</p>
-                  </div>
+            {/* Dewan Pengawas */}
+            <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+              <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Dewan Pengawas Koperasi
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pengawas tata kelola dan kepatuhan organisasi
+                  </p>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">
-                  {p.periode}
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
+                  {listPengawas.length} Jabatan Aktif
                 </span>
               </div>
-            ))}
-          </div>
-        </div>
 
-        {/* Dewan Pengawas */}
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-          <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                Dewan Pengawas Koperasi
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Pengawas tata kelola dan kepatuhan organisasi
-              </p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-600">
-              {apiPengawas.length > 0 ? "Data Resmi Aktif" : "Periode Berjalan"}
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {listPengawas.map((p, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between p-3 rounded-lg bg-slate-50/70 border border-slate-200/80"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-slate-800 text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
-                    {p.nama
-                      .replace(
-                        /^Drs\.\s*|H\.\s*|Ir\.\s*|Prof\.\s*|Dr\.\s*/g,
-                        "",
-                      )
-                      .split(" ")
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join("")}
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900">
-                      {p.nama}
-                    </p>
-                    <p className="text-[11px] text-slate-500">{p.jabatan}</p>
-                  </div>
+              {listPengawas.length > 0 ? (
+                <div className="space-y-3">
+                  {listPengawas.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex items-center justify-between p-3 rounded-lg bg-slate-50/70 border border-slate-200/80"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-full bg-slate-800 text-slate-200 flex items-center justify-center font-semibold text-xs shrink-0">
+                          {p.nama
+                            .replace(
+                              /^Drs\.\s*|H\.\s*|Ir\.\s*|Prof\.\s*|Dr\.\s*/g,
+                              "",
+                            )
+                            .split(" ")
+                            .map((n) => n[0])
+                            .slice(0, 2)
+                            .join("")}
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {p.nama}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {p.jabatan}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        {p.periode}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <span className="text-[10px] font-mono text-slate-400">
-                  {p.periode}
-                </span>
+              ) : (
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 p-5 text-center text-xs text-slate-500">
+                  Data pengawas koperasi yang berstatus aktif tidak ditemukan.
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 4. INFORMASI LEGALITAS & KONTAK RESMI */}
+          {koperasi ? (
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+              <div className="border-b border-slate-100 pb-3">
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Informasi Legalitas &amp; Kontak Resmi Koperasi
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Data registrasi kementerian dan alamat kantor pusat
+                </p>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      {/* 4. INFORMASI LEGALITAS & KONTAK RESMI */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-        <div className="border-b border-slate-100 pb-3">
-          <h3 className="text-sm font-semibold text-slate-900">
-            Informasi Legalitas & Kontak Resmi Koperasi
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Data registrasi kementerian dan alamat kantor pusat
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
-            <p className="text-[11px] font-medium text-slate-500">
-              Nomor Badan Hukum
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
-              {noBadanHukum}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
-            <p className="text-[11px] font-medium text-slate-500">
-              Nomor Induk Koperasi (NIK)
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
-              {nomorIndukKoperasi}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
-            <p className="text-[11px] font-medium text-slate-500">
-              Nomor Pokok Wajib Pajak (NPWP)
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
-              {DUMMY_KEANGGOTAAN_KOPERASI.koperasi.npwp}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
-            <p className="text-[11px] font-medium text-slate-500">
-              Tanggal Pendirian
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5">
-              {tanggalPendirian}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 sm:col-span-2">
-            <p className="text-[11px] font-medium text-slate-500">
-              Alamat Kantor Pusat
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5">
-              {alamatKantor}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
-            <p className="text-[11px] font-medium text-slate-500">
-              Telepon Resmi
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
-              {noTelponKoperasi}
-            </p>
-          </div>
-          <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 sm:col-span-2">
-            <p className="text-[11px] font-medium text-slate-500">
-              Email Sekretariat
-            </p>
-            <p className="text-xs font-semibold text-slate-900 mt-0.5">
-              {emailKoperasi}
-            </p>
-          </div>
-        </div>
-      </section>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Nomor Badan Hukum
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
+                    {koperasi.no_badan_hukum || "—"}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Nomor Induk Koperasi (NIK)
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
+                    {koperasi.nomor_induk_koperasi || "—"}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Tanggal Pendirian
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 mt-0.5">
+                    {formatTanggalIndo(koperasi.tanggal_pendirian)}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 sm:col-span-2">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Alamat Kantor Pusat
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 mt-0.5">
+                    {alamatKantor}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Telepon Resmi
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 mt-0.5 font-mono">
+                    {koperasi.nomor_telpon || "—"}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-lg bg-slate-50/70 border border-slate-200/80 sm:col-span-2 lg:col-span-3">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Email Sekretariat
+                  </p>
+                  <p className="text-xs font-semibold text-slate-900 mt-0.5">
+                    {koperasi.email || "—"}
+                  </p>
+                </div>
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

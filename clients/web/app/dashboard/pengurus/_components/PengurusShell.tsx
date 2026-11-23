@@ -174,9 +174,10 @@ export default function PengurusShell({
           <button
             type="button"
             onClick={session.handleLogout}
-            className="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+            disabled={session.isLoggingOut}
+            className="w-full inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 transition cursor-pointer"
           >
-            Logout
+            {session.isLoggingOut ? "Mengeluarkan Akun..." : "Logout"}
           </button>
         </div>
       </aside>

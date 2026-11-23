@@ -129,6 +129,7 @@ function SeksiKeanggotaan({
   idKoperasi,
   opsiJenis,
   opsiPeran,
+  canManage,
   onSaved,
   onDetailBerubah,
 }: {
@@ -136,11 +137,12 @@ function SeksiKeanggotaan({
   idKoperasi: number;
   opsiJenis: OpsiJenisAnggota[];
   opsiPeran: OpsiPeran[];
+  canManage: boolean;
   onSaved: (terbaru: AnggotaDetail) => void;
   /** Perubahan peran tidak lewat tombol Simpan seksi ini. */
   onDetailBerubah: (terbaru: AnggotaDetail) => void;
 }) {
-  const bolehUbah = detail.dapat_mengubah !== false;
+  const bolehUbah = canManage && detail.dapat_mengubah !== false;
   const tanggalMasukInput = toDateInput(detail.tanggal_masuk);
 
   const [idJenis, setIdJenis] = useState(String(detail.id_jenis_anggota));
@@ -627,6 +629,7 @@ function SeksiJabatan({
   detail,
   idKoperasi,
   opsiJabatan,
+  bolehAssign,
   bolehCopot,
   onSaved,
   onHistoryDirty,
@@ -634,11 +637,12 @@ function SeksiJabatan({
   detail: AnggotaDetail;
   idKoperasi: number;
   opsiJabatan: OpsiJabatan[];
+  bolehAssign: boolean;
   bolehCopot: boolean;
   onSaved: (terbaru: AnggotaDetail) => void;
   onHistoryDirty?: () => void;
 }) {
-  const bolehUbah = detail.dapat_mengubah !== false;
+  const bolehUbah = bolehAssign && detail.dapat_mengubah !== false;
 
   const [dialog, setDialog] = useState<"tambah" | "ubah" | null>(null);
   const [form, setForm] = useState<FormJabatan>(FORM_JABATAN_KOSONG);
@@ -1337,6 +1341,12 @@ export function DetailAnggotaWorkspace({
   const idAnggota = Number(Array.isArray(idParam) ? idParam[0] : idParam);
 
   const hasPermsList = Array.isArray(permissions);
+  const bolehKelolaAnggota =
+    !hasPermsList || permissions.includes("anggota.manage");
+  const bolehKelolaPengelola =
+    !hasPermsList || permissions.includes("pengelola.manage");
+  const bolehAssignJabatan =
+    !hasPermsList || permissions.includes("jabatan_anggota.assign");
   const bolehCopotJabatan =
     !hasPermsList || permissions.includes("jabatan_anggota.assign");
   const bolehKeluarkanAnggota =
@@ -1565,6 +1575,7 @@ export function DetailAnggotaWorkspace({
             idKoperasi={idKoperasi}
             opsiJenis={opsiJenis}
             opsiPeran={opsiPeran}
+            canManage={bolehKelolaAnggota}
             onSaved={(terbaru) => {
               setDetail(terbaru);
               muatUlangRiwayat();
@@ -1580,7 +1591,7 @@ export function DetailAnggotaWorkspace({
             nama={[detail.individu.nama_depan, detail.individu.nama_belakang]
               .filter(Boolean)
               .join(" ")}
-            bolehUbah={detail.dapat_mengubah !== false}
+            bolehUbah={bolehKelolaPengelola && detail.dapat_mengubah !== false}
           />
 
           {/* Seksi 3 — Data Pribadi */}
@@ -1595,6 +1606,7 @@ export function DetailAnggotaWorkspace({
             detail={detail}
             idKoperasi={idKoperasi}
             opsiJabatan={opsiJabatan}
+            bolehAssign={bolehAssignJabatan}
             bolehCopot={bolehCopotJabatan}
             onSaved={setDetail}
             onHistoryDirty={muatUlangRiwayat}

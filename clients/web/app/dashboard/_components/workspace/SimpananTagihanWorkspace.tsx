@@ -8,6 +8,7 @@ import type { JenisTagihan, TagihanSimpanan } from "@/types/simpanan";
 import { AlertBox } from "../../pengurus/_components/PengurusStates";
 import BukuArisanMatrix from "../../pengurus/simpanan/_components/BukuArisanMatrix";
 import DetailTagihanDialog from "../../pengurus/simpanan/_components/DetailTagihanDialog";
+import GenerateTagihanDialog from "../../pengurus/simpanan/_components/GenerateTagihanDialog";
 import RingkasanTagihan from "../../pengurus/simpanan/_components/RingkasanTagihan";
 import TagihanTable, {
   FILTER_TAGIHAN_KOSONG,
@@ -19,6 +20,21 @@ import { useTagihan } from "../../pengurus/simpanan/_hooks/useTagihan";
 const JEDA_CARI_MS = 300;
 const BATAS_DAFTAR = 20;
 const BATAS_MATRIKS = 15;
+
+const bulanSekarangFallback = (): string => {
+  try {
+    const bagian = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    const y = bagian.find((p) => p.type === "year")?.value ?? "2026";
+    const m = bagian.find((p) => p.type === "month")?.value ?? "01";
+    return `${y}-${m}`;
+  } catch {
+    return new Date().toISOString().slice(0, 7);
+  }
+};
 
 export interface SimpananWorkspaceProps {
   idKoperasi: number | null;
@@ -59,6 +75,7 @@ export function SimpananTagihanWorkspace({
 
   const [tagihanTerpilih, setTagihanTerpilih] =
     useState<TagihanSimpanan | null>(null);
+  const [dialogGenerate, setDialogGenerate] = useState(false);
   const pemicuDialogRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -136,9 +153,34 @@ export function SimpananTagihanWorkspace({
   const memuatRingkasan = data.loading || konfig.loading;
   const pengaturanHref = canConfig ? `${normBase}/pengaturan` : null;
   const transaksiBaseHref = `${normBase}/transaksi`;
+  const bulanBerjalan =
+    data.ringkasan?.periode_berjalan ?? bulanSekarangFallback();
 
   return (
     <div className="space-y-6">
+      {canConfig && idKoperasi !== null && (
+        <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-xs font-semibold text-slate-900">
+              Penerbitan Tagihan Periode
+            </h2>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Terbitkan tagihan pokok dan wajib secara manual hingga bulan
+              berjalan bila ada anggota atau periode baru yang belum dibuatkan
+              tagihan.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDialogGenerate(true)}
+            disabled={nominalBelumDiatur}
+            className="shrink-0 self-start rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 sm:self-auto"
+          >
+            Generate Tagihan
+          </button>
+        </section>
+      )}
+
       <RingkasanTagihan
         ringkasan={data.ringkasan}
         loading={memuatRingkasan}
@@ -212,6 +254,18 @@ export function SimpananTagihanWorkspace({
           onTutup={() => {
             setTagihanTerpilih(null);
             queueMicrotask(() => pemicuDialogRef.current?.focus());
+          }}
+        />
+      )}
+
+      {dialogGenerate && canConfig && idKoperasi !== null && (
+        <GenerateTagihanDialog
+          idKoperasi={idKoperasi}
+          bulanBerjalan={bulanBerjalan}
+          nominalBelumDiatur={nominalBelumDiatur}
+          onTutup={() => setDialogGenerate(false)}
+          onSukses={() => {
+            data.reload();
           }}
         />
       )}

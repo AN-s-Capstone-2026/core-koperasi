@@ -12,6 +12,7 @@ import type {
   MeAnggotaData,
   JabatanAnggotaItem,
 } from "@/types/koperasi";
+import PengunduranDiriSection from "./PengunduranDiriSection";
 
 interface KeanggotaanKoperasiViewProps {
   user: MeResponseData | null;
@@ -558,6 +559,37 @@ export default function KeanggotaanKoperasiView({
           ) : null}
         </>
       )}
+
+      {/* 5. PENGUNDURAN DIRI / KELUAR DARI KOPERASI */}
+      <PengunduranDiriSection
+        idUser={user?.id_user ?? null}
+        idKoperasi={koperasi?.id_koperasi ?? user?.id_koperasi ?? 1}
+        idAnggota={keanggotaan?.id_anggota ?? user?.id_anggota ?? 1}
+        noAnggota={
+          keanggotaan?.no_anggota ??
+          (user?.id_user
+            ? `ANG-${user.id_user.toString().padStart(4, "0")}`
+            : "ANG-0001")
+        }
+        namaAnggota={namaAnggota}
+        nikMasked={user?.individu?.nik ?? null}
+        jenisAnggota={
+          keanggotaan?.nama_jenis ??
+          (user?.is_anggota ? "Anggota Penuh" : "—")
+        }
+        unitKerja={
+          keanggotaan?.unit_kerja ??
+          (koperasi?.kota ? `Kantor ${koperasi.kota}` : "—")
+        }
+        tanggalMasuk={formatTanggalIndo(keanggotaan?.tanggal_masuk)}
+        statusKeanggotaan={
+          keanggotaan?.status_keanggotaan ??
+          (user?.is_anggota ? "Aktif" : "Tidak Aktif")
+        }
+        jabatanAktif={(user?.jabatan ?? [])
+          .filter((j) => !j.status || j.status === "Aktif")
+          .map((j) => j.nama_jabatan)}
+      />
     </div>
   );
 }

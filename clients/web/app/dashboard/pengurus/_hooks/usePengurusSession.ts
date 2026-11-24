@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { fetchCurrentUser } from "@/lib/auth";
+import { fetchCurrentUser, logoutUser } from "@/lib/auth";
 import { fetchMeAnggota, fetchProfilKoperasi } from "@/lib/koperasi";
 import {
   adalahAkunAnggota,
@@ -46,7 +46,8 @@ export interface PengurusSession {
   /** Ganti konteks koperasi; memuat ulang halaman agar state bersih. */
   pilihKoperasi: (idKoperasi: number) => void;
   loading: boolean;
-  handleLogout: () => void;
+  isLoggingOut: boolean;
+  handleLogout: () => Promise<void>;
 }
 
 /** Entri yang layak dijadikan konteks: status `Aktif` dan punya `id_koperasi`. */
@@ -86,12 +87,18 @@ export function usePengurusSession(): PengurusSession {
   const [semuaPengurus, setSemuaPengurus] = useState<PengurusRingkas[]>([]);
   const [idTerpilih, setIdTerpilih] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    const token = localStorage.getItem("access_token");
+    if (token) {
+      await logoutUser(token);
+    }
     localStorage.removeItem("access_token");
     localStorage.removeItem("refresh_token");
     localStorage.removeItem(KOPERASI_KEY);
-    router.push("/login");
+    router.replace("/login");
   };
 
   const pilihKoperasi = (idKoperasi: number) => {
@@ -202,6 +209,7 @@ export function usePengurusSession(): PengurusSession {
     semuaPengurus,
     pilihKoperasi,
     loading,
+    isLoggingOut,
     handleLogout,
   };
 }

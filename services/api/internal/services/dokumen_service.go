@@ -299,7 +299,7 @@ func validDokumenJenis(value string) bool {
 }
 
 func validDokumenTujuan(value string) bool {
-	return value == "pendaftaran" || value == "akses_layanan" || value == "profil"
+	return value == "pendaftaran" || value == "akses_layanan" || value == "profil" || value == "pengunduran_diri"
 }
 
 func validDokumenMIME(value string) bool {

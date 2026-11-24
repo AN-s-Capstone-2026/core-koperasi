@@ -24,6 +24,7 @@ func Register(
 	pendaftaranHandler *handlers.PendaftaranHandler,
 	anggotaHandler *handlers.AnggotaHandler,
 	pengelolaHandler *handlers.PengelolaHandler,
+	pengunduranDiriHandler *handlers.PengunduranDiriHandler,
 	adminUserHandler *handlers.AdminUserHandler,
 	auditLogHandler *handlers.AuditLogHandler,
 	authSvc *services.AuthService,
@@ -134,6 +135,9 @@ func Register(
 		userHandler.UpdateIndividu,
 	)
 	me.Get("/anggota", anggotaHandler.Me)
+	me.Get("/pengunduran-diri", pengunduranDiriHandler.MeContext)
+	me.Post("/pengunduran-diri", pengunduranDiriHandler.MeSubmit)
+	me.Post("/pengunduran-diri/:id/batal", pengunduranDiriHandler.MeCancel)
 	me.Post("/change-password",
 		userHandler.ChangePassword,
 	)
@@ -298,6 +302,42 @@ func Register(
 	anggota.Delete("/:id",
 		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
 		anggotaHandler.Remove,
+	)
+
+	// ===== Pengunduran Diri Anggota (Flow 26) =====
+	pengunduranDiri := app.Group("/pengunduran-diri", middleware.AuthRequired(authSvc))
+	pengunduranDiri.Get("/",
+		middleware.RequireAnyPermission(permSvc, "anggota.view.all", "anggota.keluarkan"),
+		pengunduranDiriHandler.List,
+	)
+	pengunduranDiri.Post("/:id/tinjau",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		pengunduranDiriHandler.Review,
+	)
+	pengunduranDiri.Post("/:id/kewajiban",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		pengunduranDiriHandler.NotifyObligation,
+	)
+	pengunduranDiri.Post("/:id/lunasi-kewajiban",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		pengunduranDiriHandler.SettleObligation,
+	)
+	pengunduranDiri.Post("/:id/akhiri-jabatan",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		middleware.RequirePermission(permSvc, "jabatan_anggota.assign"),
+		pengunduranDiriHandler.EndPositions,
+	)
+	pengunduranDiri.Post("/:id/berita-acara",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		pengunduranDiriHandler.CreateSettlement,
+	)
+	pengunduranDiri.Post("/:id/setujui",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		pengunduranDiriHandler.Approve,
+	)
+	pengunduranDiri.Post("/:id/tolak",
+		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
+		pengunduranDiriHandler.Reject,
 	)
 
 	// ===== Pengelola =====

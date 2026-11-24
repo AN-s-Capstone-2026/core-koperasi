@@ -60,6 +60,7 @@ func main() {
 	pendaftaranRepo := repositories.NewPendaftaranRepository(pool)
 	anggotaRepo := repositories.NewAnggotaRepository(pool)
 	pengelolaRepo := repositories.NewPengelolaRepository(pool)
+	pengunduranDiriRepo := repositories.NewPengunduranDiriRepository(pool)
 	adminUserRepo := repositories.NewAdminUserRepository(pool)
 	auditLogRepo := repositories.NewAuditLogRepository(pool)
 
@@ -80,6 +81,7 @@ func main() {
 	anggotaSvc := services.NewAnggotaService(pool, anggotaRepo, objectStorage, keputusanSvc, permSvc, authSvc)
 	pengelolaSvc := services.NewPengelolaService(pool, pengelolaRepo, keputusanSvc, permSvc)
 	pengelolaSvc.SetTokenRevoker(authSvc)
+	pengunduranDiriSvc := services.NewPengunduranDiriService(pool, pengunduranDiriRepo, keputusanSvc, permSvc, authSvc)
 
 	_ = keputusanSvc
 
@@ -88,6 +90,7 @@ func main() {
 	pendaftaranHandler := handlers.NewPendaftaranHandler(pendaftaranSvc, permSvc, auditSvc)
 	anggotaHandler := handlers.NewAnggotaHandler(anggotaSvc, permSvc, auditSvc)
 	pengelolaHandler := handlers.NewPengelolaHandler(pengelolaSvc, auditSvc)
+	pengunduranDiriHandler := handlers.NewPengunduranDiriHandler(pengunduranDiriSvc, auditSvc)
 	authHandler := handlers.NewAuthHandler(authSvc, userSvc, auditSvc)
 	userHandler := handlers.NewUserHandler(userRepo, userSvc, authSvc, auditSvc)
 	koperasiHandler := handlers.NewKoperasiHandler(koperasiRepo, auditSvc)
@@ -136,6 +139,7 @@ func main() {
 		pendaftaranHandler,
 		anggotaHandler,
 		pengelolaHandler,
+		pengunduranDiriHandler,
 		adminUserHandler,
 		auditLogHandler,
 		authSvc,

@@ -30,3 +30,25 @@ func RequirePermission(permSvc *services.PermissionService, kodePermission strin
 		return c.Next()
 	}
 }
+
+// RequireAnyPermission — middleware cek apakah user memiliki minimal satu dari daftar permission.
+func RequireAnyPermission(permSvc *services.PermissionService, kodePermissions ...string) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		userID, ok := c.Locals("user_id").(int)
+		if !ok || userID == 0 {
+			return response.Fail(c, 401, "UNAUTHORIZED", "user tidak terautentikasi")
+		}
+
+		for _, kode := range kodePermissions {
+			has, err := permSvc.UserHasPermission(c.Context(), userID, kode)
+			if err != nil {
+				return response.Fail(c, 500, "INTERNAL_ERROR", "gagal cek permission")
+			}
+			if has {
+				return c.Next()
+			}
+		}
+
+		return response.Fail(c, 403, "FORBIDDEN", "anda tidak memiliki izin yang dibutuhkan")
+	}
+}

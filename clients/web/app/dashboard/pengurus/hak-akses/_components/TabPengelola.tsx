@@ -276,6 +276,7 @@ export function TabPengelola({
           busyCode={busyCode}
           canManage={canManage}
           readOnlyNotice="Anda memerlukan permission hak_akses.manage untuk menambah atau mencabut hak akses pengelola."
+          catatanSimpananNonJabatan
           onToggle={handleToggle}
         />
       ) : null}

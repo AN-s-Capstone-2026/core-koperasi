@@ -14,6 +14,7 @@ export interface TugasAnggotaModule {
     | "simpanan"
     | "organisasi"
     | "hak-akses"
+    | "pengguna"
     | "audit-log"
     | "koperasi";
   label: string;
@@ -95,6 +96,16 @@ export const TUGAS_ANGGOTA_MODULES: readonly TugasAnggotaModule[] = [
       "Tinjau atau kelola matriks permission jabatan, pengelola, jenis anggota, dan delegasi.",
     href: "/dashboard/anggota/tugas/hak-akses",
     requiredPermissions: ["hak_akses.view", "hak_akses.manage"],
+  },
+  {
+    id: "tugas-pengguna",
+    slug: "pengguna",
+    label: "Akun Pengguna",
+    title: "Manajemen Akun Pengguna",
+    subtitle:
+      "Pantau daftar akun pengguna terdaftar serta kelola status aktif, nonaktif, atau kunci akses.",
+    href: "/dashboard/anggota/tugas/pengguna",
+    requiredPermissions: ["user.view.all", "user.manage"],
   },
   {
     id: "tugas-audit-log",

@@ -9,11 +9,19 @@ export const LABEL_MODUL: Record<string, string> = {
   pengelola: "Pengelola / Karyawan",
   hak_akses: "Manajemen Hak Akses (RBAC)",
   simpanan: "Simpanan & Transaksi",
+  audit: "Audit Log & Keputusan",
   dokumen: "Dokumen & Arsip",
   user: "Akun Pengguna",
   users: "Akun Pengguna",
   laporan: "Laporan Koperasi",
 };
+
+export const PESAN_CATATAN_SIMPANAN_NON_JABATAN =
+  "Catatan akses Simpanan: saat ini endpoint API Simpanan (/koperasi/:idKoperasi/simpanan/*) baru memvalidasi permission dari Jabatan Struktural aktif. Pemberian permission simpanan.* lewat jalur ini akan memunculkan menu di dashboard, namun anggota tetap memerlukan Jabatan Struktural aktif agar permintaan ke API Simpanan tidak ditolak (403).";
+
+export function adalahPermissionSimpanan(kodePermission: string): boolean {
+  return kodePermission.trim().toLowerCase().startsWith("simpanan.");
+}
 
 export const PERMISSION_LABEL_INDONESIA: Record<
   string,
@@ -43,6 +51,14 @@ export const PERMISSION_LABEL_INDONESIA: Record<
     nama: "Ubah Data Anggota",
     ringkasan: "Memperbarui status maupun jenis keanggotaan anggota.",
   },
+  "anggota.manage": {
+    nama: "Kelola Data Anggota",
+    ringkasan: "Memperbarui status keanggotaan, peran, dan unit kerja anggota.",
+  },
+  "anggota.keluarkan": {
+    nama: "Keluarkan Anggota",
+    ringkasan: "Memberhentikan atau mengeluarkan anggota dari koperasi.",
+  },
   "pendaftaran.view": {
     nama: "Lihat Pendaftaran",
     ringkasan: "Melihat antrean pengajuan calon anggota baru.",
@@ -51,17 +67,24 @@ export const PERMISSION_LABEL_INDONESIA: Record<
     nama: "Verifikasi Pendaftaran",
     ringkasan: "Menyetujui atau menolak pengajuan calon anggota.",
   },
+  "pendaftaran.review": {
+    nama: "Tinjau & Putuskan Pendaftaran",
+    ringkasan:
+      "Meninjau permohonan calon anggota serta menyetujui atau menolaknya.",
+  },
   "simpanan.view": {
-    nama: "Lihat Simpanan",
-    ringkasan: "Melihat informasi saldo dan tagihan simpanan.",
+    nama: "Lihat Simpanan & Tagihan",
+    ringkasan:
+      "Melihat konfigurasi nominal, tagihan, matriks iuran, dan riwayat setoran.",
   },
-  "simpanan.create": {
-    nama: "Catat Transaksi Simpanan",
-    ringkasan: "Mencatat setoran atau penarikan simpanan.",
+  "simpanan.record": {
+    nama: "Catat Setoran Simpanan",
+    ringkasan: "Mencatat transaksi setoran simpanan pokok, wajib, dan sukarela.",
   },
-  "simpanan.approve": {
-    nama: "Setujui Transaksi Simpanan",
-    ringkasan: "Memberikan persetujuan transaksi simpanan.",
+  "simpanan.config": {
+    nama: "Kelola Pengaturan Simpanan",
+    ringkasan:
+      "Mengubah konfigurasi nominal, override per periode, dan generate tagihan.",
   },
   "hak_akses.view": {
     nama: "Lihat Hak Akses",
@@ -76,13 +99,37 @@ export const PERMISSION_LABEL_INDONESIA: Record<
     nama: "Kelola Jenis Anggota",
     ringkasan: "Mengatur jenis anggota beserta permission bawaannya.",
   },
+  "struktural.manage": {
+    nama: "Kelola Struktur Jabatan",
+    ringkasan: "Mengaktifkan dan mengatur daftar jabatan struktural koperasi.",
+  },
+  "jabatan_anggota.assign": {
+    nama: "Tetapkan Jabatan Anggota",
+    ringkasan: "Mengangkat, memperbarui, dan mencopot jabatan anggota.",
+  },
   "pengelola.view.all": {
     nama: "Lihat Daftar Pengelola",
     ringkasan: "Melihat daftar seluruh karyawan/pengelola koperasi.",
   },
+  "pengelola.manage": {
+    nama: "Kelola Pengelola",
+    ringkasan: "Menambah, mengubah, atau menonaktifkan staf pengelola.",
+  },
+  "audit_log.view": {
+    nama: "Lihat Audit Log",
+    ringkasan: "Menelusuri log aktivitas sistem dan jejak keputusan.",
+  },
+  "dokumen.verify": {
+    nama: "Verifikasi Dokumen",
+    ringkasan: "Memvalidasi dan mengesahkan dokumen persyaratan anggota.",
+  },
   "user.view.all": {
     nama: "Lihat Daftar Pengguna",
     ringkasan: "Melihat daftar akun pengguna aktif sistem.",
+  },
+  "user.manage": {
+    nama: "Kelola Akun Pengguna",
+    ringkasan: "Memperbarui status aktif/nonaktif akun pengguna.",
   },
 };
 

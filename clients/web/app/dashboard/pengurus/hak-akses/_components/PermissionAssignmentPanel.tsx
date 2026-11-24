@@ -5,6 +5,7 @@ import { InlineSpinner } from "@/app/dashboard/pengurus/_components/PengurusStat
 import {
   kelompokkanPermissionByModul,
   PERMISSION_LABEL_INDONESIA,
+  PESAN_CATATAN_SIMPANAN_NON_JABATAN,
 } from "@/lib/hak-akses-helpers";
 import type { PermissionCatalogItem } from "@/types/hak-akses";
 
@@ -18,6 +19,8 @@ interface PermissionAssignmentPanelProps {
   busyCode: string | null;
   canManage: boolean;
   readOnlyNotice?: string;
+  /** Tampilkan catatan keterbatasan jalur non-jabatan pada grup modul Simpanan. */
+  catatanSimpananNonJabatan?: boolean;
   onToggle: (kodePermission: string, currentlyAssigned: boolean) => Promise<void>;
 }
 
@@ -33,6 +36,7 @@ export function PermissionAssignmentPanel({
   busyCode,
   canManage,
   readOnlyNotice,
+  catatanSimpananNonJabatan = false,
   onToggle,
 }: PermissionAssignmentPanelProps) {
   const [search, setSearch] = useState("");
@@ -158,6 +162,12 @@ export function PermissionAssignmentPanel({
                     {activeInGroup} / {group.items.length} aktif
                   </span>
                 </div>
+
+                {catatanSimpananNonJabatan && group.modul === "simpanan" ? (
+                  <div className="border-b border-amber-200 bg-amber-50/70 px-5 py-2.5 text-xs leading-relaxed text-amber-900">
+                    {PESAN_CATATAN_SIMPANAN_NON_JABATAN}
+                  </div>
+                ) : null}
 
                 <div className="divide-y divide-slate-100">
                   {group.items.map((item) => {

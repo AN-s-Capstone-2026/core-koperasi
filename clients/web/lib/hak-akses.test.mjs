@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  adalahPermissionSimpanan,
   kelompokkanPermissionByModul,
   namaModulIndonesia,
+  PERMISSION_LABEL_INDONESIA,
   terjemahkanErrorHakAkses,
   validasiFormUserIstimewa,
 } from "./hak-akses-helpers.ts";
@@ -13,7 +15,8 @@ test("kelompokkanPermissionByModul mengelompokkan dan mengurutkan permission per
     { kode_permission: "simpanan.view", modul: "simpanan", aksi: "view", deskripsi: "" },
     { kode_permission: "anggota.update", modul: "anggota", aksi: "update", deskripsi: "" },
     { kode_permission: "anggota.create", modul: "anggota", aksi: "create", deskripsi: "" },
-    { kode_permission: "simpanan.approve", modul: "simpanan", aksi: "approve", deskripsi: "" },
+    { kode_permission: "simpanan.config", modul: "simpanan", aksi: "config", deskripsi: "" },
+    { kode_permission: "simpanan.record", modul: "simpanan", aksi: "record", deskripsi: "" },
   ];
 
   const grouped = kelompokkanPermissionByModul(input);
@@ -27,12 +30,23 @@ test("kelompokkanPermissionByModul mengelompokkan dan mengurutkan permission per
   assert.equal(grouped[1].modul, "simpanan");
   assert.deepEqual(
     grouped[1].items.map((i) => i.kode_permission),
-    ["simpanan.approve", "simpanan.view"],
+    ["simpanan.config", "simpanan.record", "simpanan.view"],
   );
+});
+
+test("PERMISSION_LABEL_INDONESIA dan adalahPermissionSimpanan sinkron dengan katalog simpanan", () => {
+  assert.ok(PERMISSION_LABEL_INDONESIA["simpanan.view"]);
+  assert.ok(PERMISSION_LABEL_INDONESIA["simpanan.record"]);
+  assert.ok(PERMISSION_LABEL_INDONESIA["simpanan.config"]);
+  assert.equal(adalahPermissionSimpanan("simpanan.view"), true);
+  assert.equal(adalahPermissionSimpanan("simpanan.record"), true);
+  assert.equal(adalahPermissionSimpanan("simpanan.config"), true);
+  assert.equal(adalahPermissionSimpanan("anggota.view.all"), false);
 });
 
 test("namaModulIndonesia memformat modul dikenal dan tidak dikenal", () => {
   assert.equal(namaModulIndonesia("hak_akses"), "Manajemen Hak Akses (RBAC)");
+  assert.equal(namaModulIndonesia("audit"), "Audit Log & Keputusan");
   assert.equal(namaModulIndonesia("custom_module"), "Custom Module");
 });
 
@@ -55,7 +69,7 @@ test("validasiFormUserIstimewa memvalidasi tanggal, jenis system, dan panjang al
   assert.match(
     validasiFormUserIstimewa({
       id_user: null,
-      kode_permission: "simpanan.approve",
+      kode_permission: "simpanan.record",
       jenis: "delegasi",
       tanggal_mulai: "2026-11-13",
       tanggal_selesai: "2026-11-20",
@@ -67,7 +81,7 @@ test("validasiFormUserIstimewa memvalidasi tanggal, jenis system, dan panjang al
   assert.match(
     validasiFormUserIstimewa({
       id_user: 5,
-      kode_permission: "simpanan.approve",
+      kode_permission: "simpanan.record",
       jenis: "delegasi",
       tanggal_mulai: "2026-11-13",
       tanggal_selesai: "",
@@ -79,7 +93,7 @@ test("validasiFormUserIstimewa memvalidasi tanggal, jenis system, dan panjang al
   assert.match(
     validasiFormUserIstimewa({
       id_user: 5,
-      kode_permission: "simpanan.approve",
+      kode_permission: "simpanan.config",
       jenis: "override",
       tanggal_mulai: "2026-11-13",
       tanggal_selesai: "2026-11-10",
@@ -91,7 +105,7 @@ test("validasiFormUserIstimewa memvalidasi tanggal, jenis system, dan panjang al
   assert.match(
     validasiFormUserIstimewa({
       id_user: 5,
-      kode_permission: "simpanan.approve",
+      kode_permission: "simpanan.config",
       jenis: "delegasi",
       tanggal_mulai: "2026-11-13",
       tanggal_selesai: "2026-11-20",

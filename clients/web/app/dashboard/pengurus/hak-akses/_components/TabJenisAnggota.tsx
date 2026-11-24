@@ -206,6 +206,7 @@ export function TabJenisAnggota({
           busyCode={busyCode}
           canManage={canManageJenisAnggota}
           readOnlyNotice="Mengubah permission jenis anggota membutuhkan izin jenis_anggota.manage (terpisah dari hak_akses.manage)."
+          catatanSimpananNonJabatan
           onToggle={handleToggle}
         />
       ) : null}

@@ -66,6 +66,16 @@ test("getUnlockedTugasModules dan getTugasActionForPermission memetakan modul de
     href: "/dashboard/anggota/tugas/simpanan/pengaturan",
     moduleId: "tugas-simpanan",
   });
+  assert.deepEqual(getTugasActionForPermission("user.view.all"), {
+    label: "Buka Akun Pengguna",
+    href: "/dashboard/anggota/tugas/pengguna",
+    moduleId: "tugas-pengguna",
+  });
+  assert.deepEqual(getTugasActionForPermission("user.manage"), {
+    label: "Buka Akun Pengguna",
+    href: "/dashboard/anggota/tugas/pengguna",
+    moduleId: "tugas-pengguna",
+  });
 });
 
 test("findTugasModuleBySlug mengembalikan metadata modul yang valid", () => {
@@ -82,5 +92,12 @@ test("findTugasModuleBySlug mengembalikan metadata modul yang valid", () => {
     "simpanan.view",
     "simpanan.record",
     "simpanan.config",
+  ]);
+
+  const penggunaMod = findTugasModuleBySlug("pengguna");
+  assert.equal(penggunaMod.id, "tugas-pengguna");
+  assert.deepEqual(penggunaMod.requiredPermissions, [
+    "user.view.all",
+    "user.manage",
   ]);
 });

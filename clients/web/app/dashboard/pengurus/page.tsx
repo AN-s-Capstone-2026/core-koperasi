@@ -205,6 +205,26 @@ export default function DashboardPengurusPage() {
                   </span>
                 </div>
               </Link>
+
+              <Link
+                href="/dashboard/pengurus/pengguna"
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Akun Pengguna
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      Pantau seluruh akun pengguna terdaftar serta kelola status
+                      aktif, nonaktif, atau kunci akses.
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
+                    →
+                  </span>
+                </div>
+              </Link>
             </section>
           ) : (
             <AlertBox tone="info">

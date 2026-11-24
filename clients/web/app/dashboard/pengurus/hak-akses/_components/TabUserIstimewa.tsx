@@ -12,9 +12,11 @@ import {
   revokeHakUserIstimewa,
 } from "@/lib/hak-akses";
 import {
+  adalahPermissionSimpanan,
   kelompokkanPermissionByModul,
   LABEL_JENIS_ISTIMEWA,
   PERMISSION_LABEL_INDONESIA,
+  PESAN_CATATAN_SIMPANAN_NON_JABATAN,
   validasiFormUserIstimewa,
 } from "@/lib/hak-akses-helpers";
 import type {
@@ -349,6 +351,12 @@ export function TabUserIstimewa({
               </select>
             </div>
           </div>
+
+          {adalahPermissionSimpanan(effectiveKodePermission) ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
+              {PESAN_CATATAN_SIMPANAN_NON_JABATAN}
+            </div>
+          ) : null}
 
           <div className="space-y-1.5">
             <span className="block text-xs font-medium text-slate-700">

@@ -37,6 +37,12 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "pengunduran-diri",
+    label: "Pengunduran Diri",
+    href: "/dashboard/pengurus/pengunduran-diri",
+    badge: null,
+  },
+  {
     id: "pengelola",
     label: "Pengelola",
     href: "/dashboard/pengurus/pengelola",

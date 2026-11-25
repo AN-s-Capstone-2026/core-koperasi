@@ -88,6 +88,8 @@ services:
       context: ./services/api
       dockerfile: Dockerfile
     container_name: koperasi-api
+    ports:
+      - "127.0.0.1:8000:8000"
     env_file: [.env]
     environment:
       - APP_ENV=${APP_ENV}

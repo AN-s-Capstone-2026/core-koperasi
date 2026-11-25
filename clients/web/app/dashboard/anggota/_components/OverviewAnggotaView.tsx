@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { DUMMY_KEANGGOTAAN_KOPERASI } from "@/lib/dummy-koperasi";
 import {
-  DUMMY_RINGKASAN_TAGIHAN,
-  DUMMY_SIMPANAN_SUKARELA,
+  fetchDataDashboardAnggota,
   formatRupiah,
 } from "@/lib/tagihan-simpanan";
+import type { DataDashboardAnggota } from "@/lib/tagihan-simpanan";
 import type { MeResponseData } from "@/types/auth";
 
 interface OverviewAnggotaViewProps {
@@ -16,6 +17,57 @@ interface OverviewAnggotaViewProps {
 export default function OverviewAnggotaView({
   user,
 }: OverviewAnggotaViewProps) {
+  const [dataDashboard, setDataDashboard] =
+    useState<DataDashboardAnggota | null>(null);
+  const [loadingDashboard, setLoadingDashboard] = useState(true);
+
+  useEffect(() => {
+    let batal = false;
+
+    void (async () => {
+      const token = localStorage.getItem("access_token");
+      const idKoperasi = user?.id_koperasi;
+      const idAnggota = user?.id_anggota;
+
+      const hasil =
+        token && idKoperasi != null && idAnggota != null
+          ? await fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
+          : null;
+
+      if (!batal) {
+        setDataDashboard(hasil?.success ? hasil.data : null);
+        setLoadingDashboard(false);
+      }
+    })();
+
+    return () => {
+      batal = true;
+    };
+  }, [user?.id_koperasi, user?.id_anggota]);
+
+  const ringkasanTagihan = dataDashboard?.ringkasan;
+  const simpananSukarela = dataDashboard?.simpanan_sukarela;
+  let nilaiTagihan = "Tidak tersedia";
+  let detailTagihan = "Data tagihan gagal dimuat";
+  let nilaiSimpanan = "Tidak tersedia";
+  let detailSimpanan = "Data simpanan gagal dimuat";
+
+  if (loadingDashboard) {
+    nilaiTagihan = "Memuat...";
+    detailTagihan = "Mengambil data tagihan";
+    nilaiSimpanan = "Memuat...";
+    detailSimpanan = "Mengambil data simpanan";
+  } else {
+    if (ringkasanTagihan) {
+      nilaiTagihan = formatRupiah(ringkasanTagihan.total_belum_dibayar);
+      detailTagihan = `${ringkasanTagihan.jumlah_tagihan_aktif} periode belum lunas`;
+    }
+    if (simpananSukarela) {
+      nilaiSimpanan = formatRupiah(simpananSukarela.saldo_aktif);
+      detailSimpanan = `Rekening: ${simpananSukarela.no_anggota}`;
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Welcome Banner Anggota */}
@@ -69,11 +121,9 @@ export default function OverviewAnggotaView({
             Tagihan Belum Dibayar
           </p>
           <p className="text-base font-semibold text-amber-800">
-            {formatRupiah(DUMMY_RINGKASAN_TAGIHAN.total_belum_dibayar)}
+            {nilaiTagihan}
           </p>
-          <p className="text-[11px] text-slate-400">
-            {DUMMY_RINGKASAN_TAGIHAN.jumlah_tagihan_aktif} periode belum lunas
-          </p>
+          <p className="text-[11px] text-slate-400">{detailTagihan}</p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">
@@ -81,11 +131,9 @@ export default function OverviewAnggotaView({
             Saldo Simpanan Sukarela
           </p>
           <p className="text-base font-semibold text-emerald-700">
-            {formatRupiah(DUMMY_SIMPANAN_SUKARELA.saldo_aktif)}
+            {nilaiSimpanan}
           </p>
-          <p className="text-[11px] text-slate-400">
-            Rekening: {DUMMY_SIMPANAN_SUKARELA.no_anggota}
-          </p>
+          <p className="text-[11px] text-slate-400">{detailSimpanan}</p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2">

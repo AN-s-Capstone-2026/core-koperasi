@@ -4,12 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { loginUser } from "@/lib/auth";
-import { fetchMeAnggota } from "@/lib/koperasi";
-import {
-  adalahAkunPengurus,
-  tujuanDashboardSetelahLogin,
-} from "@/lib/roles";
 import type { LoginFormData } from "@/types/auth";
+import { berandaRoleUtama, turunkanRoleDariUser } from "@/lib/roles";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -73,22 +69,8 @@ export default function LoginPage() {
 
       setLoginSuccess(true);
 
-      // Prioritas: Pengurus -> /dashboard/pengurus; bila bukan pengurus, cek
-      // status keanggotaan dari payload login / GET /me/anggota.
-      if (adalahAkunPengurus(result.data.user ?? null)) {
-        router.push("/dashboard/pengurus");
-        return;
-      }
-
-      const meAnggota =
-        result.data.user?.is_anggota === true
-          ? null
-          : await fetchMeAnggota(result.data.access_token);
-
-      router.push(
-        tujuanDashboardSetelahLogin(result.data.user ?? null, meAnggota),
-      );
-    } catch (err) {
+      router.push(berandaRoleUtama(turunkanRoleDariUser(result.data.user)));
+    } catch {
       setError("Tidak dapat terhubung ke server");
       setIsSubmitting(false);
     }

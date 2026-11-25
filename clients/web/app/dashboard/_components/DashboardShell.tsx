@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { DASHBOARD_UMUM_NAV, type DashboardNavItem } from "../_config/nav";
 import type { DashboardSession } from "../_hooks/useDashboardSession";
 import RoleSwitcher from "./RoleSwitcher";
+import type { Role } from "@/types/role";
 
 export interface DashboardNavSection {
   headerLabel: string;
@@ -22,6 +23,7 @@ interface DashboardShellProps {
   navHeaderLabel?: string;
   /** Hanya aktif di Area Anggota; Dashboard Umum tidak menampilkan ganti role. */
   izinkanGantiRole?: boolean;
+  activeRole?: Role;
   children: ReactNode;
 }
 
@@ -124,6 +126,7 @@ export default function DashboardShell({
   portalLabel = "Portal Pengguna",
   navHeaderLabel = "Menu Navigasi",
   izinkanGantiRole = false,
+  activeRole = "Anggota",
   children,
 }: DashboardShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -199,7 +202,7 @@ export default function DashboardShell({
           {izinkanGantiRole && roles.length > 1 && (
             <RoleSwitcher
               roles={roles}
-              aktif={portalLabel === "Area Anggota" ? "Anggota" : "Umum"}
+              aktif={activeRole}
             />
           )}
 
@@ -264,7 +267,7 @@ export default function DashboardShell({
               <div className="pb-2 mb-1 border-b border-slate-100">
                 <RoleSwitcher
                   roles={roles}
-                  aktif={portalLabel === "Area Anggota" ? "Anggota" : "Umum"}
+                  aktif={activeRole}
                   arah="bawah"
                 />
               </div>

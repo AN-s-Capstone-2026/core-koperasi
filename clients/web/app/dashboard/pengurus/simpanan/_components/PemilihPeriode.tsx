@@ -105,6 +105,7 @@ export default function PemilihPeriode({
   onUbahMode,
   disabled = false,
 }: PemilihPeriodeProps) {
+  const [detailTerbuka, setDetailTerbuka] = useState(false);
   const [fokus, setFokus] = useState<string | null>(null);
   const [drag, setDrag] = useState<{
     anchor: string;
@@ -240,6 +241,15 @@ export default function PemilihPeriode({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setDetailTerbuka((nilai) => !nilai)}
+            aria-expanded={detailTerbuka}
+            className="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-slate-800"
+          >
+            {detailTerbuka ? "Tutup alokasi" : "Ubah alokasi"}
+          </button>
+          {detailTerbuka && <>
+          <button
+            type="button"
             disabled={disabled}
             onClick={() => {
               onUbahTerpilih(pilihSemuaTunggakan(bulan));
@@ -260,9 +270,18 @@ export default function PemilihPeriode({
           >
             Kosongkan
           </button>
+          </>}
         </div>
       </div>
 
+      {!detailTerbuka && (
+        <div className="flex items-center justify-between gap-4 px-4 py-4">
+          <div><p className="text-[11px] text-slate-500">Alokasi saat ini</p><p className="mt-1 text-xs font-medium text-slate-900">{jumlah > 0 ? `${jumlah} bulan, diprioritaskan dari tagihan tertua` : "Belum ada periode dipilih"}</p></div>
+          <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-900">{formatRupiah(total)}</span>
+        </div>
+      )}
+
+      {detailTerbuka && <>
       <div className="overflow-x-auto">
         <div
           role="grid"
@@ -493,6 +512,7 @@ export default function PemilihPeriode({
           </span>
         </div>
       </div>
+      </>}
     </div>
   );
 }

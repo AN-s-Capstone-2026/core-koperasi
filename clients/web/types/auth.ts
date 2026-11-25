@@ -107,6 +107,8 @@ export interface MeResponseData {
   status: "Aktif" | "Nonaktif" | "Locked" | "Pending" | string;
   email_terverifikasi: boolean;
   is_pengurus?: boolean;
+  is_pengawas?: boolean;
+  is_pengelola?: boolean;
   permissions?: string[];
   jabatan?: UserJabatanAktif[];
   individu?: IndividuDetailData | null;

@@ -79,6 +79,36 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "dana",
+    label: "Dana Koperasi",
+    href: "/dashboard/pengurus/dana",
+    badge: null,
+  },
+  {
+    id: "unit-usaha",
+    label: "Unit Usaha",
+    href: "/dashboard/pengurus/unit-usaha",
+    badge: null,
+  },
+  {
+    id: "pemasok",
+    label: "Pemasok",
+    href: "/dashboard/pengurus/pemasok",
+    badge: null,
+  },
+  {
+    id: "shu",
+    label: "Informasi SHU",
+    href: "/dashboard/pengurus/shu",
+    badge: null,
+  },
+  {
+    id: "rat",
+    label: "Rapat Anggota",
+    href: "/dashboard/pengurus/rat",
+    badge: null,
+  },
+  {
     id: "laporan",
     label: "Laporan Koperasi",
     href: null,

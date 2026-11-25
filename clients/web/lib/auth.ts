@@ -17,10 +17,16 @@ import type {
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+// Autentikasi harus selalu menuju API Go yang memvalidasi kredensial.
+// API_BASE_URL tetap dapat menunjuk ke mock server untuk endpoint fitur yang
+// backend-nya belum tersedia.
+export const AUTH_API_BASE_URL =
+  process.env.NEXT_PUBLIC_AUTH_API_URL || "http://127.0.0.1:8000";
+
 export async function fetchCurrentUser(
   accessToken: string,
 ): Promise<MeResponseData> {
-  const response = await fetch(`${API_BASE_URL}/me`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/me`, {
     method: "GET",
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -46,7 +52,7 @@ export async function registerUser(payload: {
   email: string;
   password: string;
 }): Promise<RegisterApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/register`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -59,7 +65,7 @@ export async function loginUser(payload: {
   identity: string;
   password: string;
 }): Promise<LoginApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -71,7 +77,7 @@ export async function loginUser(payload: {
 export async function verifyUserEmail(
   token: string,
 ): Promise<VerifyEmailApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/verify-email`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/auth/verify-email`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ token }),
@@ -83,7 +89,7 @@ export async function verifyUserEmail(
 export async function forgotPassword(
   email: string,
 ): Promise<ForgotPasswordApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/forgot-password`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/auth/forgot-password`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email }),
@@ -96,7 +102,7 @@ export async function resetPassword(payload: {
   token: string;
   new_password: string;
 }): Promise<ResetPasswordApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/auth/reset-password`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/auth/reset-password`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -109,7 +115,7 @@ export async function createIndividu(
   payload: CreateIndividuPayload,
   accessToken: string,
 ): Promise<CreateIndividuApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/me/individu`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/me/individu`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -125,7 +131,7 @@ export async function updateIndividu(
   payload: UpdateIndividuPayload,
   accessToken: string,
 ): Promise<UpdateIndividuApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/me/individu`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/me/individu`, {
     method: "PATCH",
     headers: {
       "Content-Type": "application/json",
@@ -141,7 +147,7 @@ export async function changePassword(
   payload: ChangePasswordPayload,
   accessToken: string,
 ): Promise<ChangePasswordApiResponse> {
-  const response = await fetch(`${API_BASE_URL}/me/change-password`, {
+  const response = await fetch(`${AUTH_API_BASE_URL}/me/change-password`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -155,7 +161,7 @@ export async function changePassword(
 
 export async function logoutUser(accessToken: string): Promise<void> {
   try {
-    await fetch(`${API_BASE_URL}/auth/logout`, {
+    await fetch(`${AUTH_API_BASE_URL}/auth/logout`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,

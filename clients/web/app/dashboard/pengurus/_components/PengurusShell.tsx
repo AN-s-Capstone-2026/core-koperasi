@@ -56,7 +56,7 @@ export default function PengurusShell({
   const roles = turunkanRoleDariUser(session.user);
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex overflow-x-hidden bg-slate-50 text-slate-900">
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200">
         <div className="h-16 px-6 flex items-center justify-between border-b border-slate-200">
@@ -183,7 +183,7 @@ export default function PengurusShell({
       </aside>
 
       {/* Main Content Wrapper */}
-      <div className="flex-1 flex flex-col lg:pl-64 min-h-screen">
+      <div className="min-w-0 flex-1 flex flex-col overflow-x-hidden lg:pl-64 min-h-screen">
         {/* Topbar */}
         <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between sticky top-0 z-10">
           <div className="flex items-center gap-3">
@@ -293,7 +293,7 @@ export default function PengurusShell({
           </div>
         )}
 
-        <main className="flex-1 p-6 sm:p-8 max-w-6xl w-full mx-auto space-y-6">
+        <main className="min-w-0 flex-1 overflow-x-hidden p-6 sm:p-8 max-w-6xl w-full mx-auto space-y-6">
           {children}
         </main>
       </div>

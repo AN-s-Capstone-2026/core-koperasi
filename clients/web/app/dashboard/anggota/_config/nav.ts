@@ -30,6 +30,12 @@ export const ANGGOTA_NAV: DashboardNavItem[] = [
     badge: null,
   },
   {
+    id: "rapat",
+    label: "Rapat Anggota",
+    href: "/dashboard/anggota/rapat",
+    badge: null,
+  },
+  {
     id: "jabatan",
     label: "Jabatan & Hak Akses",
     href: "/dashboard/anggota/jabatan",

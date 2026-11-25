@@ -197,18 +197,18 @@ Form di frontend memakai default bulan berjalan. Pengurus boleh memilih bulan la
 
 ### B3. Hitung ulang (Q3)
 
-Bila nominal berubah untuk `berlaku_mulai = X`, tagihan **belum lunas** dengan periode di dalam jendela efektif baris itu dihitung ulang:
+Bila nominal positif berubah untuk `berlaku_mulai = X`, seluruh tagihan dengan periode di dalam jendela efektif baris itu dihitung ulang, termasuk tagihan yang sebelumnya berstatus `Lunas`:
 
 - jendela efektif = `[X, bulan sebelum baris riwayat berikutnya]`; bila baris itu yang terbaru, batas atas tidak dibatasi (praktisnya sampai `bulan berjalan + 11`).
-- `nominal` diset ke nilai baru, `sisa` dihitung ulang, `jatuh_tempo` disesuaikan dengan `jatuh_tempo_hari` pada baris itu.
-- tagihan `Lunas` **tidak disentuh** — uang sudah diterima.
+- `nominal` diset ke nilai baru, `terbayar` tidak berubah, `sisa = nominal_baru - terbayar`, dan `jatuh_tempo` disesuaikan dengan `jatuh_tempo_hari` pada baris itu.
+- tagihan yang sebelumnya `Lunas` dapat kembali menjadi outstanding bila nominal baru lebih besar daripada `terbayar`; uang yang sudah diterima tetap dilindungi karena `terbayar` tidak pernah diturunkan.
 - bila ada tagihan terdampak dengan `terbayar > nominal_baru`, seluruh penyimpanan **ditolak** dengan `NOMINAL_DI_BAWAH_TERBAYAR`. Tidak ada pemotongan diam-diam.
 
 Perhitungan ulang dan pembuatan tagihan terjadi dalam satu transaksi database; `TAGIHAN_SIMPANAN.terbayar` tidak boleh menyimpang dari `SUM(ALOKASI_PEMBAYARAN)`.
 
 ### B4. `jatuh_tempo_hari`
 
-`jatuh_tempo_hari` disimpan per baris riwayat dan hanya memengaruhi tagihan yang **dibuat atau dihitung ulang** setelah baris itu berlaku. Tagihan lunas tidak diubah. Nilai valid `1`–`28` agar selalu ada di semua bulan.
+`jatuh_tempo_hari` disimpan per baris riwayat dan hanya memengaruhi tagihan yang **dibuat atau dihitung ulang** setelah baris itu berlaku. Nilai valid `1`–`28` agar selalu ada di semua bulan.
 
 ---
 
@@ -409,8 +409,10 @@ Query opsional: `?dari=2026-01&sampai=2027-12&page=1&limit=24`
 - **Cakupan satu koperasi, bukan satu anggota.** Override berlaku untuk **seluruh anggota koperasi `:idKoperasi`** pada periode itu; tidak ada parameter `id_anggota` dan tidak ada cara menetapkan nominal berbeda antar-anggota dalam satu periode.
 - Isolasi tenant: hanya baris `SIMPANAN_NOMINAL_PERIODE` dengan `id_koperasi = :idKoperasi` dan tagihan `id_koperasi = :idKoperasi` yang disentuh. Koperasi lain tidak pernah berubah, termasuk ketika `:periode` sama.
 - Nilai ini **menang** atas riwayat konfigurasi untuk periode tersebut saja.
-- Guard: bila ada tagihan periode itu dengan `terbayar > nominal_wajib` → `409 NOMINAL_DI_BAWAH_TERBAYAR` (dengan `details` per anggota).
-- Tagihan belum lunas pada periode itu dihitung ulang (termasuk `jatuh_tempo` dari `jatuh_tempo_hari` yang berlaku); tagihan lunas tidak diubah.
+- Semua tagihan Wajib periode itu, termasuk yang sebelumnya `Lunas`, dihitung ulang ke nominal efektif baru. `terbayar` tetap, `sisa = nominal_efektif_baru - terbayar`, dan `jatuh_tempo` mengikuti `jatuh_tempo_hari` yang berlaku.
+- Bila nominal efektif baru lebih besar dari `terbayar`, tagihan dapat kembali outstanding; bila sama, statusnya tetap `Lunas`.
+- Guard: bila ada tagihan dengan `terbayar > nominal_efektif_baru` → `409 NOMINAL_DI_BAWAH_TERBAYAR` (dengan `details` per anggota) dan tidak ada perubahan parsial.
+- Untuk `nominal_wajib: 0`, nominal efektif baru adalah nilai riwayat konfigurasi setelah override dihapus, bukan angka mentah `0`.
 - Koperasi tanpa baris konfigurasi sama sekali → `409 PERIODE_TIDAK_BERLAKU`; override tidak boleh mendahului konfigurasi pertama.
 - Simpan bersifat upsert: `UNIQUE(id_koperasi, periode)`, menyimpan ulang periode yang sama menimpa baris lama, tidak menduplikasi.
 - Sukses → `200` + `{ "data": { "periode": "2027-01", "nominal_wajib": 200000, "diubah_oleh": "...", "diubah_pada": "..." } }`.

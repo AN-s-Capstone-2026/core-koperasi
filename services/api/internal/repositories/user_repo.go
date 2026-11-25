@@ -15,6 +15,16 @@ type UserRepository struct {
 	db Querier
 }
 
+// UserAffiliationDTO merangkum afiliasi aktif yang menentukan role dashboard.
+// ID anggota berasal dari keanggotaan aktif; koperasi memakai keanggotaan
+// terlebih dahulu lalu penugasan pengelola aktif sebagai fallback.
+type UserAffiliationDTO struct {
+	IsAnggota   bool
+	IsPengelola bool
+	IDAnggota   *int
+	IDKoperasi  *int
+}
+
 // NewUserRepository — constructor.
 func NewUserRepository(db *pgxpool.Pool) *UserRepository {
 	return &UserRepository{db: db}
@@ -23,6 +33,35 @@ func NewUserRepository(db *pgxpool.Pool) *UserRepository {
 // WithTx — return repository baru yang terikat ke transaction.
 func (r *UserRepository) WithTx(tx pgx.Tx) *UserRepository {
 	return &UserRepository{db: tx}
+}
+
+// FindAffiliationByIndividu membaca status anggota dan pengelola aktif tanpa
+// bergantung pada endpoint mock frontend.
+func (r *UserRepository) FindAffiliationByIndividu(ctx context.Context, idIndividu int) (UserAffiliationDTO, error) {
+	q := `
+	SELECT
+		EXISTS(SELECT 1 FROM anggota WHERE id_individu = $1 AND status_keanggotaan = 'Aktif'),
+		EXISTS(SELECT 1 FROM pengelola WHERE id_individu = $1 AND status = 'Aktif'),
+		(SELECT id_anggota FROM anggota
+		 WHERE id_individu = $1 AND status_keanggotaan = 'Aktif'
+		 ORDER BY id_anggota LIMIT 1),
+		COALESCE(
+			(SELECT id_koperasi FROM anggota
+			 WHERE id_individu = $1 AND status_keanggotaan = 'Aktif'
+			 ORDER BY id_anggota LIMIT 1),
+			(SELECT id_koperasi FROM pengelola
+			 WHERE id_individu = $1 AND status = 'Aktif'
+			 ORDER BY id_karyawan LIMIT 1)
+		)`
+
+	var affiliation UserAffiliationDTO
+	err := r.db.QueryRow(ctx, q, idIndividu).Scan(
+		&affiliation.IsAnggota,
+		&affiliation.IsPengelola,
+		&affiliation.IDAnggota,
+		&affiliation.IDKoperasi,
+	)
+	return affiliation, err
 }
 
 // userCols — daftar kolom yang di-SELECT. Dipakai berulang biar konsisten.

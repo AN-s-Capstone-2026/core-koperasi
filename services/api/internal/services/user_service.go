@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -12,8 +13,8 @@ import (
 )
 
 var (
-	ErrNIKTaken       = errors.New("NIK already taken")
-	ErrIndividuExists = errors.New("user already has individu")
+	ErrNIKTaken         = errors.New("NIK already taken")
+	ErrIndividuExists   = errors.New("user already has individu")
 	ErrIndividuNotFound = errors.New("individu not found")
 )
 
@@ -54,7 +55,7 @@ type CreateIndividuInput struct {
 	TempatLahir  string
 	TanggalLahir time.Time
 	JenisKelamin string
-	NoTelepon []string
+	NoTelepon    []string
 }
 
 // CreateIndividuForUser — bikin INDIVIDU baru & link ke USER.
@@ -127,6 +128,7 @@ func (s *UserService) CreateIndividuForUser(
 
 	return ind, nil
 }
+
 // UpdateIndividuInput — field yang boleh diubah.
 type UpdateIndividuInput struct {
 	Kota      *string
@@ -232,22 +234,41 @@ func (s *UserService) GetIndividu(ctx context.Context, idIndividu int) (*Individ
 	}, nil
 }
 
-
 // ============================================================
 // MeDetail — response untuk GET /me & login
 // ============================================================
 
 type MeDetail struct {
-	IDUser             int             `json:"id_user"`
-	Email              *string         `json:"email"`
-	Username           *string         `json:"username"`
-	Nama               *string         `json:"nama"`
-	Status             string          `json:"status"`
-	EmailTerverifikasi bool            `json:"email_terverifikasi"`
-	IsPengurus         bool            `json:"is_pengurus"`
-	Permissions        []string        `json:"permissions"`
+	IDUser             int                            `json:"id_user"`
+	Email              *string                        `json:"email"`
+	Username           *string                        `json:"username"`
+	Nama               *string                        `json:"nama"`
+	Status             string                         `json:"status"`
+	EmailTerverifikasi bool                           `json:"email_terverifikasi"`
+	IsPengurus         bool                           `json:"is_pengurus"`
+	IsPengawas         bool                           `json:"is_pengawas"`
+	IsAnggota          bool                           `json:"is_anggota"`
+	IsPengelola        bool                           `json:"is_pengelola"`
+	IDAnggota          *int                           `json:"id_anggota"`
+	IDKoperasi         *int                           `json:"id_koperasi"`
+	Permissions        []string                       `json:"permissions"`
 	Jabatan            []repositories.JabatanAktifDTO `json:"jabatan"`
-	Individu           *IndividuMasked `json:"individu,omitempty"`
+	Individu           *IndividuMasked                `json:"individu,omitempty"`
+}
+
+func deriveUserRoles(affiliation repositories.UserAffiliationDTO, jabatan []repositories.JabatanAktifDTO) (isPengurus, isPengawas bool) {
+	if !affiliation.IsAnggota {
+		return false, false
+	}
+
+	for _, item := range jabatan {
+		if strings.Contains(strings.ToLower(item.NamaJabatan), "pengawas") {
+			isPengawas = true
+		} else {
+			isPengurus = true
+		}
+	}
+	return isPengurus, isPengawas
 }
 
 type IndividuMasked struct {
@@ -289,6 +310,14 @@ func (s *UserService) GetMeDetail(ctx context.Context, userID int) (*MeDetail, e
 
 	// Kalau user punya individu
 	if u.IDIndividu != nil {
+		affiliation, affiliationErr := s.userRepo.FindAffiliationByIndividu(ctx, *u.IDIndividu)
+		if affiliationErr == nil {
+			detail.IsAnggota = affiliation.IsAnggota
+			detail.IsPengelola = affiliation.IsPengelola
+			detail.IDAnggota = affiliation.IDAnggota
+			detail.IDKoperasi = affiliation.IDKoperasi
+		}
+
 		ind, err := s.individuRepo.FindByID(ctx, *u.IDIndividu)
 		if err == nil {
 			// Nama lengkap
@@ -330,7 +359,7 @@ func (s *UserService) GetMeDetail(ctx context.Context, userID int) (*MeDetail, e
 			// Jabatan aktif
 			if jabatan, err := s.jabatanRepo.ListActiveByIndividu(ctx, *u.IDIndividu); err == nil {
 				detail.Jabatan = jabatan
-				detail.IsPengurus = len(jabatan) > 0
+				detail.IsPengurus, detail.IsPengawas = deriveUserRoles(affiliation, jabatan)
 			}
 		}
 	}

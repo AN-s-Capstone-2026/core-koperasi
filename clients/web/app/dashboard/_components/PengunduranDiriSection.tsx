@@ -68,43 +68,43 @@ function renderStatusPengajuanBadge(status: StatusPengunduranDiri) {
   switch (status) {
     case "Diajukan":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-semibold text-blue-800">
-          <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 border border-blue-700 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.5)]">
+          <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
           Diajukan (Menunggu Tinjauan Pengurus)
         </span>
       );
     case "Ditinjau":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 border border-purple-200 px-3 py-1 text-xs font-semibold text-purple-800">
-          <span className="h-2 w-2 rounded-full bg-purple-600 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 border border-purple-700 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(147,51,234,0.5)]">
+          <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
           Sedang Ditinjau Pengurus (Flow 26)
         </span>
       );
     case "Menunggu_Pelunasan":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-300 px-3 py-1 text-xs font-semibold text-amber-900">
-          <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 border border-amber-500 px-3 py-1 text-xs font-bold text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]">
+          <span className="h-2 w-2 rounded-full bg-amber-950 animate-pulse" />
           Menunggu Pelunasan Kewajiban
         </span>
       );
     case "Disetujui":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-800">
-          <span className="h-2 w-2 rounded-full bg-emerald-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 border border-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]">
+          <span className="h-2 w-2 rounded-full bg-white" />
           Disetujui & Keanggotaan Berakhir (Berhenti)
         </span>
       );
     case "Ditolak":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-800">
-          <span className="h-2 w-2 rounded-full bg-rose-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-700 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]">
+          <span className="h-2 w-2 rounded-full bg-white" />
           Ditolak oleh Pengurus
         </span>
       );
     case "Dibatalkan":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-300 px-3 py-1 text-xs font-semibold text-slate-700">
-          <span className="h-2 w-2 rounded-full bg-slate-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 border border-slate-300 px-3 py-1 text-xs font-bold text-slate-800">
+          <span className="h-2 w-2 rounded-full bg-slate-600" />
           Dibatalkan oleh Anggota
         </span>
       );
@@ -421,7 +421,7 @@ export default function PengunduranDiriSection({
               Layanan Keanggotaan
             </span>
             {(ketentuan.is_mock || ringkasanKeuangan.is_mock) && (
-              <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+              <span className="rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
                 Contoh data mock
               </span>
             )}
@@ -585,7 +585,7 @@ export default function PengunduranDiriSection({
                   No. Pengajuan: {pengajuan.id_pengajuan}
                 </span>
                 {pengajuan.is_mock && (
-                  <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                  <span className="rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">
                     Contoh data mock
                   </span>
                 )}
@@ -778,7 +778,7 @@ export default function PengunduranDiriSection({
                         {dok.nama_file} ({formatBatasUkuran(dok.ukuran_byte)})
                       </p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                    <span className="shrink-0 rounded-full bg-emerald-500 border border-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                       Terlampir
                     </span>
                   </li>
@@ -803,7 +803,7 @@ export default function PengunduranDiriSection({
                 <button
                   type="button"
                   onClick={() => setKonfirmasiBatal(true)}
-                  className="inline-flex items-center rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                  className="inline-flex items-center rounded-lg border border-red-700 bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 transition cursor-pointer"
                 >
                   Batalkan Pengajuan Sebelum Diproses
                 </button>
@@ -871,7 +871,7 @@ export default function PengunduranDiriSection({
                 </h4>
               </div>
               {ringkasanKeuangan.is_mock && (
-                <span className="self-start sm:self-auto rounded-md bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-900">
+                <span className="self-start sm:self-auto rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
                   Contoh data mock
                 </span>
               )}
@@ -1106,7 +1106,7 @@ export default function PengunduranDiriSection({
                 </h4>
               </div>
               {ketentuan.is_mock && (
-                <span className="self-start sm:self-auto rounded-md bg-amber-100 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-900">
+                <span className="self-start sm:self-auto rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
                   Syarat dari contoh data mock
                 </span>
               )}
@@ -1138,7 +1138,7 @@ export default function PengunduranDiriSection({
                             )}
                           </p>
                           {berkas ? (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                            <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white">
                               ✓ Siap Diunggah
                             </span>
                           ) : (
@@ -1172,7 +1172,7 @@ export default function PengunduranDiriSection({
                           <button
                             type="button"
                             onClick={() => handleHapusBerkas(syarat.kode)}
-                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                            className="rounded-lg border border-red-700 bg-red-600 px-2.5 py-2 text-xs font-bold text-white hover:bg-red-700 transition cursor-pointer"
                           >
                             Hapus
                           </button>
@@ -1283,35 +1283,35 @@ export default function PengunduranDiriSection({
               <button
                 type="button"
                 onClick={() => handleSimulasiStatusDev("Diajukan")}
-                className="rounded border border-blue-200 bg-blue-50 px-2.5 py-1 font-medium text-blue-800 hover:bg-blue-100 cursor-pointer"
+                className="rounded border border-blue-700 bg-blue-600 px-2.5 py-1 font-bold text-white hover:bg-blue-700 cursor-pointer"
               >
                 Status: Diajukan (Bisa Dibatalkan)
               </button>
               <button
                 type="button"
                 onClick={() => handleSimulasiStatusDev("Ditinjau")}
-                className="rounded border border-purple-200 bg-purple-50 px-2.5 py-1 font-medium text-purple-800 hover:bg-purple-100 cursor-pointer"
+                className="rounded border border-purple-700 bg-purple-600 px-2.5 py-1 font-bold text-white hover:bg-purple-700 cursor-pointer"
               >
                 Status: Ditinjau Pengurus
               </button>
               <button
                 type="button"
                 onClick={() => handleSimulasiStatusDev("Menunggu_Pelunasan")}
-                className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100 cursor-pointer"
+                className="rounded border border-amber-500 bg-amber-400 px-2.5 py-1 font-bold text-amber-950 hover:bg-amber-500 cursor-pointer"
               >
                 Status: Ada Kewajiban Belum Lunas
               </button>
               <button
                 type="button"
                 onClick={() => handleSimulasiStatusDev("Disetujui")}
-                className="rounded border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                className="rounded border border-emerald-600 bg-emerald-500 px-2.5 py-1 font-bold text-white hover:bg-emerald-600 cursor-pointer"
               >
                 Status: Disetujui & Settlement Cair
               </button>
               <button
                 type="button"
                 onClick={() => handleSimulasiStatusDev("Ditolak")}
-                className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1 font-medium text-rose-800 hover:bg-rose-100 cursor-pointer"
+                className="rounded border border-red-700 bg-red-600 px-2.5 py-1 font-bold text-white hover:bg-red-700 cursor-pointer"
               >
                 Status: Ditolak Pengurus
               </button>

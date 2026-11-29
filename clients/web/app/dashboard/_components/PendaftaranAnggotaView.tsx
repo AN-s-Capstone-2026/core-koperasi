@@ -56,49 +56,49 @@ function renderStatusBadge(status: StatusPendaftaranAnggota) {
   switch (status) {
     case "Draft":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700">
-          <span className="h-2 w-2 rounded-full bg-slate-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 border border-slate-300 px-3 py-1 text-xs font-bold text-slate-800">
+          <span className="h-2 w-2 rounded-full bg-slate-600" />
           Draft (Belum Dikirim)
         </span>
       );
     case "Submitted":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-medium text-blue-700">
-          <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 border border-blue-700 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.5)]">
+          <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
           Diajukan (Menunggu Antrean)
         </span>
       );
     case "In_Review":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 border border-purple-200 px-3 py-1 text-xs font-medium text-purple-700">
-          <span className="h-2 w-2 rounded-full bg-purple-600 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 border border-purple-700 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(147,51,234,0.5)]">
+          <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
           Sedang Ditinjau Pengurus
         </span>
       );
     case "Revision":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-medium text-amber-800">
-          <span className="h-2 w-2 rounded-full bg-amber-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 border border-amber-500 px-3 py-1 text-xs font-bold text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]">
+          <span className="h-2 w-2 rounded-full bg-amber-950" />
           Perlu Perbaikan (Revisi)
         </span>
       );
     case "Approved":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-medium text-emerald-800">
-          <span className="h-2 w-2 rounded-full bg-emerald-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 border border-emerald-600 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]">
+          <span className="h-2 w-2 rounded-full bg-white" />
           Disetujui (Anggota Resmi)
         </span>
       );
     case "Rejected":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-xs font-medium text-rose-800">
-          <span className="h-2 w-2 rounded-full bg-rose-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-700 px-3 py-1 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]">
+          <span className="h-2 w-2 rounded-full bg-white" />
           Ditolak
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 border border-slate-300 px-3 py-1 text-xs font-bold text-slate-800">
           {status}
         </span>
       );
@@ -617,7 +617,7 @@ export default function PendaftaranAnggotaView({
                     handleBatalkanPendaftaran(activePendaftaran.id_pendaftaran)
                   }
                   disabled={canceling}
-                  className="rounded-lg border border-blue-200 bg-white px-3.5 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100/50 transition shrink-0 disabled:opacity-50"
+                  className="rounded-lg border border-blue-700 bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shrink-0 disabled:opacity-50"
                 >
                   {canceling ? "Membatalkan..." : "Batalkan Pengajuan"}
                 </button>
@@ -653,7 +653,7 @@ export default function PendaftaranAnggotaView({
                 <div className="flex items-center gap-3">
                   <Link
                     href="/dashboard/dokumen"
-                    className="inline-flex items-center rounded-lg border border-amber-400 bg-white px-3 py-1.5 text-xs font-medium text-amber-900 hover:bg-amber-100 transition"
+                    className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
                   >
                     Perbarui Dokumen ↗
                   </Link>
@@ -662,7 +662,7 @@ export default function PendaftaranAnggotaView({
                       handleSubmitPengajuan(activePendaftaran.id_pendaftaran)
                     }
                     disabled={submitting}
-                    className="inline-flex items-center rounded-lg bg-amber-800 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-amber-900 transition disabled:opacity-50"
+                    className="inline-flex items-center rounded-lg bg-amber-400 border border-amber-500 px-3.5 py-1.5 text-xs font-bold text-amber-950 hover:bg-amber-500 transition disabled:opacity-50"
                   >
                     {submitting
                       ? "Mengirim ulang..."
@@ -685,7 +685,7 @@ export default function PendaftaranAnggotaView({
                 </div>
                 <Link
                   href="/dashboard/anggota"
-                  className="inline-flex items-center rounded-lg bg-emerald-800 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-900 transition shrink-0"
+                  className="inline-flex items-center rounded-lg bg-emerald-500 border border-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-600 transition shrink-0 shadow-xs"
                 >
                   Buka Dashboard Anggota →
                 </Link>
@@ -802,7 +802,7 @@ export default function PendaftaranAnggotaView({
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                        <span className="rounded-full bg-emerald-500 border border-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                           {dok.status}
                         </span>
                         {dok.url_preview && (
@@ -977,8 +977,8 @@ export default function PendaftaranAnggotaView({
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                             ktpDokumen.status === "Diterima"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800"
+                              ? "bg-emerald-500 text-white font-bold"
+                              : "bg-amber-400 text-amber-950 font-bold"
                           }`}
                         >
                           {ktpDokumen.status === "Pending"
@@ -1073,8 +1073,8 @@ export default function PendaftaranAnggotaView({
                         <span
                           className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                             kkDokumen.status === "Diterima"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800"
+                              ? "bg-emerald-500 text-white font-bold"
+                              : "bg-amber-400 text-amber-950 font-bold"
                           }`}
                         >
                           {kkDokumen.status === "Pending"

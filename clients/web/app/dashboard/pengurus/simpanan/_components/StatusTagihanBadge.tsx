@@ -13,20 +13,24 @@ import type { StatusTagihan } from "@/types/simpanan";
 
 const GAYA: Record<StatusTagihan, { lencana: string; titik: string }> = {
   Lunas: {
-    lencana: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    titik: "bg-emerald-500",
+    lencana:
+      "bg-emerald-500 text-white border-emerald-600 shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]",
+    titik: "bg-white",
   },
   "Dibayar Sebagian": {
-    lencana: "bg-blue-50 text-blue-700 border-blue-200",
-    titik: "bg-blue-500",
+    lencana:
+      "bg-blue-600 text-white border-blue-700 shadow-[0_2px_10px_-2px_rgba(37,99,235,0.5)]",
+    titik: "bg-white",
   },
   "Jatuh Tempo": {
-    lencana: "bg-red-50 text-red-700 border-red-200",
-    titik: "bg-red-500",
+    lencana:
+      "bg-red-600 text-white border-red-700 shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]",
+    titik: "bg-white",
   },
   "Belum Dibayar": {
-    lencana: "bg-amber-50 text-amber-800 border-amber-200",
-    titik: "bg-amber-500",
+    lencana:
+      "bg-amber-400 text-amber-950 border-amber-500 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]",
+    titik: "bg-amber-950",
   },
 };
 
@@ -39,7 +43,7 @@ export default function StatusTagihanBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium ${gaya.lencana}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold ${gaya.lencana}`}
     >
       <span
         aria-hidden="true"

@@ -96,40 +96,40 @@ export function StatusBadge({ status }: { status: string }) {
   };
 
   const gaya: Record<string, string> = {
-    Draft: "bg-slate-100 border-slate-200 text-slate-700",
-    Submitted: "bg-blue-50 border-blue-200 text-blue-700",
-    In_Review: "bg-purple-50 border-purple-200 text-purple-700",
-    Revision: "bg-amber-50 border-amber-200 text-amber-800",
-    Approved: "bg-emerald-50 border-emerald-200 text-emerald-800",
-    Rejected: "bg-rose-50 border-rose-200 text-rose-800",
-    Ditinjau: "bg-purple-50 border-purple-200 text-purple-700",
-    Disetujui: "bg-emerald-50 border-emerald-200 text-emerald-800",
-    Ditolak: "bg-rose-50 border-rose-200 text-rose-800",
+    Draft: "bg-slate-200 border-slate-300 text-slate-800",
+    Submitted: "bg-blue-600 border-blue-700 text-white shadow-[0_2px_10px_-2px_rgba(37,99,235,0.5)]",
+    In_Review: "bg-purple-600 border-purple-700 text-white shadow-[0_2px_10px_-2px_rgba(147,51,234,0.5)]",
+    Revision: "bg-amber-400 border-amber-500 text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]",
+    Approved: "bg-emerald-500 border-emerald-600 text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]",
+    Rejected: "bg-red-600 border-red-700 text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]",
+    Ditinjau: "bg-purple-600 border-purple-700 text-white shadow-[0_2px_10px_-2px_rgba(147,51,234,0.5)]",
+    Disetujui: "bg-emerald-500 border-emerald-600 text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]",
+    Ditolak: "bg-red-600 border-red-700 text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]",
   };
 
   const titik: Record<string, string> = {
-    Draft: "bg-slate-400",
-    Submitted: "bg-blue-600 animate-pulse",
-    In_Review: "bg-purple-600 animate-pulse",
-    Revision: "bg-amber-500",
-    Approved: "bg-emerald-600",
-    Rejected: "bg-rose-600",
-    Ditinjau: "bg-purple-600",
-    Disetujui: "bg-emerald-600",
-    Ditolak: "bg-rose-600",
+    Draft: "bg-slate-600",
+    Submitted: "bg-white animate-pulse",
+    In_Review: "bg-white animate-pulse",
+    Revision: "bg-amber-950",
+    Approved: "bg-white",
+    Rejected: "bg-white",
+    Ditinjau: "bg-white",
+    Disetujui: "bg-white",
+    Ditolak: "bg-white",
   };
 
   const tampilanLabel = labelMap[status] ?? status;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-        gaya[status] ?? "bg-slate-100 border-slate-200 text-slate-600"
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+        gaya[status] ?? "bg-slate-200 border-slate-300 text-slate-800"
       }`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          titik[status] ?? "bg-slate-400"
+          titik[status] ?? "bg-slate-600"
         }`}
       />
       {tampilanLabel}
@@ -156,9 +156,9 @@ export function PengurusBadge({
     <span
       title={nama.length > 0 ? nama.join(", ") : undefined}
       aria-label={label}
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-700 bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(79,70,229,0.5)]"
     >
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-white" />
       Pengurus
     </span>
   );
@@ -167,27 +167,27 @@ export function PengurusBadge({
 /** Badge status keanggotaan (ANGGOTA.Status_Keanggotaan). */
 export function KeanggotaanBadge({ status }: { status: string }) {
   const gaya: Record<string, string> = {
-    Aktif: "bg-emerald-50 border-emerald-200 text-emerald-800",
-    "Tidak Aktif": "bg-slate-100 border-slate-200 text-slate-600",
-    Calon: "bg-amber-50 border-amber-200 text-amber-800",
-    Keluar: "bg-red-50 border-red-200 text-red-800",
+    Aktif: "bg-emerald-500 border-emerald-600 text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]",
+    "Tidak Aktif": "bg-slate-200 border-slate-300 text-slate-800",
+    Calon: "bg-amber-400 border-amber-500 text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]",
+    Keluar: "bg-red-600 border-red-700 text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]",
   };
   const titik: Record<string, string> = {
-    Aktif: "bg-emerald-500",
-    "Tidak Aktif": "bg-slate-400",
-    Calon: "bg-amber-500",
-    Keluar: "bg-red-500",
+    Aktif: "bg-white",
+    "Tidak Aktif": "bg-slate-600",
+    Calon: "bg-amber-950",
+    Keluar: "bg-white",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-        gaya[status] ?? "bg-slate-100 border-slate-200 text-slate-600"
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+        gaya[status] ?? "bg-slate-200 border-slate-300 text-slate-800"
       }`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
-          titik[status] ?? "bg-slate-400"
+          titik[status] ?? "bg-slate-600"
         }`}
       />
       {status}

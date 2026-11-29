@@ -75,5 +75,5 @@ function ShuContent() {
   </PengurusShell>;
 }
 
-function ErrorState({ message, retry }: { message: string; retry: () => void }) { return <div role="alert" className="flex items-center justify-between gap-3 rounded-[16px] border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><span>{message}</span><button onClick={retry} className="rounded-[9px] border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-rose-100 transition cursor-pointer">Coba lagi</button></div>; }
+function ErrorState({ message, retry }: { message: string; retry: () => void }) { return <div role="alert" className="flex items-center justify-between gap-3 rounded-[16px] border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><span>{message}</span><button onClick={retry} className="rounded-[9px] border border-red-700 bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition cursor-pointer">Coba lagi</button></div>; }
 export default function ShuPage() { return <Suspense fallback={<FullPageSpinner label="Memuat informasi SHU..." />}><ShuContent /></Suspense>; }

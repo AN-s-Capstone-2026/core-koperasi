@@ -146,7 +146,7 @@ export default function RegisterPage() {
             className="mb-5 space-y-1 rounded-[12px] border border-red-200 bg-red-50 px-3.5 py-3 text-[12px] text-red-700"
           >
             {errorCode && (
-              <span className="inline-block rounded bg-red-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-800">
+              <span className="inline-block rounded bg-red-600 px-2 py-0.5 font-mono text-[10px] font-bold text-white">
                 {errorCode}
               </span>
             )}

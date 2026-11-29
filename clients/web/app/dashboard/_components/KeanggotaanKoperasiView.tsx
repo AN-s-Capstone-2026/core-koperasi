@@ -165,14 +165,14 @@ export default function KeanggotaanKoperasiView({
               <span className="font-medium">Memuat Data...</span>
             </div>
           ) : adaDataLengkap ? (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-800">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span className="font-medium">Data Resmi Terverifikasi</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500 border border-emerald-600 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]">
+              <span className="h-2 w-2 rounded-full bg-white" />
+              <span>Data Resmi Terverifikasi</span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200/80 text-[11px] text-amber-800">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-400 border border-amber-500 text-[11px] font-bold text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]">
               <span>ℹ</span>
-              <span className="font-medium">Sebagian Data Tidak Ditemukan</span>
+              <span>Sebagian Data Tidak Ditemukan</span>
             </div>
           )}
 
@@ -198,88 +198,90 @@ export default function KeanggotaanKoperasiView({
         <>
           {/* 1. KTA DIGITAL (Kartu Tanda Anggota) */}
           {keanggotaan ? (
-            <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 p-6 sm:p-8 text-white shadow-md border border-slate-700/60">
-              <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-              <div className="absolute -left-12 -bottom-12 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+            <div className="flex justify-center">
+              <section className="relative w-full max-w-[460px] min-h-[275px] overflow-hidden rounded-[22px] bg-gradient-to-br from-[#0B1120] via-slate-900 to-slate-950 p-5 sm:p-6 text-white shadow-[0_20px_45px_-18px_rgba(11,17,32,0.55)] border border-slate-700/70 flex flex-col justify-between">
+                <div className="absolute -right-10 -top-10 h-44 w-44 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+                <div className="absolute -left-10 -bottom-10 h-44 w-44 rounded-full bg-blue-500/15 blur-3xl pointer-events-none" />
 
-              <div className="relative z-10 space-y-6">
-                {/* Top Bar KTA */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-700/60">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-white text-slate-900 flex items-center justify-center font-bold text-sm shadow-xs">
-                      KP
+                <div className="relative z-10 flex flex-col justify-between flex-1 gap-5">
+                  {/* Top Bar KTA */}
+                  <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-white/10">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-9 w-9 shrink-0 rounded-xl bg-white text-[#0B1120] flex items-center justify-center font-extrabold text-xs shadow-xs">
+                        KP
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[9px] uppercase tracking-[0.14em] text-slate-400 font-semibold">
+                          KTA Digital
+                        </p>
+                        <h3 className="text-xs sm:text-sm font-bold tracking-tight text-white truncate">
+                          {koperasi?.nama_koperasi ?? "Profil Koperasi Belum Tersedia"}
+                        </h3>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 border border-emerald-400 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-[0_2px_10px_rgba(16,185,129,0.5)]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                        {keanggotaan.status_keanggotaan}
+                      </span>
+                      {keanggotaan.status_ratifikasi && (
+                        <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white border border-blue-500">
+                          {keanggotaan.status_ratifikasi}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Body KTA: Nomor Anggota & Nama */}
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-[9px] uppercase tracking-[0.14em] text-slate-400 font-semibold">
+                        Nomor Anggota
+                      </p>
+                      <p className="text-lg sm:text-xl font-mono font-bold tracking-[0.16em] text-white mt-0.5">
+                        {keanggotaan.no_anggota}
+                      </p>
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-slate-400 font-medium">
-                        Kartu Tanda Anggota (KTA) Digital
+                      <p className="text-[9px] uppercase tracking-[0.14em] text-slate-400 font-semibold">
+                        Nama Pemegang Kartu
                       </p>
-                      <h3 className="text-sm sm:text-base font-semibold tracking-tight text-white">
-                        {koperasi?.nama_koperasi ?? "Profil Koperasi Belum Tersedia"}
-                      </h3>
+                      <p className="text-sm sm:text-base font-bold text-slate-100 mt-0.5 truncate">
+                        {namaAnggota}
+                      </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 self-start sm:self-auto">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-xs font-semibold text-emerald-300">
-                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                      Status: {keanggotaan.status_keanggotaan}
-                    </span>
-                    {keanggotaan.status_ratifikasi && (
-                      <span className="rounded-full bg-slate-700/80 px-2.5 py-1 text-[11px] font-medium text-slate-300 border border-slate-600/60">
-                        Ratifikasi: {keanggotaan.status_ratifikasi}
-                      </span>
-                    )}
-                  </div>
-                </div>
 
-                {/* Body KTA: Nomor Anggota & Nama */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
-                      Nomor Anggota
-                    </p>
-                    <p className="text-lg sm:text-xl font-mono font-bold tracking-widest text-slate-100 mt-0.5">
-                      {keanggotaan.no_anggota}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
-                      Nama Pemegang Kartu
-                    </p>
-                    <p className="text-base sm:text-lg font-semibold text-slate-100 mt-0.5">
-                      {namaAnggota}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Footer KTA */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-4 border-t border-slate-700/60 text-xs">
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-medium">
-                      Jenis Keanggotaan
-                    </p>
-                    <p className="font-medium text-slate-200 mt-0.5">
-                      {keanggotaan.nama_jenis}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-medium">
-                      Tanggal Bergabung
-                    </p>
-                    <p className="font-medium text-slate-200 mt-0.5">
-                      {formatTanggalIndo(keanggotaan.tanggal_masuk)}
-                    </p>
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <p className="text-[10px] text-slate-400 font-medium">
-                      Unit Kerja
-                    </p>
-                    <p className="font-medium text-slate-200 mt-0.5">
-                      {keanggotaan.unit_kerja || "—"}
-                    </p>
+                  {/* Footer KTA */}
+                  <div className="grid grid-cols-3 gap-3 pt-3.5 border-t border-white/10 text-[11px]">
+                    <div className="min-w-0">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-400 font-medium">
+                        Jenis
+                      </p>
+                      <p className="font-semibold text-slate-100 mt-0.5 truncate">
+                        {keanggotaan.nama_jenis}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-400 font-medium">
+                        Bergabung
+                      </p>
+                      <p className="font-semibold text-slate-100 mt-0.5 truncate">
+                        {formatTanggalIndo(keanggotaan.tanggal_masuk)}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[9px] uppercase tracking-wider text-slate-400 font-medium">
+                        Unit Kerja
+                      </p>
+                      <p className="font-semibold text-slate-100 mt-0.5 truncate">
+                        {keanggotaan.unit_kerja || "—"}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            </div>
           ) : (
             <section className="rounded-xl border border-amber-200 bg-amber-50/70 p-6 shadow-xs space-y-2">
               <h3 className="text-sm font-semibold text-amber-950">

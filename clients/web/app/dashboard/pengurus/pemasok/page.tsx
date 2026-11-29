@@ -204,7 +204,7 @@ export default function PemasokPage() {
                         trigger.current = event.currentTarget;
                         setEditing(item);
                       }}
-                      className="rounded-lg px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 transition cursor-pointer"
+                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 transition cursor-pointer"
                     >
                       Edit
                     </button>

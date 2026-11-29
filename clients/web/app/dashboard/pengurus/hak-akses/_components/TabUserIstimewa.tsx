@@ -37,13 +37,13 @@ function tanggalHariIni(): string {
 function badgeStatusClass(status: string): string {
   switch (status) {
     case "Aktif":
-      return "bg-emerald-50 border-emerald-200 text-emerald-800";
+      return "bg-emerald-500 border-emerald-600 text-white font-bold";
     case "Dicabut":
-      return "bg-rose-50 border-rose-200 text-rose-700";
+      return "bg-red-600 border-red-700 text-white font-bold";
     case "Kedaluwarsa":
-      return "bg-slate-100 border-slate-200 text-slate-600";
+      return "bg-slate-200 border-slate-300 text-slate-800 font-bold";
     default:
-      return "bg-slate-100 border-slate-200 text-slate-700";
+      return "bg-slate-200 border-slate-300 text-slate-800 font-bold";
   }
 }
 
@@ -602,7 +602,7 @@ export function TabUserIstimewa({
                         <button
                           type="button"
                           onClick={() => setConfirmRevokeId(item.id_hak)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                          className="rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
                         >
                           Cabut Hak
                         </button>

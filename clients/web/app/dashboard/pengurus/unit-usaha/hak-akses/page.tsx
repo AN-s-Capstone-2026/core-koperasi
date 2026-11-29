@@ -43,7 +43,7 @@ export default function HakAksesPengelolaPage() {
           <p className="font-medium">{access.error}</p>
           <button
             onClick={access.reload}
-            className="mt-3 rounded-[10px] border border-rose-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50"
+            className="mt-3 rounded-[10px] border border-red-700 bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-red-700"
           >
             Coba lagi
           </button>

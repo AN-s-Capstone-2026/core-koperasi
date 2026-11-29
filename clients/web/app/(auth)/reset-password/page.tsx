@@ -70,7 +70,7 @@ function ResetPasswordContent() {
   if (!token || tokenInvalid) {
     return (
       <div className="w-full max-w-md bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 sm:p-8 text-center space-y-5">
-        <div className="mx-auto h-12 w-12 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-bold text-lg">
+        <div className="mx-auto h-12 w-12 rounded-full bg-red-600 text-white flex items-center justify-center font-bold text-lg shadow-xs">
           ✕
         </div>
         <div className="space-y-1.5">
@@ -105,7 +105,7 @@ function ResetPasswordContent() {
   if (success) {
     return (
       <div className="w-full max-w-md bg-white rounded-xl border border-slate-200/90 shadow-xs p-6 sm:p-8 text-center space-y-5">
-        <div className="mx-auto h-12 w-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">
+        <div className="mx-auto h-12 w-12 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-lg shadow-xs">
           ✓
         </div>
         <div className="space-y-1.5">

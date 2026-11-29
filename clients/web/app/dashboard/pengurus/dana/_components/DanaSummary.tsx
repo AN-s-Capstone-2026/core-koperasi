@@ -60,7 +60,7 @@ export default function DanaSummary({ idKoperasi }: { idKoperasi: number }) {
           <button
             type="button"
             onClick={summary.reload}
-            className="mt-3 rounded-[9px] border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 transition cursor-pointer"
+            className="mt-3 rounded-[9px] border border-red-700 bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition cursor-pointer"
           >
             Coba lagi
           </button>

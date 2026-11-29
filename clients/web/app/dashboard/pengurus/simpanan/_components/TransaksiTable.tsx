@@ -40,9 +40,9 @@ const KELAS_INPUT =
   "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900 outline-none transition focus:ring-2 focus:ring-slate-200";
 
 const KELAS_JENIS: Record<JenisSimpanan, string> = {
-  Wajib: "bg-sky-50 text-sky-700",
-  Pokok: "bg-violet-50 text-violet-700",
-  Sukarela: "bg-emerald-50 text-emerald-700",
+  Wajib: "bg-blue-600 text-white font-bold",
+  Pokok: "bg-violet-600 text-white font-bold",
+  Sukarela: "bg-emerald-500 text-white font-bold",
 };
 
 interface TransaksiTableProps {
@@ -186,7 +186,7 @@ export default function TransaksiTable({
                 <button
                   type="button"
                   onClick={onMuatUlang}
-                  className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-medium text-red-800 transition hover:bg-red-100"
+                  className="rounded-md border border-red-700 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-red-700"
                 >
                   Coba lagi
                 </button>

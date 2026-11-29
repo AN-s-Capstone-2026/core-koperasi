@@ -307,10 +307,10 @@ export function TabAuditLogSistem({ accessToken }: TabAuditLogSistemProps) {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
                           log.status === "Sukses"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                            : "border-rose-200 bg-rose-50 text-rose-700"
+                            ? "border-emerald-600 bg-emerald-500 text-white"
+                            : "border-red-700 bg-red-600 text-white"
                         }`}
                       >
                         {log.status}

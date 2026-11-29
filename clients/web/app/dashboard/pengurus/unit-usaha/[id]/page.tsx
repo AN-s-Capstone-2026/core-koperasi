@@ -237,10 +237,10 @@ export default function UnitUsahaDetailPage() {
                   </p>
                 </div>
                 <span
-                  className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                  className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${
                     detail.status === "Aktif"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "bg-slate-100 text-slate-600"
+                      ? "bg-emerald-500 text-white"
+                      : "bg-slate-200 text-slate-800"
                   }`}
                 >
                   {detail.status}
@@ -373,10 +373,10 @@ export default function UnitUsahaDetailPage() {
                         </td>
                         <td className="px-4 py-3">
                           <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                               item.status === "Tercatat"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-slate-100 text-slate-600"
+                                ? "bg-emerald-500 text-white"
+                                : "bg-slate-200 text-slate-800"
                             }`}
                           >
                             {item.status}
@@ -391,7 +391,7 @@ export default function UnitUsahaDetailPage() {
                           {item.status === "Tercatat" && (
                             <button
                               onClick={() => void reverse(item)}
-                              className="rounded-[8px] border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                              className="rounded-[8px] border border-red-700 bg-red-600 px-2.5 py-1 text-xs font-bold text-white transition-colors hover:bg-red-700"
                             >
                               Balikkan
                             </button>

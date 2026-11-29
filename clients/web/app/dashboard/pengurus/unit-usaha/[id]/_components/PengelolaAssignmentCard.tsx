@@ -99,7 +99,7 @@ export default function PengelolaAssignmentCard({
                 <p className="text-xs text-slate-500">
                   {item.nip} · {item.posisi_fungsional}
                 </p>
-                <p className="mt-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                <p className="mt-1 inline-flex rounded-full bg-emerald-500 px-2.5 py-0.5 text-[11px] font-bold text-white">
                   {item.access_template?.name ??
                     item.role_unit.replaceAll("_", " ")}{" "}
                   · {item.permissions_efektif.length} hak akses
@@ -147,7 +147,7 @@ export default function PengelolaAssignmentCard({
                   type="button"
                   disabled={acting}
                   onClick={() => void release(item.id_pengelola, item.nama)}
-                  className="rounded-[8px] border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-40"
+                  className="rounded-[8px] border border-red-700 bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-40"
                 >
                   Lepas
                 </button>

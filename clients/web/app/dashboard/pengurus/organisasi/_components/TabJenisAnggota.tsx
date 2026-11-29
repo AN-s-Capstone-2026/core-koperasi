@@ -381,10 +381,10 @@ export function TabJenisAnggota({
                         {item.nama_jenis}
                       </h3>
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
                           item.status === "Aktif"
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                            : "border-slate-200 bg-slate-100 text-slate-600"
+                            ? "border-emerald-600 bg-emerald-500 text-white"
+                            : "border-slate-300 bg-slate-200 text-slate-800"
                         }`}
                       >
                         {item.status}
@@ -393,7 +393,7 @@ export function TabJenisAnggota({
                         Urutan #{item.urutan}
                       </span>
                       {detail ? (
-                        <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] text-sky-800">
+                        <span className="rounded-full bg-blue-600 border border-blue-700 px-2.5 py-0.5 text-[11px] font-bold text-white">
                           {detail.jumlah_anggota} anggota
                         </span>
                       ) : null}
@@ -442,7 +442,7 @@ export function TabJenisAnggota({
                             setConfirmDeleteId(item.id_jenis_anggota);
                             setEditingId(null);
                           }}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                          className="rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
                         >
                           Nonaktifkan
                         </button>

@@ -184,7 +184,7 @@ function TransaksiSimpananContent() {
                     muatUlangTagihan();
                     muatUlangKonfigurasi();
                   }}
-                  className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-medium text-red-800 transition hover:bg-red-100"
+                  className="rounded-md border border-red-700 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-red-700"
                 >
                   Coba lagi
                 </button>

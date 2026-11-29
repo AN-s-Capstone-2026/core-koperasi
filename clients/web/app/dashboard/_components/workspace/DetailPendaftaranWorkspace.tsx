@@ -436,7 +436,7 @@ export function DetailPendaftaranWorkspace({
                 <h2 className="text-sm font-semibold text-slate-900">
                   Data Identitas Kependudukan
                 </h2>
-                <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                <span className="text-[11px] font-bold text-white bg-emerald-500 px-2.5 py-0.5 rounded-full border border-emerald-600">
                   Terverifikasi
                 </span>
               </div>
@@ -532,12 +532,12 @@ export function DetailPendaftaranWorkspace({
                             {dok.jenis}
                           </span>
                           <span
-                            className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                               dok.status === "Diterima"
-                                ? "bg-emerald-100 border border-emerald-300 text-emerald-800"
+                                ? "bg-emerald-500 border border-emerald-600 text-white"
                                 : dok.status === "Pending"
-                                  ? "bg-amber-100 border border-amber-300 text-amber-800"
-                                  : "bg-rose-100 border border-rose-300 text-rose-800"
+                                  ? "bg-amber-400 border border-amber-500 text-amber-950"
+                                  : "bg-red-600 border border-red-700 text-white"
                             }`}
                           >
                             {dok.status === "Pending"
@@ -576,7 +576,7 @@ export function DetailPendaftaranWorkspace({
                                   )
                                 }
                                 disabled={memproses}
-                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-600 transition disabled:opacity-50"
                                 title="Verifikasi Dokumen Ini"
                               >
                                 ✓ Terima
@@ -590,7 +590,7 @@ export function DetailPendaftaranWorkspace({
                                   )
                                 }
                                 disabled={memproses}
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100 transition disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-700 bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition disabled:opacity-50"
                                 title="Tolak Dokumen Ini"
                               >
                                 ✕ Tolak
@@ -634,7 +634,7 @@ export function DetailPendaftaranWorkspace({
                   type="button"
                   onClick={handleMulaiReview}
                   disabled={memproses}
-                  className="rounded-lg border border-blue-300 bg-white px-3.5 py-2 text-xs font-medium text-blue-800 hover:bg-blue-100/60 transition shrink-0 disabled:opacity-50"
+                  className="rounded-lg border border-blue-700 bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 transition shrink-0 disabled:opacity-50"
                 >
                   {memproses ? "Memproses..." : "Tandai Sedang Ditinjau"}
                 </button>
@@ -649,7 +649,7 @@ export function DetailPendaftaranWorkspace({
                   type="button"
                   onClick={handleBukaModalTolak}
                   disabled={memproses}
-                  className="rounded-lg border border-rose-300 bg-rose-50/50 px-4 py-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition disabled:opacity-50"
+                  className="rounded-lg border border-red-700 bg-red-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-red-700 transition disabled:opacity-50 shadow-xs"
                 >
                   ✕ Tolak Permohonan
                 </button>
@@ -658,7 +658,7 @@ export function DetailPendaftaranWorkspace({
                   type="button"
                   onClick={handleBukaModalSetujui}
                   disabled={memproses}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 shadow-xs"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-600 bg-emerald-500 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-600 transition disabled:opacity-50 shadow-xs"
                 >
                   <span>✓ Setujui &amp; Pilih Role Anggota</span>
                 </button>
@@ -708,10 +708,10 @@ export function DetailPendaftaranWorkspace({
                             {rw.aksi}
                           </code>
                           <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                               rw.status === "Sukses"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-rose-200 bg-rose-50 text-rose-700"
+                                ? "border-emerald-600 bg-emerald-500 text-white"
+                                : "border-red-700 bg-red-600 text-white"
                             }`}
                           >
                             {rw.status}

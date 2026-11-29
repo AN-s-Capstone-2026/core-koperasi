@@ -35,23 +35,23 @@ const GAYA_SEL: Record<
   { sel: string; titik: string; label: string }
 > = {
   Lunas: {
-    sel: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
-    titik: "bg-emerald-500",
+    sel: "border-emerald-600 bg-emerald-500 text-white font-bold hover:bg-emerald-600",
+    titik: "bg-white",
     label: "Lunas",
   },
   "Dibayar Sebagian": {
-    sel: "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
-    titik: "bg-blue-500",
+    sel: "border-blue-700 bg-blue-600 text-white font-bold hover:bg-blue-700",
+    titik: "bg-white",
     label: "Dibayar sebagian",
   },
   "Jatuh Tempo": {
-    sel: "border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
-    titik: "bg-red-500",
+    sel: "border-red-700 bg-red-600 text-white font-bold hover:bg-red-700",
+    titik: "bg-white",
     label: "Jatuh tempo",
   },
   "Belum Dibayar": {
-    sel: "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100",
-    titik: "bg-amber-500",
+    sel: "border-amber-500 bg-amber-400 text-amber-950 font-bold hover:bg-amber-500",
+    titik: "bg-amber-950",
     label: "Belum dibayar",
   },
 };
@@ -237,7 +237,7 @@ export default function BukuArisanMatrix({
                 <button
                   type="button"
                   onClick={onMuatUlang}
-                  className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-medium text-red-800 transition hover:bg-red-100"
+                  className="rounded-md border border-red-700 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-red-700"
                 >
                   Coba lagi
                 </button>

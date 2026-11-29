@@ -42,9 +42,9 @@ interface PemilihAnggotaProps {
 }
 
 const kelasStatus = (status: string): string => {
-  if (status === "Aktif") return "bg-emerald-50 text-emerald-700";
-  if (status === "Keluar") return "bg-slate-200 text-slate-700";
-  return "bg-amber-50 text-amber-800";
+  if (status === "Aktif") return "bg-emerald-500 text-white font-bold";
+  if (status === "Keluar") return "bg-slate-200 text-slate-800 font-bold";
+  return "bg-amber-400 text-amber-950 font-bold";
 };
 
 export default function PemilihAnggota({

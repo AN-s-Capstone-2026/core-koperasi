@@ -171,10 +171,10 @@ export default function TemplateManager({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span
-                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                    className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                       template.source === "SYSTEM"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-blue-50 text-blue-700"
+                        ? "bg-emerald-500 text-white"
+                        : "bg-blue-600 text-white"
                     }`}
                   >
                     {template.source === "SYSTEM" ? "Bawaan" : "Khusus"}
@@ -206,17 +206,17 @@ export default function TemplateManager({
               </ul>
             </div>
 
-            <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4 text-xs font-semibold">
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-4 text-xs font-bold">
               <button
                 onClick={() => open(template, "duplicate")}
-                className="rounded-[8px] border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-emerald-800 transition-colors hover:bg-emerald-100"
+                className="rounded-[8px] border border-emerald-600 bg-emerald-500 px-3 py-1.5 text-white transition-colors hover:bg-emerald-600"
               >
                 Duplikasi
               </button>
               {template.is_editable && (
                 <button
                   onClick={() => open(template)}
-                  className="rounded-[8px] border border-slate-200 bg-white px-3 py-1.5 text-slate-700 transition-colors hover:bg-slate-50"
+                  className="rounded-[8px] border border-blue-700 bg-blue-600 px-3 py-1.5 text-white transition-colors hover:bg-blue-700"
                 >
                   Ubah
                 </button>
@@ -224,7 +224,7 @@ export default function TemplateManager({
               {template.is_deletable && (
                 <button
                   onClick={() => void remove(template)}
-                  className="rounded-[8px] border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-rose-700 transition-colors hover:bg-rose-100"
+                  className="rounded-[8px] border border-red-700 bg-red-600 px-3 py-1.5 text-white transition-colors hover:bg-red-700"
                 >
                   Hapus
                 </button>

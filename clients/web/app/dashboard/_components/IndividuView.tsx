@@ -41,8 +41,8 @@ export default function IndividuView({
         <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 mb-6 border-b border-slate-100 gap-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 mb-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 border border-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)] mb-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-white" />
                 Data Terverifikasi
               </div>
               <h2 className="text-xl font-semibold text-slate-900">

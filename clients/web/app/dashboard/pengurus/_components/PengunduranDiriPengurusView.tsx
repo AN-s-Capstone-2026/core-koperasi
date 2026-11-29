@@ -41,43 +41,43 @@ function renderStatusBadge(status: StatusPengunduranDiri) {
   switch (status) {
     case "Diajukan":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 border border-blue-700 px-2.5 py-0.5 text-[11px] font-bold text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
           Diajukan
         </span>
       );
     case "Ditinjau":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-0.5 text-[11px] font-semibold text-purple-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-purple-600 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-600 border border-purple-700 px-2.5 py-0.5 text-[11px] font-bold text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
           Ditinjau
         </span>
       );
     case "Menunggu_Pelunasan":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-950 animate-pulse" />
           Menunggu Pelunasan
         </span>
       );
     case "Disetujui":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 border border-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           Disetujui (Berhenti)
         </span>
       );
     case "Ditolak":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-700 px-2.5 py-0.5 text-[11px] font-bold text-white">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           Ditolak
         </span>
       );
     case "Dibatalkan":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-300 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-          <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 border border-slate-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-800">
+          <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
           Dibatalkan
         </span>
       );
@@ -426,7 +426,7 @@ export default function PengunduranDiriPengurusView() {
                       {terpilih.id_pengajuan}
                     </span>
                     {terpilih.is_mock && (
-                      <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-900">
+                      <span className="rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[10px] font-bold text-amber-950">
                         Contoh data mock
                       </span>
                     )}
@@ -498,7 +498,7 @@ export default function PengunduranDiriPengurusView() {
                             )
                           </p>
                         </div>
-                        <span className="shrink-0 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
+                        <span className="shrink-0 rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold text-white border border-emerald-600">
                           Terlampir
                         </span>
                       </li>
@@ -555,11 +555,11 @@ export default function PengunduranDiriPengurusView() {
                         </h4>
                       </div>
                       {evaluasi.kewajiban_lunas ? (
-                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+                        <span className="rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-bold text-white">
                           ✓ Lunas (Tidak Ada Tunggakan)
                         </span>
                       ) : (
-                        <span className="rounded-full bg-amber-100 px-3 py-1 text-[11px] font-semibold text-amber-900">
+                        <span className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold text-amber-950">
                           ⚠ Ada Kewajiban Belum Lunas (
                           {formatRupiah(
                             terpilih.ringkasan_keuangan.total_seluruh_kewajiban,
@@ -714,7 +714,7 @@ export default function PengunduranDiriPengurusView() {
                       </p>
                     </div>
                     {evaluasi.jabatan_aktif_bersih ? (
-                      <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+                      <span className="shrink-0 rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-bold text-white">
                         ✓ Tidak Ada Jabatan Aktif
                       </span>
                     ) : (
@@ -750,7 +750,7 @@ export default function PengunduranDiriPengurusView() {
                         </h4>
                       </div>
                       {terpilih.berita_acara_dibuat && (
-                        <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800">
+                        <span className="rounded-full bg-emerald-500 px-3 py-1 text-[11px] font-bold text-white">
                           ✓ Berita Acara Tersusun
                         </span>
                       )}
@@ -847,10 +847,10 @@ export default function PengunduranDiriPengurusView() {
                           type="button"
                           disabled={!evaluasi.siap_disetujui}
                           onClick={() => setModeKeputusan("setujui")}
-                          className={`rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer ${
+                          className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
                             modeKeputusan === "setujui"
-                              ? "bg-emerald-700 text-white"
-                              : "bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
+                              ? "bg-emerald-600 text-white ring-2 ring-emerald-300"
+                              : "bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-40"
                           }`}
                         >
                           Ya, Setujui & Cairkan Simpanan
@@ -858,10 +858,10 @@ export default function PengunduranDiriPengurusView() {
                         <button
                           type="button"
                           onClick={() => setModeKeputusan("tolak")}
-                          className={`rounded-lg px-4 py-2 text-xs font-semibold transition cursor-pointer ${
+                          className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
                             modeKeputusan === "tolak"
-                              ? "bg-rose-700 text-white"
-                              : "border border-rose-300 bg-white text-rose-700 hover:bg-rose-50"
+                              ? "bg-red-700 text-white ring-2 ring-red-300"
+                              : "border border-red-700 bg-red-600 text-white hover:bg-red-700"
                           }`}
                         >
                           Tidak, Tolak Pengajuan

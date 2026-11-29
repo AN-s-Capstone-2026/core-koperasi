@@ -148,7 +148,7 @@ export default function DaftarPengelolaPage() {
           <button
             type="button"
             onClick={muatUlang}
-            className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50"
+            className="mt-3 rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700"
           >
             Coba lagi
           </button>

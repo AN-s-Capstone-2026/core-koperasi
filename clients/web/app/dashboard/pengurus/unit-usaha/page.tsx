@@ -177,7 +177,7 @@ export default function UnitUsahaPage() {
         <div role="alert" className="rounded-[18px] border border-rose-200/80 bg-rose-50/90 p-5 text-sm text-rose-800">
           <p className="font-semibold">Data unit tidak dapat dimuat.</p>
           <p className="mt-1 text-xs">{unit.error}</p>
-          <button onClick={unit.reload} className="mt-3 rounded-[9px] border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold hover:bg-rose-100 transition cursor-pointer">Coba lagi</button>
+          <button onClick={unit.reload} className="mt-3 rounded-[9px] border border-red-700 bg-red-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition cursor-pointer">Coba lagi</button>
         </div>
       ) : unit.units.length === 0 ? (
         <div className="rounded-[20px] border border-dashed border-slate-300 bg-white p-10 text-center">
@@ -194,7 +194,7 @@ export default function UnitUsahaPage() {
               {unit.units.map((item) => (
                 <tr key={item.id_unit_usaha} className="hover:bg-[#F8FAFF] transition-colors">
                   <td className="px-5 py-4"><Link href={`/dashboard/pengurus/unit-usaha/${item.id_unit_usaha}`} className="font-bold text-[#0B1120] hover:text-blue-700 hover:underline">{item.nama_unit}</Link><p className="mt-0.5 text-xs text-slate-500">{item.jenis_label}</p></td>
-                  <td className="px-5 py-4"><span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${item.status === "Aktif" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-100 text-slate-600"}`}>{item.status}</span></td>
+                  <td className="px-5 py-4"><span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${item.status === "Aktif" ? "border-emerald-600 bg-emerald-500 text-white" : "border-slate-300 bg-slate-200 text-slate-800"}`}>{item.status}</span></td>
                   <td className="px-5 py-4 text-slate-700">{item.pengelola.length > 0 ? `${item.pengelola.length} orang` : "Belum ditugaskan"}</td>
                   <td className="px-5 py-4 text-right font-mono text-xs font-semibold text-[#0B1120]">{rupiah.format(item.saldo_saat_ini)}</td>
                   <td className="px-5 py-4 text-right text-slate-500">{item.jumlah_transaksi} transaksi sepanjang waktu</td>

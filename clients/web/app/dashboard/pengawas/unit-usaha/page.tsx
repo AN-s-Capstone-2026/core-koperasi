@@ -60,7 +60,7 @@ export default function PengawasUnitUsahaPage() {
             dan Buku Kas. Tidak ada tombol tambah, ubah status, pembalikan, atau unggah berkas.
           </p>
         </div>
-        <span className="border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-amber-900">
+        <span className="rounded-full border border-amber-500 bg-amber-400 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-950">
           Baca saja
         </span>
       </div>
@@ -156,7 +156,7 @@ export default function PengawasUnitUsahaPage() {
                   </td>
                   <td className="px-4 py-4 text-slate-700">{item.jenis_label}</td>
                   <td className="px-4 py-4">
-                    <span className={`inline-flex border px-2 py-1 text-[11px] font-semibold ${item.status === "Aktif" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-600"}`}>
+                    <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${item.status === "Aktif" ? "border-emerald-600 bg-emerald-500 text-white" : "border-slate-300 bg-slate-200 text-slate-800"}`}>
                       {item.status}
                     </span>
                   </td>

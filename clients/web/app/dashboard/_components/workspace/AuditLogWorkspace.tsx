@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SegmentedTabs } from "@/components/ui";
 import { AlertBox } from "@/app/dashboard/pengurus/_components/PengurusStates";
 import { TabAuditLogSistem } from "@/app/dashboard/pengurus/audit-log/_components/TabAuditLogSistem";
 import { TabRiwayatAnggotaLookup } from "@/app/dashboard/pengurus/audit-log/_components/TabRiwayatAnggotaLookup";
@@ -30,51 +31,25 @@ export function AuditLogWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab("audit-log")}
-            className={`rounded-lg px-3 py-2.5 text-left transition ${
-              activeTab === "audit-log"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <div className="text-xs font-semibold">Audit Log Sistem</div>
-            <div
-              className={`mt-0.5 text-[11px] ${
-                activeTab === "audit-log" ? "text-slate-300" : "text-slate-400"
-              }`}
-            >
-              Log seluruh perubahan data, IP, dan detail JSON diff
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("riwayat-anggota")}
-            className={`rounded-lg px-3 py-2.5 text-left transition ${
-              activeTab === "riwayat-anggota"
-                ? "bg-slate-900 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-            }`}
-          >
-            <div className="text-xs font-semibold">
-              Jejak Keputusan &amp; Riwayat Anggota
-            </div>
-            <div
-              className={`mt-0.5 text-[11px] ${
-                activeTab === "riwayat-anggota"
-                  ? "text-slate-300"
-                  : "text-slate-400"
-              }`}
-            >
-              Riwayat pengangkatan, pencopotan jabatan, dan keluar anggota
-            </div>
-          </button>
-        </div>
-      </div>
+      <SegmentedTabs
+        ariaLabel="Navigasi Audit & Keputusan"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        columnsClassName="grid-cols-1 sm:grid-cols-2"
+        tabs={[
+          {
+            id: "audit-log",
+            label: "Audit Log Sistem",
+            description: "Log seluruh perubahan data, IP, dan detail JSON diff",
+          },
+          {
+            id: "riwayat-anggota",
+            label: "Jejak Keputusan & Riwayat Anggota",
+            description:
+              "Riwayat pengangkatan, pencopotan jabatan, dan keluar anggota",
+          },
+        ]}
+      />
 
       {!accessToken ? null : activeTab === "audit-log" ? (
         canViewAuditLog ? (

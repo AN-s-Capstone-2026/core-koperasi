@@ -1,26 +1,101 @@
 @import "tailwindcss";
 
 :root {
+  /* Core Koperasi — Design System Tokens */
+  --ck-navy: #0b1120;
+  --ck-navy-hover: #172038;
+  --ck-sidebar-bg: #111827;
+  --ck-sidebar-surface: #1b2436;
+  --ck-sidebar-border: rgba(255, 255, 255, 0.08);
+
+  --ck-canvas: #f4f7fb;
+  --ck-surface: #ffffff;
+  --ck-surface-tint: #f1f5ff;
+  --ck-surface-subtle: #f8fafc;
+  --ck-border-subtle: rgba(148, 163, 184, 0.22);
+
+  --ck-ink-primary: #0b1120;
+  --ck-ink-secondary: #64748b;
+  --ck-ink-muted: #94a3b8;
+
+  --ck-mint-bg: #dcfce7;
+  --ck-mint-text: #15803d;
+  --ck-blue-bg: #eff6ff;
+  --ck-blue-text: #1d4ed8;
+
+  --ck-radius-card: 20px;
+  --ck-radius-item: 14px;
+  --ck-radius-control: 10px;
+
+  --ck-shadow-card:
+    0 12px 32px -16px rgba(15, 23, 42, 0.09),
+    0 2px 8px -2px rgba(15, 23, 42, 0.04);
+  --ck-shadow-card-hover:
+    0 18px 38px -16px rgba(37, 99, 235, 0.16),
+    0 4px 12px -4px rgba(15, 23, 42, 0.06);
+
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0b1120;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: "Plus Jakarta Sans", var(--font-geist-sans), Inter, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Penyelarasan lembut untuk kartu, input, tombol & dialog legacy di dalam AppShell */
+.ck-app-main .rounded-xl.border.border-slate-200.bg-white,
+.ck-app-main section.border.bg-white,
+.ck-app-main div.border.bg-white,
+.ck-app-main form.border.bg-white {
+  border-radius: 18px;
+  border-color: rgba(148, 163, 184, 0.22);
+  box-shadow: var(--ck-shadow-card);
+}
+
+.ck-app-main dialog {
+  border-radius: 20px;
+  border-color: rgba(148, 163, 184, 0.25);
+  box-shadow: 0 24px 60px -15px rgba(11, 17, 32, 0.22);
+}
+
+.ck-app-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.ck-app-main select,
+.ck-app-main textarea {
+  border-radius: 10px;
+}
+
+.ck-app-main button:not([class*="rounded-"]) {
+  border-radius: 10px;
+}
+
+.ck-app-main table thead {
+  background-color: #f8fafc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

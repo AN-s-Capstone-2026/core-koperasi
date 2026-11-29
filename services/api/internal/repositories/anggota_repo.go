@@ -302,6 +302,55 @@ func (r *AnggotaRepository) HasActivePosition(ctx context.Context, id int) (bool
 	return exists, err
 }
 
+func (r *AnggotaRepository) IndividuExists(ctx context.Context, idIndividu int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM individu WHERE id_individu=$1)`, idIndividu).Scan(&exists)
+	return exists, err
+}
+
+func (r *AnggotaRepository) HasActiveMembership(ctx context.Context, koperasiID, idIndividu int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM anggota
+			WHERE id_koperasi=$1 AND id_individu=$2 AND status_keanggotaan IN ('Aktif','Calon')
+		)`, koperasiID, idIndividu,
+	).Scan(&exists)
+	return exists, err
+}
+
+func (r *AnggotaRepository) NextMemberNumber(ctx context.Context, koperasiID int) (string, error) {
+	var next int64
+	err := r.db.QueryRow(ctx, `
+		SELECT COALESCE(MAX(substring(no_anggota FROM 3)::bigint), 0) + 1
+		FROM anggota
+		WHERE id_koperasi=$1 AND no_anggota ~ '^A-[0-9]+$'`, koperasiID,
+	).Scan(&next)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("A-%04d", next), nil
+}
+
+func (r *AnggotaRepository) Create(
+	ctx context.Context,
+	koperasiID, idIndividu, idJenisAnggota int,
+	unitID *int,
+	nomor string,
+	tanggalMasuk time.Time,
+) (int, error) {
+	var id int
+	err := r.db.QueryRow(ctx, `
+		INSERT INTO anggota (
+			id_koperasi, id_individu, id_jenis_anggota, id_unit_kerja,
+			no_anggota, tanggal_masuk, status_keanggotaan
+		) VALUES ($1,$2,$3,$4,$5,$6,'Aktif')
+		RETURNING id_anggota`,
+		koperasiID, idIndividu, idJenisAnggota, unitID, nomor, tanggalMasuk,
+	).Scan(&id)
+	return id, err
+}
+
 func (r *AnggotaRepository) Remove(ctx context.Context, id int) (*models.AnggotaDetail, error) {
 	before, err := r.Lock(ctx, id)
 	if err != nil {

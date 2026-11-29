@@ -16,6 +16,8 @@ import (
 
 var (
 	ErrAnggotaNotFound         = errors.New("anggota not found")
+	ErrAnggotaIndividuNotFound = errors.New("individu not found")
+	ErrAnggotaAlreadyExists    = errors.New("individu is already an active member")
 	ErrAnggotaInvalid          = errors.New("invalid anggota input")
 	ErrAnggotaDuplicate        = errors.New("duplicate member number")
 	ErrAnggotaTypeInactive     = errors.New("member type is not active")
@@ -25,6 +27,13 @@ var (
 	ErrAnggotaDateInvalid      = errors.New("membership date is invalid")
 	ErrAnggotaAlreadyRemoved   = errors.New("membership is already closed")
 )
+
+type AnggotaCreateInput struct {
+	IDIndividu     int
+	IDJenisAnggota int
+	UnitID         *int
+	TanggalMasuk   time.Time
+}
 
 type AnggotaService struct {
 	pool      *pgxpool.Pool
@@ -72,6 +81,84 @@ func (s *AnggotaService) Detail(ctx context.Context, id int) (*models.AnggotaDet
 		return nil, err
 	}
 	return s.prepareDetail(ctx, item)
+}
+
+func (s *AnggotaService) Create(ctx context.Context, actorID int, input AnggotaCreateInput) (*models.AnggotaDetail, error) {
+	if input.IDIndividu <= 0 || input.IDJenisAnggota <= 0 {
+		return nil, ErrAnggotaInvalid
+	}
+	today, err := time.Parse("2006-01-02", time.Now().Format("2006-01-02"))
+	if err != nil {
+		return nil, err
+	}
+	if input.TanggalMasuk.After(today) {
+		return nil, ErrAnggotaDateInvalid
+	}
+
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	repo := s.repo.WithTx(tx)
+
+	koperasiID, err := repo.KoperasiID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	indExists, err := repo.IndividuExists(ctx, input.IDIndividu)
+	if err != nil {
+		return nil, err
+	}
+	if !indExists {
+		return nil, ErrAnggotaIndividuNotFound
+	}
+	alreadyMember, err := repo.HasActiveMembership(ctx, koperasiID, input.IDIndividu)
+	if err != nil {
+		return nil, err
+	}
+	if alreadyMember {
+		return nil, ErrAnggotaAlreadyExists
+	}
+	jenisAktif, err := repo.ValidateJenis(ctx, koperasiID, input.IDJenisAnggota)
+	if err != nil {
+		return nil, err
+	}
+	if !jenisAktif {
+		return nil, ErrAnggotaTypeInactive
+	}
+	if input.UnitID != nil {
+		unitAktif, err := repo.ValidateUnit(ctx, koperasiID, *input.UnitID)
+		if err != nil {
+			return nil, err
+		}
+		if !unitAktif {
+			return nil, ErrAnggotaUnitInactive
+		}
+	}
+
+	nomor, err := repo.NextMemberNumber(ctx, koperasiID)
+	if err != nil {
+		return nil, err
+	}
+	newID, err := repo.Create(ctx, koperasiID, input.IDIndividu, input.IDJenisAnggota, input.UnitID, nomor, input.TanggalMasuk)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.keputusan.RecordTx(ctx, tx, KeputusanInput{
+		Entitas: "anggota", IDEntitas: newID, Jenis: "terima", Dasar: "pengurus",
+		IDPengurus: &actorID, Status: "sementara", Catatan: "penambahan anggota langsung oleh pengurus",
+	}); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	if ownerID, err := s.repo.UserID(ctx, newID); err == nil {
+		_ = s.perm.InvalidateCache(ctx, ownerID)
+	}
+	return s.Detail(ctx, newID)
 }
 
 func (s *AnggotaService) prepareDetail(ctx context.Context, item *models.AnggotaDetail) (*models.AnggotaDetail, error) {

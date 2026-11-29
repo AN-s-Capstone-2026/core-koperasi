@@ -287,6 +287,10 @@ func Register(
 		middleware.RequirePermission(permSvc, "anggota.view.all"),
 		anggotaHandler.List,
 	)
+	anggota.Post("/",
+		middleware.RequirePermission(permSvc, "anggota.manage"),
+		anggotaHandler.Create,
+	)
 	anggota.Get("/:id/riwayat",
 		middleware.RequirePermission(permSvc, "anggota.view.all"),
 		anggotaHandler.History,

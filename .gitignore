@@ -60,6 +60,7 @@ backups/
 !scripts/03-bootstrap-admin.sql
 !scripts/04-pendaftaran-aktif-index.sql
 !scripts/05-anggota-unit-kerja.sql
+!scripts/06-pengunduran-diri.sql
 # ============================================
 # SSL / Certificates
 # ============================================

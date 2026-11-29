@@ -25,7 +25,7 @@ func TestDokumenValidators(t *testing.T) {
 		}
 	}
 
-	for _, value := range []string{"pendaftaran", "akses_layanan", "profil"} {
+	for _, value := range []string{"pendaftaran", "akses_layanan", "profil", "pengunduran_diri"} {
 		if !validDokumenTujuan(value) {
 			t.Errorf("validDokumenTujuan(%q) = false", value)
 		}

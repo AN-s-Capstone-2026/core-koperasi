@@ -16,13 +16,16 @@ import {
   ShortcutCard,
   StatCard,
 } from "@/components/ui";
-import { DUMMY_KEANGGOTAAN_KOPERASI } from "@/lib/dummy-koperasi";
+import { fetchMeAnggota, fetchProfilKoperasi } from "@/lib/koperasi";
+import { fetchRiwayatPendaftaranSaya } from "@/lib/pendaftaran";
 import {
   fetchDataDashboardAnggota,
   formatRupiah,
 } from "@/lib/tagihan-simpanan";
 import type { DataDashboardAnggota } from "@/lib/tagihan-simpanan";
 import type { MeResponseData } from "@/types/auth";
+import type { KoperasiPublicData, MeAnggotaData } from "@/types/koperasi";
+import type { PendaftaranAnggotaItem } from "@/types/pendaftaran";
 
 interface OverviewAnggotaViewProps {
   user: MeResponseData | null;
@@ -33,6 +36,12 @@ export default function OverviewAnggotaView({
 }: OverviewAnggotaViewProps) {
   const [dataDashboard, setDataDashboard] =
     useState<DataDashboardAnggota | null>(null);
+  const [meAnggota, setMeAnggota] = useState<MeAnggotaData | null>(null);
+  const [profilKoperasi, setProfilKoperasi] =
+    useState<KoperasiPublicData | null>(null);
+  const [pendaftaranDisetujui, setPendaftaranDisetujui] =
+    useState<PendaftaranAnggotaItem | null>(null);
+  const [notifDitutup, setNotifDitutup] = useState(false);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
 
   useEffect(() => {
@@ -43,22 +52,71 @@ export default function OverviewAnggotaView({
       const idKoperasi = user?.id_koperasi;
       const idAnggota = user?.id_anggota;
 
-      const hasil =
-        token && idKoperasi != null && idAnggota != null
-          ? await fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
-          : null;
+      if (idAnggota != null) {
+        const keyNotif = `notif_anggota_diterima_${idAnggota}`;
+        if (localStorage.getItem(keyNotif) === "1" && !batal) {
+          setNotifDitutup(true);
+        }
+      }
+
+      const [hasilDashboard, anggotaData, koperasiData, riwayatPendaftaran] =
+        await Promise.all([
+          token && idKoperasi != null && idAnggota != null
+            ? fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
+            : Promise.resolve(null),
+          token ? fetchMeAnggota(token) : Promise.resolve(null),
+          fetchProfilKoperasi(),
+          token ? fetchRiwayatPendaftaranSaya(token) : Promise.resolve(null),
+        ]);
 
       if (!batal) {
-        setDataDashboard(hasil?.success ? hasil.data : null);
+        setDataDashboard(hasilDashboard?.success ? hasilDashboard.data : null);
+        setMeAnggota(anggotaData);
+        setProfilKoperasi(koperasiData);
+        if (
+          riwayatPendaftaran?.success &&
+          Array.isArray(riwayatPendaftaran.data)
+        ) {
+          const approved = riwayatPendaftaran.data.find(
+            (item) => item.status === "Approved",
+          );
+          setPendaftaranDisetujui(approved ?? null);
+        }
         setLoadingDashboard(false);
       }
     })();
 
     return () => {
-      batal = false;
       batal = true;
     };
   }, [user?.id_koperasi, user?.id_anggota]);
+
+  const tutupNotifikasiPenerimaan = () => {
+    const idTarget = meAnggota?.id_anggota ?? user?.id_anggota;
+    if (idTarget != null) {
+      localStorage.setItem(`notif_anggota_diterima_${idTarget}`, "1");
+    }
+    setNotifDitutup(true);
+  };
+
+  const namaKoperasi = profilKoperasi?.nama_koperasi ?? "Koperasi";
+  const nomorAnggota =
+    meAnggota?.no_anggota ??
+    dataDashboard?.simpanan_sukarela?.no_anggota ??
+    (user?.id_anggota != null
+      ? `Anggota #${user.id_anggota}`
+      : "Anggota Aktif");
+  const statusKeanggotaan =
+    meAnggota?.status_keanggotaan ?? (user?.is_anggota ? "Aktif" : "Terdaftar");
+  const jenisAnggota =
+    meAnggota?.nama_jenis ??
+    pendaftaranDisetujui?.nama_jenis ??
+    "Anggota Koperasi";
+  const unitKerja = meAnggota?.unit_kerja || "Belum ditetapkan";
+  const tampilkanNotifDiterima =
+    !loadingDashboard &&
+    !notifDitutup &&
+    (meAnggota !== null || pendaftaranDisetujui !== null);
 
   const ringkasanTagihan = dataDashboard?.ringkasan;
   const simpananSukarela = dataDashboard?.simpanan_sukarela;
@@ -85,21 +143,71 @@ export default function OverviewAnggotaView({
 
   return (
     <div className="space-y-6">
+      {tampilkanNotifDiterima && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <IconShieldCheck className="h-4 w-4" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-[13px] font-bold text-emerald-950">
+                Selamat! Pendaftaran Anggota Anda Telah Diterima
+              </p>
+              <p className="text-[12px] text-emerald-900/90 leading-relaxed">
+                Anda resmi terdaftar sebagai anggota{" "}
+                <span className="font-semibold">{namaKoperasi}</span>
+                {meAnggota?.no_anggota ? (
+                  <>
+                    {" "}
+                    dengan nomor anggota{" "}
+                    <span className="font-mono font-semibold">
+                      {meAnggota.no_anggota}
+                    </span>
+                  </>
+                ) : null}
+                {pendaftaranDisetujui?.no_pendaftaran ? (
+                  <> (No. Pendaftaran {pendaftaranDisetujui.no_pendaftaran})</>
+                ) : null}
+                . Status keanggotaan:{" "}
+                <span className="font-semibold">{statusKeanggotaan}</span>
+                {meAnggota?.status_ratifikasi
+                  ? ` · Ratifikasi: ${meAnggota.status_ratifikasi}`
+                  : ""}
+                .
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ButtonLink
+              href="/dashboard/anggota/keanggotaan"
+              variant="primary"
+              size="sm"
+            >
+              Lihat KTA Digital
+            </ButtonLink>
+            <button
+              type="button"
+              onClick={tutupNotifikasiPenerimaan}
+              className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[12px] font-medium text-emerald-900 hover:bg-emerald-100/70 transition-colors"
+            >
+              Tutup notifikasi
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Welcome Banner Anggota */}
       <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:p-7">
         <div className="space-y-2.5">
           <Badge variant="success" dot>
-            ✓ Anggota Aktif •{" "}
-            {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.no_anggota}
+            ✓ {statusKeanggotaan} • {nomorAnggota}
           </Badge>
           <h2 className="text-[20px] sm:text-[22px] font-extrabold tracking-[-0.02em] text-[#0B1120] leading-tight">
             Selamat Datang di Dashboard Anggota Koperasi
           </h2>
           <p className="text-[13px] text-slate-500 max-w-2xl leading-relaxed">
             Pantau informasi keanggotaan Anda di{" "}
-            <span className="font-semibold text-[#0B1120]">
-              {DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
-            </span>
+            <span className="font-semibold text-[#0B1120]">{namaKoperasi}</span>
             , rincian tagihan simpanan wajib/pokok, serta saldo simpanan
             sukarela Anda.
           </p>
@@ -120,8 +228,8 @@ export default function OverviewAnggotaView({
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Status Keanggotaan"
-          value={DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.status_keanggotaan}
-          caption={DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.jenis_anggota}
+          value={statusKeanggotaan}
+          caption={jenisAnggota}
           icon={<IconShieldCheck className="h-4 w-4" />}
           statusDot="success"
         />
@@ -170,7 +278,10 @@ export default function OverviewAnggotaView({
                 Pintasan menuju seluruh halaman pada dashboard anggota
               </p>
             </div>
-            <Badge variant="info" className="uppercase tracking-[0.08em] text-[10px]">
+            <Badge
+              variant="info"
+              className="uppercase tracking-[0.08em] text-[10px]"
+            >
               Area Anggota
             </Badge>
           </div>
@@ -210,24 +321,18 @@ export default function OverviewAnggotaView({
             </div>
 
             <div className="space-y-3">
-              <InfoRow
-                label="Nama Koperasi"
-                value={DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
-              />
-              <InfoRow
-                label="Unit Kerja"
-                value={DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.unit_kerja}
-              />
+              <InfoRow label="Nama Koperasi" value={namaKoperasi} />
+              <InfoRow label="Unit Kerja" value={unitKerja} />
             </div>
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[12px]">
             <span className="inline-flex items-center gap-1.5 text-slate-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-              Mode Simulasi
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Data Keanggotaan Resmi
             </span>
             <Link
-              href="/dashboard"
+              href="/dashboard?umum=1"
               className="inline-flex items-center gap-1 font-semibold text-[#0B1120] hover:text-blue-600 transition-colors"
             >
               <span>Lihat Dashboard Umum</span>

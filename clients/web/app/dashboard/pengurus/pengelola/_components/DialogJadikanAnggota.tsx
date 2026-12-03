@@ -22,6 +22,8 @@ function pesanGalat(code: string, message: string): string {
       return "Anda tidak berwenang menambah anggota.";
     case "UNAUTHORIZED":
       return "Sesi berakhir. Silakan login ulang.";
+    case "NOT_FOUND":
+      return "Penambahan anggota langsung dari pengelola belum tersedia di backend API saat ini. Calon anggota harus mengajukan melalui menu Pendaftaran Anggota terlebih dahulu.";
     case "NETWORK_ERROR":
       return "Tidak dapat menghubungi server. Periksa koneksi lalu coba lagi.";
     default:
@@ -88,9 +90,9 @@ export default function DialogJadikanAnggota({
         kunci: String(p.id_karyawan),
         nama: p.nama,
         keterangan: `NIP ${p.nip} · ${p.posisi_fungsional}`,
-        dapatDipilih: p.id_anggota === null,
+        dapatDipilih: p.id_anggota == null,
         alasanNonaktif: "Sudah anggota",
-        ambilIdIndividu: async () => p.id_individu,
+        ambilIdIndividu: async () => (p.id_individu > 0 ? p.id_individu : null),
       }));
     },
     [idKoperasi],

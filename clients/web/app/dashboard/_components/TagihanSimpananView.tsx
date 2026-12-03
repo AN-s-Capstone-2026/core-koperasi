@@ -32,11 +32,13 @@ function DialogDetail({
   judulId,
   labelTutup,
   onTutup,
+  header,
   children,
 }: {
   judulId: string;
   labelTutup: string;
   onTutup: () => void;
+  header: ReactNode;
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -93,17 +95,18 @@ function DialogDetail({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-          {children}
+          <div className="min-w-0">{header}</div>
           <button
             type="button"
             data-autofocus
             onClick={onTutup}
-            className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+            className="shrink-0 rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             aria-label={labelTutup}
           >
             ✕
           </button>
         </div>
+        <div className="space-y-5">{children}</div>
       </div>
     </div>
   );
@@ -740,18 +743,20 @@ export default function TagihanSimpananView({
           judulId="judul-detail-tagihan-anggota"
           labelTutup="Tutup modal"
           onTutup={() => setSelectedTagihan(null)}
+          header={
+            <div>
+              <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                Detail Tagihan • {selectedTagihan.no_tagihan}
+              </p>
+              <h3
+                id="judul-detail-tagihan-anggota"
+                className="text-lg font-semibold text-slate-900 mt-0.5"
+              >
+                {selectedTagihan.jenis_simpanan} — {selectedTagihan.periode}
+              </h3>
+            </div>
+          }
         >
-          <div>
-            <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              Detail Tagihan • {selectedTagihan.no_tagihan}
-            </p>
-            <h3
-              id="judul-detail-tagihan-anggota"
-              className="text-lg font-semibold text-slate-900 mt-0.5"
-            >
-              {selectedTagihan.jenis_simpanan} — {selectedTagihan.periode}
-            </h3>
-          </div>
 
             {/* Status & Jatuh Tempo */}
             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
@@ -906,18 +911,20 @@ export default function TagihanSimpananView({
           judulId="judul-detail-transaksi-anggota"
           labelTutup="Tutup modal"
           onTutup={() => setSelectedTransaksi(null)}
+          header={
+            <div>
+              <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                Detail Transaksi • {selectedTransaksi.no_referensi}
+              </p>
+              <h3
+                id="judul-detail-transaksi-anggota"
+                className="text-lg font-semibold text-slate-900 mt-0.5"
+              >
+                Setoran Simpanan Sukarela
+              </h3>
+            </div>
+          }
         >
-          <div>
-            <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
-              Detail Transaksi • {selectedTransaksi.no_referensi}
-            </p>
-            <h3
-              id="judul-detail-transaksi-anggota"
-              className="text-lg font-semibold text-slate-900 mt-0.5"
-            >
-              Setoran Simpanan Sukarela
-            </h3>
-          </div>
 
             {/* Nominal Utama & Status */}
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 flex items-center justify-between">

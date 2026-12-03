@@ -19,6 +19,8 @@ export default function DashboardUmumPendaftaranPage() {
       activeId="pendaftaran"
       title="Pendaftaran Anggota"
       subtitle="Ajukan dan pantau status permohonan keanggotaan koperasi Anda"
+      izinkanGantiRole
+      activeRole="Umum"
     >
       <PendaftaranAnggotaView user={session.user} />
     </DashboardShell>

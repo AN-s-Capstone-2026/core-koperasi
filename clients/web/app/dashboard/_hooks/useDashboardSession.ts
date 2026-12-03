@@ -91,11 +91,14 @@ export function useDashboardSession(
 
         const authoritativeRoles = turunkanRoleDariUser(userTerverifikasi);
         const roleWajib = requiredRole ?? (area === "anggota" ? "Anggota" : null);
+        const sengajaModeUmum =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("umum") === "1";
 
         const redirect = tujuanGuardDashboard(
           authoritativeRoles,
           roleWajib,
-          !requiredRole && area === "umum",
+          !requiredRole && area === "umum" && !sengajaModeUmum,
         );
         if (redirect) {
           router.replace(redirect);

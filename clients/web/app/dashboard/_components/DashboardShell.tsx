@@ -25,7 +25,7 @@ interface DashboardShellProps {
   extraNavSections?: DashboardNavSection[];
   portalLabel?: string;
   navHeaderLabel?: string;
-  /** Hanya aktif di Area Anggota; Dashboard Umum tidak menampilkan ganti role. */
+  /** Menentukan apakah dropdown ganti peran ditampilkan di sidebar. */
   izinkanGantiRole?: boolean;
   activeRole?: Role;
   children: ReactNode;
@@ -64,6 +64,11 @@ export default function DashboardShell({
   children,
 }: DashboardShellProps) {
   const { user, roles, isLoggingOut, handleLogout } = session;
+
+  const switcherRoles =
+    activeRole === "Umum" && roles.length > 0
+      ? [{ role: "Umum" as const, href: "/dashboard?umum=1" }, ...roles]
+      : roles;
 
   const userName =
     user?.nama ||
@@ -110,8 +115,8 @@ export default function DashboardShell({
       userEmail={user?.email ?? "—"}
       userInitial={userInitial}
       roleSlot={
-        izinkanGantiRole && roles.length > 1 ? (
-          <RoleSwitcher roles={roles} aktif={activeRole} variant="dark" />
+        izinkanGantiRole && switcherRoles.length > 1 ? (
+          <RoleSwitcher roles={switcherRoles} aktif={activeRole} variant="dark" />
         ) : undefined
       }
       onLogout={() => {

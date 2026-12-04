@@ -1,4 +1,4 @@
-# Evidence fold (sementara)
+# Evidence fold (final)
 
 - AC1 PASS: commit penyelamat `fc376e2`, tag lokal `wip-snapshot-2026-12-04`.
 - AC2 PASS: merge `origin/feat/frontend` di `5211e4a`; dua konflik UI
@@ -11,10 +11,11 @@
   Manajemen Pengguna dan tautan navigasi tersambung di `5c77e52`. Tidak
   mengambil backend lama. Belum ada uji alur login end-to-end dengan akun uji.
 - AC5 PASS: Go build/vet/test; web tsc/lint/test (128) serta build produksi.
-- AC6 PARTIAL: `development` **lokal** sudah menerima merge fold di `9555405`
-  melalui worktree terpisah tanpa konflik, setelah seluruh gate lolos.
-  `origin/development` belum diubah; branch lama dan kedua stash tetap disimpan.
-  Push dan pembersihan branch menunggu persetujuan tersendiri.
+- AC6 PASS: merge lokal `9555405` lolos semua gate; `origin/development`
+  diverifikasi di `71a655d` setelah push langsung atas persetujuan pengguna.
+  Enam branch remote fitur dan lima branch lokal selesai dibersihkan.
+  Riwayat branch yang tidak di-merge secara genealogis tersimpan di dua tag
+  `archive/*`; snapshot WIP juga punya tag remote. Dua stash tetap disimpan.
 
 Artefak mentah ringkas: `raw/verification.txt`. Folder
 `.agent/tasks/review-remediation/` milik proses lain tidak disentuh.

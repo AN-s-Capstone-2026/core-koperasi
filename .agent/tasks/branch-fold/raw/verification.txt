@@ -11,6 +11,12 @@ fresh isolated development worktree: npx next typegen + npx tsc --noEmit PASS
 fresh isolated development worktree: npm run build PASS (67 routes)
 first tsc failed (missing generated LayoutProps); corrected with next typegen.
 first Next build failed (junction node_modules outside Turbopack root); corrected by pnpm install --offline --frozen-lockfile.
+git push origin development: d2d4ead..71a655d
+git ls-remote origin refs/heads/development: 71a655d31f4fff2f3689adba55ecbafe3b02ecb2
+git push origin archive/feat-simpanan-frontend-2026-12-04 archive/feat-login_documents-2026-12-04 wip-snapshot-2026-12-04: PASS
+git push --atomic origin --delete feat/frontend feat/simpanan-frontend feat/login_documents feat_login_documents feat/helper-audit-log feat/pengunduran-diri-backend: PASS
+git ls-remote --heads origin: only development and main remain
+git branch -d: 5 local branches removed, main and development retained
 services/api: go build ./... PASS
 services/api: go vet ./... PASS
 services/api: go test ./... PASS (all reported packages)

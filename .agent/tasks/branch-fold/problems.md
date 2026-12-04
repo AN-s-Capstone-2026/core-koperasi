@@ -1,8 +1,7 @@
-# Status terbuka
+# Masalah selama fold dan batas verifikasi
 
-- AC6 belum PASS: merge lokal `development` sudah dibuat (`9555405`),
-  tetapi `origin/development` belum berubah dan branch lama masih ada.
-  Minta izin sebelum push/pembersihan remote; jangan menghapus stash.
+- AC6 selesai: `origin/development` sudah menerima hasil merge; branch lama
+  dihapus setelah tag arsip diverifikasi. Kedua stash tetap utuh.
 - Uji browser dengan akun login dan layanan API belum dapat dilakukan tanpa
   kredensial uji/layanan terpasang. Build produksi, typecheck, tes unit dan
   redirect tanpa login telah diverifikasi; jangan klaim alur data end-to-end.

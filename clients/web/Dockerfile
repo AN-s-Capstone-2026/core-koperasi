@@ -18,6 +18,12 @@ COPY . .
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 
+# Origin auth terpisah bersifat opsional. Tanpa nilai ini `AUTH_API_BASE_URL`
+# mengikuti NEXT_PUBLIC_API_URL (`/api` di produksi), sehingga tidak pernah
+# jatuh ke loopback.
+ARG NEXT_PUBLIC_AUTH_API_URL
+ENV NEXT_PUBLIC_AUTH_API_URL=${NEXT_PUBLIC_AUTH_API_URL}
+
 RUN pnpm build
 
 # ---- Tahap 3: Runtime Produksi ----

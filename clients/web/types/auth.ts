@@ -1,3 +1,5 @@
+import type { MeAnggotaData } from "./koperasi";
+
 export interface RegisterUserFormData {
   email: string; // Required by POST /auth/register
   password: string; // Required by POST /auth/register (min 8 chars)
@@ -107,6 +109,8 @@ export interface MeResponseData {
   status: "Aktif" | "Nonaktif" | "Locked" | "Pending" | string;
   email_terverifikasi: boolean;
   is_pengurus?: boolean;
+  is_pengawas?: boolean;
+  is_pengelola?: boolean;
   permissions?: string[];
   jabatan?: UserJabatanAktif[];
   individu?: IndividuDetailData | null;
@@ -120,6 +124,12 @@ export interface MeResponseData {
    */
   id_anggota?: number | null;
   id_koperasi?: number | null;
+  /**
+   * Detail keanggotaan dari `GET /me/anggota` (T-944), diambil hook sesi
+   * dashboard anggota bila `/me` tidak membawa flag `is_anggota`. Berisi
+   * `no_anggota`, status, jenis, dan unit kerja yang nyata.
+   */
+  anggota?: MeAnggotaData | null;
 }
 
 export interface CreateIndividuPayload {

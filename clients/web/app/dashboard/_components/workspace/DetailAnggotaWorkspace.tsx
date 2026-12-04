@@ -129,6 +129,7 @@ function SeksiKeanggotaan({
   idKoperasi,
   opsiJenis,
   opsiPeran,
+  canManage,
   onSaved,
   onDetailBerubah,
 }: {
@@ -136,11 +137,12 @@ function SeksiKeanggotaan({
   idKoperasi: number;
   opsiJenis: OpsiJenisAnggota[];
   opsiPeran: OpsiPeran[];
+  canManage: boolean;
   onSaved: (terbaru: AnggotaDetail) => void;
   /** Perubahan peran tidak lewat tombol Simpan seksi ini. */
   onDetailBerubah: (terbaru: AnggotaDetail) => void;
 }) {
-  const bolehUbah = detail.dapat_mengubah !== false;
+  const bolehUbah = canManage && detail.dapat_mengubah !== false;
   const tanggalMasukInput = toDateInput(detail.tanggal_masuk);
 
   const [idJenis, setIdJenis] = useState(String(detail.id_jenis_anggota));
@@ -508,8 +510,8 @@ function SeksiPribadi({
             {labelTombol}
           </button>
           {tampilSensitif && mentah && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600 bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-white">
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
               Data mentah
             </span>
           )}
@@ -627,6 +629,7 @@ function SeksiJabatan({
   detail,
   idKoperasi,
   opsiJabatan,
+  bolehAssign,
   bolehCopot,
   onSaved,
   onHistoryDirty,
@@ -634,11 +637,12 @@ function SeksiJabatan({
   detail: AnggotaDetail;
   idKoperasi: number;
   opsiJabatan: OpsiJabatan[];
+  bolehAssign: boolean;
   bolehCopot: boolean;
   onSaved: (terbaru: AnggotaDetail) => void;
   onHistoryDirty?: () => void;
 }) {
-  const bolehUbah = detail.dapat_mengubah !== false;
+  const bolehUbah = bolehAssign && detail.dapat_mengubah !== false;
 
   const [dialog, setDialog] = useState<"tambah" | "ubah" | null>(null);
   const [form, setForm] = useState<FormJabatan>(FORM_JABATAN_KOSONG);
@@ -659,7 +663,12 @@ function SeksiJabatan({
     setPesanError(null);
     setPesan(null);
 
-    const hasil = await copotJabatanAnggota(token, detail.id_anggota, idJabatan);
+    const hasil = await copotJabatanAnggota(
+      token,
+      idKoperasi,
+      detail.id_anggota,
+      idJabatan,
+    );
     if (!hasil.success) {
       setPesanError(hasil.message);
       setMencopotId(null);
@@ -870,12 +879,12 @@ function SeksiJabatan({
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold ${
                         j.status === "Aktif"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                          ? "bg-emerald-500 border-emerald-600 text-white"
                           : j.status === "Dibatalkan"
-                            ? "bg-red-50 border-red-200 text-red-800"
-                            : "bg-slate-100 border-slate-200 text-slate-600"
+                            ? "bg-red-600 border-red-700 text-white"
+                            : "bg-slate-200 border-slate-300 text-slate-800"
                       }`}
                     >
                       {j.status}
@@ -887,7 +896,7 @@ function SeksiJabatan({
                         <button
                           type="button"
                           onClick={() => bukaUbah(j)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 transition"
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
                         >
                           Ubah
                         </button>
@@ -899,7 +908,7 @@ function SeksiJabatan({
                               type="button"
                               disabled={mencopotId === j.id_jabatan}
                               onClick={() => void handleCopotJabatan(j.id_jabatan)}
-                              className="rounded-lg border border-rose-300 bg-rose-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-rose-700 disabled:opacity-50 transition"
+                              className="rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700 disabled:opacity-50 transition"
                             >
                               {mencopotId === j.id_jabatan
                                 ? "Mencopot..."
@@ -909,7 +918,7 @@ function SeksiJabatan({
                               type="button"
                               disabled={mencopotId === j.id_jabatan}
                               onClick={() => setConfirmCopotId(null)}
-                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50"
                             >
                               Batal
                             </button>
@@ -918,7 +927,7 @@ function SeksiJabatan({
                           <button
                             type="button"
                             onClick={() => setConfirmCopotId(j.id_jabatan)}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-100 transition"
+                            className="rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700 transition"
                           >
                             Copot
                           </button>
@@ -1173,7 +1182,7 @@ function SeksiJabatan({
 }
 
 /* ============================================================
- * Seksi 6 — Pemberhentian Anggota (DELETE /anggota/:id)
+ * Seksi 6 — Pemberhentian Anggota (PATCH /koperasi/:idKoperasi/anggota/:idAnggota)
  * ============================================================ */
 
 function SeksiPemberhentian({
@@ -1207,7 +1216,7 @@ function SeksiPemberhentian({
     setError(null);
     setPesanSukses(null);
 
-    const res = await keluarkanAnggota(token, detail.id_anggota);
+    const res = await keluarkanAnggota(token, idKoperasi, detail.id_anggota);
     if (!res.success) {
       setError(res.message);
       setProcessing(false);
@@ -1234,13 +1243,14 @@ function SeksiPemberhentian({
             Pemberhentian Keanggotaan
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Memberhentikan anggota secara formal melalui{" "}
-            <code>DELETE /anggota/:id</code> dengan catatan keputusan rapat.
+            Memberhentikan anggota secara formal dengan menetapkan status{" "}
+            <code>Keluar</code> dan tanggal keluar melalui{" "}
+            <code>PATCH /koperasi/:idKoperasi/anggota/:idAnggota</code>.
           </p>
         </div>
 
         {sudahKeluar ? (
-          <span className="self-start sm:self-auto rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-[11px] font-medium text-rose-700">
+          <span className="self-start sm:self-auto rounded-full border border-red-700 bg-red-600 px-3 py-1 text-[11px] font-bold text-white">
             Sudah Berstatus Keluar
           </span>
         ) : null}
@@ -1305,7 +1315,7 @@ function SeksiPemberhentian({
                 type="button"
                 disabled={adaJabatanAktif}
                 onClick={() => setConfirming(true)}
-                className="shrink-0 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed transition"
+                className="shrink-0 rounded-lg border border-red-700 bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
                 Keluarkan Anggota
               </button>
@@ -1337,6 +1347,12 @@ export function DetailAnggotaWorkspace({
   const idAnggota = Number(Array.isArray(idParam) ? idParam[0] : idParam);
 
   const hasPermsList = Array.isArray(permissions);
+  const bolehKelolaAnggota =
+    !hasPermsList || permissions.includes("anggota.manage");
+  const bolehKelolaPengelola =
+    !hasPermsList || permissions.includes("pengelola.manage");
+  const bolehAssignJabatan =
+    !hasPermsList || permissions.includes("jabatan_anggota.assign");
   const bolehCopotJabatan =
     !hasPermsList || permissions.includes("jabatan_anggota.assign");
   const bolehKeluarkanAnggota =
@@ -1488,7 +1504,7 @@ export function DetailAnggotaWorkspace({
           <button
             type="button"
             onClick={muatUlang}
-            className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50"
+            className="mt-3 rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700"
           >
             Coba lagi
           </button>
@@ -1517,10 +1533,10 @@ export function DetailAnggotaWorkspace({
                   {detail.nama_jenis}
                 </span>
                 {detail.peran && (
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-medium text-indigo-800">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-700 bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white">
                     <span
                       aria-hidden="true"
-                      className="h-1.5 w-1.5 rounded-full bg-indigo-500"
+                      className="h-1.5 w-1.5 rounded-full bg-white"
                     />
                     {detail.peran.nama_peran}
                   </span>
@@ -1565,6 +1581,7 @@ export function DetailAnggotaWorkspace({
             idKoperasi={idKoperasi}
             opsiJenis={opsiJenis}
             opsiPeran={opsiPeran}
+            canManage={bolehKelolaAnggota}
             onSaved={(terbaru) => {
               setDetail(terbaru);
               muatUlangRiwayat();
@@ -1580,7 +1597,7 @@ export function DetailAnggotaWorkspace({
             nama={[detail.individu.nama_depan, detail.individu.nama_belakang]
               .filter(Boolean)
               .join(" ")}
-            bolehUbah={detail.dapat_mengubah !== false}
+            bolehUbah={bolehKelolaPengelola && detail.dapat_mengubah !== false}
           />
 
           {/* Seksi 3 — Data Pribadi */}
@@ -1595,6 +1612,7 @@ export function DetailAnggotaWorkspace({
             detail={detail}
             idKoperasi={idKoperasi}
             opsiJabatan={opsiJabatan}
+            bolehAssign={bolehAssignJabatan}
             bolehCopot={bolehCopotJabatan}
             onSaved={setDetail}
             onHistoryDirty={muatUlangRiwayat}
@@ -1633,12 +1651,12 @@ export function DetailAnggotaWorkspace({
                               {dok.jenis}
                             </p>
                             <span
-                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                                 dok.status === "Diterima"
-                                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                  ? "border-emerald-600 bg-emerald-500 text-white"
                                   : dok.status === "Ditolak"
-                                    ? "border-rose-200 bg-rose-50 text-rose-800"
-                                    : "border-amber-200 bg-amber-50 text-amber-800"
+                                    ? "border-red-700 bg-red-600 text-white"
+                                    : "border-amber-500 bg-amber-400 text-amber-950"
                               }`}
                             >
                               {dok.status}

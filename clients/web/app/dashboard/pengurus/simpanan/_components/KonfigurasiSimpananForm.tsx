@@ -300,7 +300,7 @@ export default function KonfigurasiSimpananForm({
               </p>
             </div>
           ) : (
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800">
+            <span className="rounded-full bg-amber-400 border border-amber-500 px-2.5 py-1 text-[11px] font-bold text-amber-950">
               Belum diatur
             </span>
           )}

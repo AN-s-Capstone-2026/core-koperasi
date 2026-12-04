@@ -98,3 +98,16 @@ func (s *MinIOStorage) SignedURL(ctx context.Context, key string) (string, error
 	}
 	return signedURL.String(), nil
 }
+
+// SignedURLWithExpiry membuat signed URL dengan masa berlaku kustom.
+// Dipakai dokumen RAT yang kontraknya membatasi maksimal 5 menit.
+func (s *MinIOStorage) SignedURLWithExpiry(ctx context.Context, key string, expiry time.Duration) (string, error) {
+	if expiry <= 0 || expiry > 5*time.Minute {
+		expiry = 5 * time.Minute
+	}
+	signedURL, err := s.client.PresignedGetObject(ctx, s.bucket, key, expiry, url.Values{})
+	if err != nil {
+		return "", fmt.Errorf("create MinIO signed URL: %w", err)
+	}
+	return signedURL.String(), nil
+}

@@ -115,10 +115,10 @@ export function RiwayatKeputusanList({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                         isKeputusan
-                          ? "border-amber-200 bg-amber-50 text-amber-800"
-                          : "border-slate-200 bg-slate-100 text-slate-700"
+                          ? "border-amber-500 bg-amber-400 text-amber-950"
+                          : "border-slate-300 bg-slate-200 text-slate-800"
                       }`}
                     >
                       {isKeputusan ? "Keputusan" : "Audit"}

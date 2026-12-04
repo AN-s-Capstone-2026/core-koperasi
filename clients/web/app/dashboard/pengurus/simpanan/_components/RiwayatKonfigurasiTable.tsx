@@ -93,7 +93,7 @@ export default function RiwayatKonfigurasiTable({
                   <span className="flex items-center gap-2">
                     {formatPeriodePanjang(baris.berlaku_mulai)}
                     {terbaru && (
-                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+                      <span className="rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-bold text-white">
                         aktif
                       </span>
                     )}

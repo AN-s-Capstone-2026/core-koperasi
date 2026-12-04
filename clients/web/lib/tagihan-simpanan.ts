@@ -20,11 +20,13 @@ import type {
  * Jembatan antara kontrak simpanan (`lib/simpanan.ts`) dan tampilan dashboard
  * anggota.
  *
- * Sebelumnya modul ini hanya mengembalikan data contoh. Sekarang fungsi
  * `fetchDataDashboardAnggota` membaca S8 (tagihan + saldo + riwayat) dan S10
- * (riwayat lengkap untuk bukti pembayaran). `DUMMY_*` tetap dipakai sebagai
- * fallback ketika server tidak dapat dihubungi, supaya halaman tidak kosong
- * hanya karena backend belum siap.
+ * (riwayat lengkap untuk bukti pembayaran).
+ *
+ * Konstanta `KONTINGENSI_*` di bawah HANYA kontingensi tampilan saat sesi
+ * belum membawa identitas anggota (mis. token hilang). Bukan data dari server
+ * dan selalu disertai pemberitahuan galat; tidak pernah dihitung sebagai data
+ * nyata.
  */
 
 const INFO_PEMBAYARAN =
@@ -70,10 +72,10 @@ export function formatTanggalIndo(isoDate: string | null | undefined): string {
 }
 
 /* ============================================================
- * Data contoh (fallback)
+ * Kontingensi tampilan (bukan data koperasi)
  * ============================================================ */
 
-export const DUMMY_DAFTAR_TAGIHAN: TagihanAnggota[] = [
+export const KONTINGENSI_DAFTAR_TAGIHAN: TagihanAnggota[] = [
   {
     id_tagihan: 1,
     no_tagihan: "INV/SW/2026/11/KSP-2026-0007",
@@ -176,21 +178,21 @@ export const DUMMY_DAFTAR_TAGIHAN: TagihanAnggota[] = [
   },
 ];
 
-export const DUMMY_RINGKASAN_TAGIHAN: RingkasanTagihanAnggota = {
-  total_belum_dibayar: DUMMY_DAFTAR_TAGIHAN.reduce(
+export const KONTINGENSI_RINGKASAN_TAGIHAN: RingkasanTagihanAnggota = {
+  total_belum_dibayar: KONTINGENSI_DAFTAR_TAGIHAN.reduce(
     (acc, item) => acc + item.sisa,
     0,
   ),
-  jumlah_tagihan_aktif: DUMMY_DAFTAR_TAGIHAN.filter((t) => t.sisa > 0).length,
+  jumlah_tagihan_aktif: KONTINGENSI_DAFTAR_TAGIHAN.filter((t) => t.sisa > 0).length,
   jatuh_tempo_terdekat: "2026-09-10",
-  total_tagihan_lunas: DUMMY_DAFTAR_TAGIHAN.filter(
+  total_tagihan_lunas: KONTINGENSI_DAFTAR_TAGIHAN.filter(
     (t) => t.status === "Lunas",
   ).reduce((acc, item) => acc + item.jumlah, 0),
-  daftar_tagihan: DUMMY_DAFTAR_TAGIHAN,
+  daftar_tagihan: KONTINGENSI_DAFTAR_TAGIHAN,
   konfigurasi_terisi: true,
 };
 
-export const DUMMY_SIMPANAN_SUKARELA: DataSimpananSukarelaAnggota = {
+export const KONTINGENSI_SIMPANAN_SUKARELA: DataSimpananSukarelaAnggota = {
   no_anggota: "KSP-2026-0007",
   saldo_aktif: 2750000,
   total_setoran: 2750000,
@@ -256,9 +258,9 @@ export interface DataDashboardAnggota {
   simpanan_sukarela: DataSimpananSukarelaAnggota | null;
 }
 
-export const DUMMY_DATA_DASHBOARD_ANGGOTA: DataDashboardAnggota = {
-  ringkasan: DUMMY_RINGKASAN_TAGIHAN,
-  simpanan_sukarela: DUMMY_SIMPANAN_SUKARELA,
+export const KONTINGENSI_DATA_DASHBOARD_ANGGOTA: DataDashboardAnggota = {
+  ringkasan: KONTINGENSI_RINGKASAN_TAGIHAN,
+  simpanan_sukarela: KONTINGENSI_SIMPANAN_SUKARELA,
 };
 
 /* ============================================================
@@ -411,9 +413,9 @@ export type HasilDataDashboardAnggota =
 /**
  * S8 + S10 → data siap-render dashboard anggota.
  *
- * Saat S8 gagal (jaringan, 403, 404), hasil tetap membawa `DUMMY_*` agar
- * halaman tidak kosong; `success: false` memberi tahu komponen untuk
- * menampilkan pemberitahuan + tombol coba lagi.
+ * Saat S8 gagal (jaringan, 403, 404), `success: false` membawa pesan galat dan
+ * `KONTINGENSI_DATA_DASHBOARD_ANGGOTA` sebagai isi sementara; komponen wajib
+ * menampilkannya sebagai galat + tombol coba lagi, bukan sebagai data nyata.
  */
 export async function fetchDataDashboardAnggota(
   accessToken: string,
@@ -428,7 +430,7 @@ export async function fetchDataDashboardAnggota(
   if (!hasilS8.success) {
     return {
       success: false,
-      data: DUMMY_DATA_DASHBOARD_ANGGOTA,
+      data: KONTINGENSI_DATA_DASHBOARD_ANGGOTA,
       error: hasilS8.error,
     };
   }

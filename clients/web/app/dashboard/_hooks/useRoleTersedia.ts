@@ -7,9 +7,14 @@ import type { MeResponseData } from "@/types/auth";
 import type { RoleInfo } from "@/types/role";
 
 /**
- * Daftar peran untuk pemilih ganti role dari respons autentikasi asli (`GET /me`).
- * Hanya mengembalikan daftar peran jika akun yang login adalah akun Pengurus.
+ * Daftar peran yang sah bagi user login, untuk dashboard utama.
+ *
+ * Hanya mengambil peran dari respons autentikasi nyata `GET /me`.
+ * Endpoint fitur mock tidak boleh menambah hak akses dashboard.
  */
 export function useRoleTersedia(currentUser?: MeResponseData | null): RoleInfo[] {
-  return useMemo(() => turunkanRoleDariUser(currentUser ?? null), [currentUser]);
+  return useMemo(
+    () => (currentUser ? turunkanRoleDariUser(currentUser) : []),
+    [currentUser],
+  );
 }

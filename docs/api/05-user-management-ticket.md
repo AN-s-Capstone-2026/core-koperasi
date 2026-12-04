@@ -1135,7 +1135,7 @@ Field `user` di response login ditambah field yang sama:
 
 ---
 
-### T-923: GET /hak-user-istimewa
+### T-923: GET /hak-akses/user-istimewa
 
 **Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.view`
 
@@ -1145,7 +1145,7 @@ Field `user` di response login ditambah field yang sama:
 
 ---
 
-### T-924: POST /hak-user-istimewa
+### T-924: POST /hak-akses/user-istimewa
 
 **Owner:** Dev A | **Est:** 1 jam | **Auth:** `hak_akses.manage`
 
@@ -1177,7 +1177,7 @@ Field `user` di response login ditambah field yang sama:
 
 ---
 
-### T-925: DELETE /hak-user-istimewa/:id_hak
+### T-925: DELETE /hak-akses/user-istimewa/:id_hak
 
 **Owner:** Dev A | **Est:** 30 menit | **Auth:** `hak_akses.manage`
 

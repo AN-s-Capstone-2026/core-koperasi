@@ -92,6 +92,31 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - anggota
+            operationId: post_anggota
+            summary: Operasi /anggota
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
     /anggota/{id}:
         get:
             tags:
@@ -3624,6 +3649,3631 @@ paths:
                                 $ref: '#/components/schemas/errorBody'
                 "500":
                     description: Internal Server Error
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /berkas/{idBerkas}:
+        get:
+            tags:
+                - berkas
+            operationId: get_berkas_idberkas
+            summary: Operasi /berkas/{idBerkas}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idBerkas
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/access-templates:
+        get:
+            tags:
+                - access-templates
+            operationId: get_koperasi_idkoperasi_access_templates
+            summary: Operasi /koperasi/{idKoperasi}/access-templates
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - access-templates
+            operationId: post_koperasi_idkoperasi_access_templates
+            summary: Operasi /koperasi/{idKoperasi}/access-templates
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/access-templates/{idTemplate}:
+        delete:
+            tags:
+                - access-templates
+            operationId: delete_koperasi_idkoperasi_access_templates_idtemplate
+            summary: Operasi /koperasi/{idKoperasi}/access-templates/{idTemplate}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idTemplate
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        get:
+            tags:
+                - access-templates
+            operationId: get_koperasi_idkoperasi_access_templates_idtemplate
+            summary: Operasi /koperasi/{idKoperasi}/access-templates/{idTemplate}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idTemplate
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - access-templates
+            operationId: patch_koperasi_idkoperasi_access_templates_idtemplate
+            summary: Operasi /koperasi/{idKoperasi}/access-templates/{idTemplate}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idTemplate
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/anggota:
+        get:
+            tags:
+                - anggota
+            operationId: get_koperasi_idkoperasi_anggota
+            summary: Operasi /koperasi/{idKoperasi}/anggota
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - anggota
+            operationId: post_koperasi_idkoperasi_anggota
+            summary: Operasi /koperasi/{idKoperasi}/anggota
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/anggota/{idAnggota}:
+        get:
+            tags:
+                - anggota
+            operationId: get_koperasi_idkoperasi_anggota_idanggota
+            summary: Operasi /koperasi/{idKoperasi}/anggota/{idAnggota}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - anggota
+            operationId: patch_koperasi_idkoperasi_anggota_idanggota
+            summary: Operasi /koperasi/{idKoperasi}/anggota/{idAnggota}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/anggota/{idAnggota}/jabatan:
+        post:
+            tags:
+                - anggota
+            operationId: post_koperasi_idkoperasi_anggota_idanggota_jabatan
+            summary: Operasi /koperasi/{idKoperasi}/anggota/{idAnggota}/jabatan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/anggota/{idAnggota}/jabatan/{idJabatan}:
+        patch:
+            tags:
+                - anggota
+            operationId: patch_koperasi_idkoperasi_anggota_idanggota_jabatan_idjabatan
+            summary: Operasi /koperasi/{idKoperasi}/anggota/{idAnggota}/jabatan/{idJabatan}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idJabatan
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/anggota/{idAnggota}/peran:
+        put:
+            tags:
+                - anggota
+            operationId: put_koperasi_idkoperasi_anggota_idanggota_peran
+            summary: Operasi /koperasi/{idKoperasi}/anggota/{idAnggota}/peran
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/anggota/{idAnggota}/simpanan:
+        get:
+            tags:
+                - anggota
+            operationId: get_koperasi_idkoperasi_anggota_idanggota_simpanan
+            summary: Operasi /koperasi/{idKoperasi}/anggota/{idAnggota}/simpanan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/buku-kas:
+        get:
+            tags:
+                - buku-kas
+            operationId: get_koperasi_idkoperasi_buku_kas
+            summary: Operasi /koperasi/{idKoperasi}/buku-kas
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/buku-kas/{idBaris}:
+        get:
+            tags:
+                - buku-kas
+            operationId: get_koperasi_idkoperasi_buku_kas_idbaris
+            summary: Operasi /koperasi/{idKoperasi}/buku-kas/{idBaris}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idBaris
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/buku-kas/pelaku:
+        get:
+            tags:
+                - buku-kas
+            operationId: get_koperasi_idkoperasi_buku_kas_pelaku
+            summary: Operasi /koperasi/{idKoperasi}/buku-kas/pelaku
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/buku-kas/ringkasan:
+        get:
+            tags:
+                - buku-kas
+            operationId: get_koperasi_idkoperasi_buku_kas_ringkasan
+            summary: Operasi /koperasi/{idKoperasi}/buku-kas/ringkasan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/dana/ringkasan:
+        get:
+            tags:
+                - dana
+            operationId: get_koperasi_idkoperasi_dana_ringkasan
+            summary: Operasi /koperasi/{idKoperasi}/dana/ringkasan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/jabatan:
+        get:
+            tags:
+                - jabatan
+            operationId: get_koperasi_idkoperasi_jabatan
+            summary: Operasi /koperasi/{idKoperasi}/jabatan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/jenis-anggota:
+        get:
+            tags:
+                - jenis-anggota
+            operationId: get_koperasi_idkoperasi_jenis_anggota
+            summary: Operasi /koperasi/{idKoperasi}/jenis-anggota
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/jenis-unit-usaha:
+        get:
+            tags:
+                - jenis-unit-usaha
+            operationId: get_koperasi_idkoperasi_jenis_unit_usaha
+            summary: Operasi /koperasi/{idKoperasi}/jenis-unit-usaha
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pemasok:
+        get:
+            tags:
+                - pemasok
+            operationId: get_koperasi_idkoperasi_pemasok
+            summary: Operasi /koperasi/{idKoperasi}/pemasok
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - pemasok
+            operationId: post_koperasi_idkoperasi_pemasok
+            summary: Operasi /koperasi/{idKoperasi}/pemasok
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pemasok/{idPemasok}:
+        patch:
+            tags:
+                - pemasok
+            operationId: patch_koperasi_idkoperasi_pemasok_idpemasok
+            summary: Operasi /koperasi/{idKoperasi}/pemasok/{idPemasok}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPemasok
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pendaftaran:
+        get:
+            tags:
+                - pendaftaran
+            operationId: get_koperasi_idkoperasi_pendaftaran
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}:
+        get:
+            tags:
+                - pendaftaran
+            operationId: get_koperasi_idkoperasi_pendaftaran_idpendaftaran
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPendaftaran
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}/setujui:
+        post:
+            tags:
+                - pendaftaran
+            operationId: post_koperasi_idkoperasi_pendaftaran_idpendaftaran_setujui
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}/setujui
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPendaftaran
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}/status:
+        patch:
+            tags:
+                - pendaftaran
+            operationId: patch_koperasi_idkoperasi_pendaftaran_idpendaftaran_status
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}/status
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPendaftaran
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}/tolak:
+        post:
+            tags:
+                - pendaftaran
+            operationId: post_koperasi_idkoperasi_pendaftaran_idpendaftaran_tolak
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran/{idPendaftaran}/tolak
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPendaftaran
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pendaftaran/konfigurasi:
+        get:
+            tags:
+                - pendaftaran
+            operationId: get_koperasi_idkoperasi_pendaftaran_konfigurasi
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran/konfigurasi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        put:
+            tags:
+                - pendaftaran
+            operationId: put_koperasi_idkoperasi_pendaftaran_konfigurasi
+            summary: Operasi /koperasi/{idKoperasi}/pendaftaran/konfigurasi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pengelola:
+        get:
+            tags:
+                - pengelola
+            operationId: get_koperasi_idkoperasi_pengelola
+            summary: Operasi /koperasi/{idKoperasi}/pengelola
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - pengelola
+            operationId: post_koperasi_idkoperasi_pengelola
+            summary: Operasi /koperasi/{idKoperasi}/pengelola
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pengelola/{idPengelola}:
+        get:
+            tags:
+                - pengelola
+            operationId: get_koperasi_idkoperasi_pengelola_idpengelola
+            summary: Operasi /koperasi/{idKoperasi}/pengelola/{idPengelola}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPengelola
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - pengelola
+            operationId: patch_koperasi_idkoperasi_pengelola_idpengelola
+            summary: Operasi /koperasi/{idKoperasi}/pengelola/{idPengelola}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPengelola
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/pengelola/{idPengelola}/access-template:
+        patch:
+            tags:
+                - pengelola
+            operationId: patch_koperasi_idkoperasi_pengelola_idpengelola_access_template
+            summary: Operasi /koperasi/{idKoperasi}/pengelola/{idPengelola}/access-template
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPengelola
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/peran:
+        get:
+            tags:
+                - peran
+            operationId: get_koperasi_idkoperasi_peran
+            summary: Operasi /koperasi/{idKoperasi}/peran
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/rat:
+        get:
+            tags:
+                - rat
+            operationId: get_koperasi_idkoperasi_rat
+            summary: Operasi /koperasi/{idKoperasi}/rat
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - rat
+            operationId: post_koperasi_idkoperasi_rat
+            summary: Operasi /koperasi/{idKoperasi}/rat
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/rat/{idRat}:
+        get:
+            tags:
+                - rat
+            operationId: get_koperasi_idkoperasi_rat_idrat
+            summary: Operasi /koperasi/{idKoperasi}/rat/{idRat}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idRat
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - rat
+            operationId: patch_koperasi_idkoperasi_rat_idrat
+            summary: Operasi /koperasi/{idKoperasi}/rat/{idRat}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idRat
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/rat/{idRat}/dokumen:
+        get:
+            tags:
+                - rat
+            operationId: get_koperasi_idkoperasi_rat_idrat_dokumen
+            summary: Operasi /koperasi/{idKoperasi}/rat/{idRat}/dokumen
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idRat
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - rat
+            operationId: post_koperasi_idkoperasi_rat_idrat_dokumen
+            summary: Operasi /koperasi/{idKoperasi}/rat/{idRat}/dokumen
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idRat
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/rat/{idRat}/dokumen/{idDokumen}:
+        get:
+            tags:
+                - rat
+            operationId: get_koperasi_idkoperasi_rat_idrat_dokumen_iddokumen
+            summary: Operasi /koperasi/{idKoperasi}/rat/{idRat}/dokumen/{idDokumen}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idRat
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idDokumen
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/shu/informasi/anggota:
+        get:
+            tags:
+                - shu
+            operationId: get_koperasi_idkoperasi_shu_informasi_anggota
+            summary: Operasi /koperasi/{idKoperasi}/shu/informasi/anggota
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/shu/informasi/anggota/{idAnggota}:
+        get:
+            tags:
+                - shu
+            operationId: get_koperasi_idkoperasi_shu_informasi_anggota_idanggota
+            summary: Operasi /koperasi/{idKoperasi}/shu/informasi/anggota/{idAnggota}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idAnggota
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/shu/informasi/ringkasan:
+        get:
+            tags:
+                - shu
+            operationId: get_koperasi_idkoperasi_shu_informasi_ringkasan
+            summary: Operasi /koperasi/{idKoperasi}/shu/informasi/ringkasan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/shu/informasi/unit-usaha:
+        get:
+            tags:
+                - shu
+            operationId: get_koperasi_idkoperasi_shu_informasi_unit_usaha
+            summary: Operasi /koperasi/{idKoperasi}/shu/informasi/unit-usaha
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/konfigurasi:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_konfigurasi
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/konfigurasi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        put:
+            tags:
+                - simpanan
+            operationId: put_koperasi_idkoperasi_simpanan_konfigurasi
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/konfigurasi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/konfigurasi/pratinjau:
+        post:
+            tags:
+                - simpanan
+            operationId: post_koperasi_idkoperasi_simpanan_konfigurasi_pratinjau
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/konfigurasi/pratinjau
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/nominal-periode:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_nominal_periode
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/nominal-periode
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/nominal-periode/{periode}:
+        put:
+            tags:
+                - simpanan
+            operationId: put_koperasi_idkoperasi_simpanan_nominal_periode_periode
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/nominal-periode/{periode}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: periode
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_tagihan
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/tagihan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan/generate:
+        post:
+            tags:
+                - simpanan
+            operationId: post_koperasi_idkoperasi_simpanan_tagihan_generate
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/tagihan/generate
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan/matriks:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_tagihan_matriks
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/tagihan/matriks
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/tagihan/ringkasan:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_tagihan_ringkasan
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/tagihan/ringkasan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/transaksi:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_transaksi
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/transaksi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - simpanan
+            operationId: post_koperasi_idkoperasi_simpanan_transaksi
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/transaksi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/simpanan/transaksi/{idTransaksi}:
+        get:
+            tags:
+                - simpanan
+            operationId: get_koperasi_idkoperasi_simpanan_transaksi_idtransaksi
+            summary: Operasi /koperasi/{idKoperasi}/simpanan/transaksi/{idTransaksi}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idTransaksi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-kerja:
+        get:
+            tags:
+                - unit-kerja
+            operationId: get_koperasi_idkoperasi_unit_kerja
+            summary: Operasi /koperasi/{idKoperasi}/unit-kerja
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - unit-usaha
+            operationId: patch_koperasi_idkoperasi_unit_usaha_idunit
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/barang:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_barang
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/barang
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_barang
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/barang
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/barang/{idBarang}:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_barang_idbarang
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/barang/{idBarang}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idBarang
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        patch:
+            tags:
+                - unit-usaha
+            operationId: patch_koperasi_idkoperasi_unit_usaha_idunit_barang_idbarang
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/barang/{idBarang}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idBarang
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_pembelian
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_pembelian
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian/{idPembelian}:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_pembelian_idpembelian
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian/{idPembelian}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPembelian
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian/{idPembelian}/reversal:
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_pembelian_idpembelian_reversal
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/pembelian/{idPembelian}/reversal
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPembelian
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_penjualan
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_penjualan
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan/{idPenjualan}:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_penjualan_idpenjualan
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan/{idPenjualan}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPenjualan
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan/{idPenjualan}/reversal:
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_penjualan_idpenjualan_reversal
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/penjualan/{idPenjualan}/reversal
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idPenjualan
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/ringkasan:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_ringkasan
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/ringkasan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/stok:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_stok
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/stok
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/stok/mutasi:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_stok_mutasi
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/stok/mutasi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_transaksi
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_transaksi
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi/{idTransaksi}:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_idunit_transaksi_idtransaksi
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi/{idTransaksi}
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idTransaksi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi/{idTransaksi}/reversal:
+        post:
+            tags:
+                - unit-usaha
+            operationId: post_koperasi_idkoperasi_unit_usaha_idunit_transaksi_idtransaksi_reversal
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/{idUnit}/transaksi/{idTransaksi}/reversal
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idUnit
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: idTransaksi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/kategori-transaksi:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_kategori_transaksi
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/kategori-transaksi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /koperasi/{idKoperasi}/unit-usaha/transaksi:
+        get:
+            tags:
+                - unit-usaha
+            operationId: get_koperasi_idkoperasi_unit_usaha_transaksi
+            summary: Operasi /koperasi/{idKoperasi}/unit-usaha/transaksi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idKoperasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/notifikasi:
+        get:
+            tags:
+                - me
+            operationId: get_me_notifikasi
+            summary: Operasi /me/notifikasi
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/notifikasi/{idNotifikasi}/dibaca:
+        patch:
+            tags:
+                - me
+            operationId: patch_me_notifikasi_idnotifikasi_dibaca
+            summary: Operasi /me/notifikasi/{idNotifikasi}/dibaca
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: idNotifikasi
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/notifikasi/dibaca-semua:
+        post:
+            tags:
+                - me
+            operationId: post_me_notifikasi_dibaca_semua
+            summary: Operasi /me/notifikasi/dibaca-semua
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/notifikasi/jumlah:
+        get:
+            tags:
+                - me
+            operationId: get_me_notifikasi_jumlah
+            summary: Operasi /me/notifikasi/jumlah
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/pengelola:
+        get:
+            tags:
+                - me
+            operationId: get_me_pengelola
+            summary: Operasi /me/pengelola
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/pengunduran-diri:
+        get:
+            tags:
+                - me
+            operationId: get_me_pengunduran_diri
+            summary: Operasi /me/pengunduran-diri
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+        post:
+            tags:
+                - me
+            operationId: post_me_pengunduran_diri
+            summary: Operasi /me/pengunduran-diri
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/pengunduran-diri/{id}/batal:
+        post:
+            tags:
+                - me
+            operationId: post_me_pengunduran_diri_id_batal
+            summary: Operasi /me/pengunduran-diri/{id}/batal
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /me/pengurus:
+        get:
+            tags:
+                - me
+            operationId: get_me_pengurus
+            summary: Operasi /me/pengurus
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri:
+        get:
+            tags:
+                - pengunduran-diri
+            operationId: get_pengunduran_diri
+            summary: Operasi /pengunduran-diri
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/akhiri-jabatan:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_akhiri_jabatan
+            summary: Operasi /pengunduran-diri/{id}/akhiri-jabatan
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/berita-acara:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_berita_acara
+            summary: Operasi /pengunduran-diri/{id}/berita-acara
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/kewajiban:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_kewajiban
+            summary: Operasi /pengunduran-diri/{id}/kewajiban
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/lunasi-kewajiban:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_lunasi_kewajiban
+            summary: Operasi /pengunduran-diri/{id}/lunasi-kewajiban
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/setujui:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_setujui
+            summary: Operasi /pengunduran-diri/{id}/setujui
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/tinjau:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_tinjau
+            summary: Operasi /pengunduran-diri/{id}/tinjau
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /pengunduran-diri/{id}/tolak:
+        post:
+            tags:
+                - pengunduran-diri
+            operationId: post_pengunduran_diri_id_tolak
+            summary: Operasi /pengunduran-diri/{id}/tolak
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: integer
+                    format: int64
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/errorBody'
+    /permissions/pengelola:
+        get:
+            tags:
+                - permissions
+            operationId: get_permissions_pengelola
+            summary: Operasi /permissions/pengelola
+            description: Inventaris dari registrasi route. Skema request/response rinci ada di docs/api/.
+            parameters:
+                - name: Authorization
+                  in: header
+                  required: false
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: Success
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/successBody'
+                default:
+                    description: Error mengikuti envelope standar {success:false,error:{code,message,details?}}
                     content:
                         application/json:
                             schema:

@@ -44,24 +44,24 @@ interface SavedKoordinat {
 
 function StatusKoperasiBadge({ status }: { status: string }) {
   const gaya: Record<string, string> = {
-    Aktif: "bg-emerald-50 border-emerald-200 text-emerald-800",
-    "Tidak Aktif": "bg-slate-100 border-slate-200 text-slate-600",
-    Dibubarkan: "bg-red-50 border-red-200 text-red-800",
+    Aktif: "bg-emerald-500 border-emerald-600 text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]",
+    "Tidak Aktif": "bg-slate-200 border-slate-300 text-slate-800",
+    Dibubarkan: "bg-red-600 border-red-700 text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]",
   };
   const titik: Record<string, string> = {
-    Aktif: "bg-emerald-500",
-    "Tidak Aktif": "bg-slate-400",
-    Dibubarkan: "bg-red-500",
+    Aktif: "bg-white",
+    "Tidak Aktif": "bg-slate-600",
+    Dibubarkan: "bg-white",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-        gaya[status] ?? "bg-slate-100 border-slate-200 text-slate-600"
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+        gaya[status] ?? "bg-slate-200 border-slate-300 text-slate-800"
       }`}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${titik[status] ?? "bg-slate-400"}`}
+        className={`h-1.5 w-1.5 rounded-full ${titik[status] ?? "bg-slate-600"}`}
       />
       {status}
     </span>
@@ -889,7 +889,7 @@ export function ProfilKoperasiWorkspace({
           <button
             type="button"
             onClick={muatUlang}
-            className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50"
+            className="mt-3 rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700"
           >
             Coba lagi
           </button>

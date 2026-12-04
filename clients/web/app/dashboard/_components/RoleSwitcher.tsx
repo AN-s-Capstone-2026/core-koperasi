@@ -20,12 +20,15 @@ interface RoleSwitcherProps {
   aktif: Role;
   /** Arah daftar terbuka: ke atas (sidebar bawah) atau ke bawah (menu mobile). */
   arah?: "atas" | "bawah";
+  /** Tema tombol pemicu: "light" (default) atau "dark" untuk sidebar navy gelap. */
+  variant?: "light" | "dark";
 }
 
 export default function RoleSwitcher({
   roles,
   aktif,
   arah = "atas",
+  variant = "light",
 }: RoleSwitcherProps) {
   const router = useRouter();
   const [terbuka, setTerbuka] = useState(false);
@@ -67,17 +70,35 @@ export default function RoleSwitcher({
         onClick={() => setTerbuka((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={terbuka}
-        className="w-full flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:bg-slate-100 transition cursor-pointer"
+        className={
+          variant === "dark"
+            ? "w-full flex items-center justify-between gap-2 rounded-[9px] border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-left hover:bg-white/[0.12] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            : "w-full flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:bg-slate-100 transition cursor-pointer"
+        }
       >
-        <span className="min-w-0">
-          <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
-            Peran Aktif
+        {variant === "dark" ? (
+          <span className="flex items-center gap-1.5 min-w-0">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-sky-400" />
+            <span className="truncate text-[11px] font-medium text-slate-200">
+              Peran: <strong className="font-semibold text-white">{aktif}</strong>
+            </span>
           </span>
-          <span className="block truncate text-xs font-semibold text-slate-800">
-            {aktif}
+        ) : (
+          <span className="min-w-0">
+            <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
+              Peran Aktif
+            </span>
+            <span className="block truncate text-xs font-semibold text-slate-800">
+              {aktif}
+            </span>
           </span>
-        </span>
-        <span aria-hidden="true" className="text-[10px] text-slate-500">
+        )}
+        <span
+          aria-hidden="true"
+          className={`text-[9px] shrink-0 ${
+            variant === "dark" ? "text-slate-400" : "text-slate-500"
+          }`}
+        >
           {terbuka ? "▲" : "▼"}
         </span>
       </button>

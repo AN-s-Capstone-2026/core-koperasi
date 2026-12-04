@@ -121,6 +121,12 @@ export async function fetchAuditLogDetail(
   return requestApi<AuditLogDetailItem>(`/audit-log/${idLog}`, accessToken);
 }
 
+/**
+ * Riwayat keanggotaan (histori keputusan + audit anggota).
+ *
+ * `docs/api/06-pengurus-endpoints.md` tidak memuat endpoint riwayat anggota,
+ * sehingga jalur lama ini tetap dipakai (verdict AC41: *kept*).
+ */
 export async function fetchRiwayatAnggota(
   accessToken: string,
   idAnggota: number,
@@ -133,27 +139,70 @@ export async function fetchRiwayatAnggota(
   return { ...res, data: Array.isArray(res.data) ? res.data : [] };
 }
 
+/**
+ * Berhentikan keanggotaan (#14).
+ *
+ * Kontrak mengganti `DELETE /anggota/:id` dengan `PATCH` parsial yang
+ * menetapkan `status_keanggotaan = "Keluar"` beserta `tanggal_keluar`.
+ */
 export async function keluarkanAnggota(
   accessToken: string,
+  idKoperasi: number,
   idAnggota: number,
 ): Promise<AuditKeputusanResult<null>> {
-  return requestApi<null>(`/anggota/${idAnggota}`, accessToken, {
-    method: "DELETE",
-  });
+  return requestApi<null>(
+    `/koperasi/${idKoperasi}/anggota/${idAnggota}`,
+    accessToken,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        status_keanggotaan: "Keluar",
+        tanggal_keluar: hariIniIso(),
+      }),
+    },
+  );
 }
 
+/**
+ * Copot jabatan anggota (#19).
+ *
+ * Kontrak tidak menyediakan `DELETE /jabatan-anggota`; pencopotan dilakukan
+ * dengan menutup periode jabatan berstatus `Dibatalkan`, sehingga baris
+ * riwayat tetap tersimpan.
+ */
 export async function copotJabatanAnggota(
   accessToken: string,
+  idKoperasi: number,
   idAnggota: number,
   idJabatan: number,
 ): Promise<AuditKeputusanResult<null>> {
   return requestApi<null>(
-    `/jabatan-anggota/${idAnggota}/${idJabatan}`,
+    `/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan/${idJabatan}`,
     accessToken,
-    { method: "DELETE" },
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: "Dibatalkan",
+        periode_selesai: hariIniIso(),
+      }),
+    },
   );
 }
 
+/** Tanggal bisnis hari ini (`YYYY-MM-DD`, zona Asia/Jakarta). */
+function hariIniIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+/**
+ * Riwayat formulir pendaftaran (T-943, `docs/api/07-implementasi-kelompok-b-pendaftaran.md`).
+ * Jalur ini tetap kontrak apa adanya.
+ */
 export async function fetchRiwayatPendaftaran(
   accessToken: string,
   idPendaftaran: number,

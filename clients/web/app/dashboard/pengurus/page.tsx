@@ -1,7 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo } from "react";
+import {
+  Badge,
+  ButtonLink,
+  Card,
+  IconBuilding,
+  IconShieldCheck,
+  IconUserCheck,
+  InfoRow,
+  ShortcutCard,
+  StatCard,
+} from "@/components/ui";
 
 import PengurusShell, {
   namaTampilan,
@@ -63,6 +73,11 @@ export default function DashboardPengurusPage() {
     });
   }, [session.semuaPengurus, session.koperasiAktif]);
 
+  const jumlahAktif = useMemo(
+    () => daftarPengurus.filter((p) => p.status === "Aktif").length,
+    [daftarPengurus],
+  );
+
   if (session.loading) {
     return <FullPageSpinner />;
   }
@@ -72,7 +87,7 @@ export default function DashboardPengurusPage() {
       session={session}
       activeId="ringkasan"
       title="Dashboard Pengurus"
-      subtitle="Jabatan dan periode Anda di koperasi"
+      subtitle="Jabatan, kewenangan, dan ruang kerja administrasi koperasi"
     >
       {daftarPengurus.length === 0 ? (
         <BukanPengurusCard
@@ -83,129 +98,134 @@ export default function DashboardPengurusPage() {
         />
       ) : (
         <>
-          {/* Pintasan fitur */}
+          {/* 1. Welcome Banner Pengurus */}
+          <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:p-7">
+            <div className="space-y-2.5">
+              <Badge variant="success" dot>
+                {session.koperasiAktif
+                  ? `Pengurus Aktif • ${session.koperasiAktif.jabatan}`
+                  : "Area Pengurus Koperasi"}
+              </Badge>
+              <h2 className="text-[20px] sm:text-[22px] font-extrabold tracking-[-0.02em] text-[#0B1120] leading-tight">
+                Selamat Datang, {namaTampilan(session.user)}
+              </h2>
+              <p className="text-[13px] text-slate-500 max-w-2xl leading-relaxed">
+                Kelola verifikasi pendaftaran, buku anggota, pengunduran diri,
+                pengelola, struktur organisasi, hak akses RBAC, serta audit
+                keputusan koperasi dari satu panel terpadu.
+              </p>
+            </div>
+            {session.koperasiAktif && (
+              <div className="shrink-0">
+                <ButtonLink
+                  href="/dashboard/pengurus/pendaftaran"
+                  variant="primary"
+                  size="lg"
+                  leftIcon={<IconUserCheck className="h-4 w-4" />}
+                >
+                  Verifikasi Pendaftaran
+                </ButtonLink>
+              </div>
+            )}
+          </Card>
+
+          {/* 2. Ringkasan Status Jabatan (3 Kartu Statistik) */}
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatCard
+              label="Jabatan Aktif Saat Ini"
+              value={session.koperasiAktif?.jabatan ?? "—"}
+              caption={
+                session.koperasiAktif
+                  ? `Periode: ${formatPeriode(
+                      session.koperasiAktif.periode_mulai,
+                      session.koperasiAktif.periode_selesai,
+                    )}`
+                  : "Tidak ada jabatan aktif"
+              }
+              icon={<IconShieldCheck className="h-4 w-4" />}
+              statusDot={session.koperasiAktif ? "success" : null}
+            />
+            <StatCard
+              label="Koperasi Dikelola"
+              value={
+                session.koperasiAktif?.koperasi.nama_koperasi ?? "—"
+              }
+              caption={`${session.daftarKoperasi.length} koperasi aktif terhubung`}
+              icon={<IconBuilding className="h-4 w-4" />}
+            />
+            <StatCard
+              label="Total Riwayat Jabatan"
+              value={`${jumlahAktif} Aktif / ${daftarPengurus.length} Total`}
+              caption="Tercatat pada struktur organisasi koperasi"
+              icon={<IconUserCheck className="h-4 w-4" />}
+            />
+          </section>
+
+          {/* 3. Pintasan Modul Pengurus */}
           {session.koperasiAktif ? (
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <Link
-                href="/dashboard/pengurus/pendaftaran"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Verifikasi Pendaftaran
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Tinjau formulir pendaftaran anggota, lalu setujui atau
-                      tolak dengan alasan.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
+            <Card className="space-y-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-[16px] font-bold tracking-[-0.015em] text-[#0B1120]">
+                    Menu Utama Pengurus
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-slate-500">
+                    Pintasan cepat ke modul operasional dan tata kelola koperasi
+                  </p>
                 </div>
-              </Link>
+                <Badge
+                  variant="info"
+                  className="uppercase tracking-[0.08em] text-[10px]"
+                >
+                  Area Pengurus
+                </Badge>
+              </div>
 
-              <Link
-                href="/dashboard/pengurus/anggota"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Buku Anggota
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Lihat seluruh anggota koperasi, telusuri data lengkapnya,
-                      lalu perbarui keanggotaan dan jabatannya.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
-                </div>
-              </Link>
-
-              <Link
-                href="/dashboard/pengurus/koperasi"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Profil Koperasi
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Lihat identitas badan hukum serta perbarui nama, jenis,
-                      kontak, dan alamat resmi koperasi.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
-                </div>
-              </Link>
-
-              <Link
-                href="/dashboard/pengurus/hak-akses"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Hak Akses (RBAC)
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Kelola permission jabatan struktural, pengelola, jenis
-                      anggota, dan delegasi user istimewa.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
-                </div>
-              </Link>
-
-              <Link
-                href="/dashboard/pengurus/organisasi"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Organisasi, Jenis & Unit
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Atur struktur jabatan, pengangkatan pengurus, jenis
-                      keanggotaan, dan daftar unit kerja aktif.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
-                </div>
-              </Link>
-
-              <Link
-                href="/dashboard/pengurus/audit-log"
-                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-slate-300 hover:shadow-sm transition"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Audit Log &amp; Keputusan
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                      Telusuri riwayat keputusan pemberhentian, pencopotan
-                      jabatan, dan audit aktivitas sistem.
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-slate-300 group-hover:text-slate-500 transition">
-                    →
-                  </span>
-                </div>
-              </Link>
-            </section>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <ShortcutCard
+                  href="/dashboard/pengurus/pendaftaran"
+                  badgeText="VP"
+                  title="Verifikasi Pendaftaran"
+                  description="Tinjau formulir pendaftaran anggota, lalu setujui atau tolak dengan alasan."
+                />
+                <ShortcutCard
+                  href="/dashboard/pengurus/anggota"
+                  badgeText="BA"
+                  title="Buku Anggota"
+                  description="Lihat seluruh anggota koperasi, telusuri data lengkapnya, lalu perbarui keanggotaan dan jabatannya."
+                />
+                <ShortcutCard
+                  href="/dashboard/pengurus/pengunduran-diri"
+                  badgeText="PD"
+                  title="Pengunduran Diri"
+                  description="Proses pengajuan keluar anggota, periksa kewajiban, susun settlement, dan sahkan pencairan."
+                />
+                <ShortcutCard
+                  href="/dashboard/pengurus/koperasi"
+                  badgeText="PK"
+                  title="Profil Koperasi"
+                  description="Lihat identitas badan hukum serta perbarui nama, jenis, kontak, dan alamat resmi koperasi."
+                />
+                <ShortcutCard
+                  href="/dashboard/pengurus/hak-akses"
+                  badgeText="RB"
+                  title="Hak Akses (RBAC)"
+                  description="Kelola permission jabatan struktural, pengelola, jenis anggota, dan delegasi user istimewa."
+                />
+                <ShortcutCard
+                  href="/dashboard/pengurus/organisasi"
+                  badgeText="OR"
+                  title="Organisasi, Jenis & Unit"
+                  description="Atur struktur jabatan, pengangkatan pengurus, jenis keanggotaan, dan daftar unit kerja aktif."
+                />
+                <ShortcutCard
+                  href="/dashboard/pengurus/audit-log"
+                  badgeText="AL"
+                  title="Audit Log & Keputusan"
+                  description="Telusuri riwayat keputusan pemberhentian, pencopotan jabatan, dan audit aktivitas sistem."
+                />
+              </div>
+            </Card>
           ) : (
             <AlertBox tone="info">
               Fitur verifikasi pendaftaran anggota membutuhkan `id_koperasi`
@@ -214,88 +234,66 @@ export default function DashboardPengurusPage() {
             </AlertBox>
           )}
 
-          {/* Daftar kartu identitas pengurus */}
-          <section className="space-y-4">
-            <div className="flex items-center justify-between">
+          {/* 4. Daftar Kartu Identitas Pengurus */}
+          <Card className="space-y-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-[16px] font-bold tracking-[-0.015em] text-[#0B1120]">
                   Kartu Identitas Pengurus
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-[12px] text-slate-500 mt-0.5">
                   Satu kartu per jabatan pada setiap koperasi
                 </p>
               </div>
-              <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-mono text-slate-600">
-                {daftarPengurus.length} entri
-              </span>
+              <Badge variant="neutral">{daftarPengurus.length} entri</Badge>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {daftarPengurus.map((p, idx) => (
                 <article
                   key={`${p.koperasi.nama_koperasi}-${p.jabatan}-${idx}`}
-                  className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4"
+                  className="rounded-[16px] border border-blue-100/70 bg-[#F8FAFC] p-5 space-y-4"
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">
                         Nama Pengurus
                       </p>
-                      <h3 className="mt-1 text-base font-semibold text-slate-900 truncate">
+                      <h3 className="mt-1 text-[15px] font-bold text-[#0B1120] truncate">
                         {namaTampilan(session.user)}
                       </h3>
-                      <p className="text-[11px] text-slate-500 truncate">
+                      <p className="text-[12px] text-slate-500 truncate">
                         {session.user?.email ?? "—"}
                       </p>
                     </div>
-                    <span
-                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
-                        p.status === "Aktif"
-                          ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                          : "bg-slate-100 border-slate-200 text-slate-600"
-                      }`}
+                    <Badge
+                      variant={p.status === "Aktif" ? "success" : "neutral"}
+                      dot
                     >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          p.status === "Aktif"
-                            ? "bg-emerald-500"
-                            : "bg-slate-400"
-                        }`}
-                      />
                       {p.status}
-                    </span>
+                    </Badge>
                   </div>
 
-                  <div className="border-t border-slate-100 pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                        Jabatan
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">
-                        {p.jabatan}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                        Koperasi
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-slate-900">
-                        {p.koperasi.nama_koperasi}
-                      </p>
-                    </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <InfoRow label="Jabatan" value={p.jabatan} />
+                    <InfoRow
+                      label="Koperasi"
+                      value={p.koperasi.nama_koperasi}
+                    />
                     <div className="sm:col-span-2">
-                      <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                        Periode Jabatan
-                      </p>
-                      <p className="mt-1 text-sm text-slate-700">
-                        {formatPeriode(p.periode_mulai, p.periode_selesai)}
-                      </p>
+                      <InfoRow
+                        label="Periode Jabatan"
+                        value={formatPeriode(
+                          p.periode_mulai,
+                          p.periode_selesai,
+                        )}
+                      />
                     </div>
                   </div>
                 </article>
               ))}
             </div>
-          </section>
+          </Card>
         </>
       )}
     </PengurusShell>

@@ -50,9 +50,10 @@ export default function PengurusAuditLogPage() {
           tautanLabel="Kembali ke Ringkasan Pengurus"
           tautanHref="/dashboard/pengurus"
         />
-      ) : (
+      ) : session.koperasiAktif.id_koperasi === undefined ? null : (
         <AuditLogWorkspace
           accessToken={accessToken}
+          idKoperasi={session.koperasiAktif.id_koperasi}
           permissions={permissions}
           anggotaHrefPrefix="/dashboard/pengurus/anggota"
         />

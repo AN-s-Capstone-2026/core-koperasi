@@ -123,90 +123,23 @@ INSERT INTO struktural (id_koperasi, id_jabatan, urutan, status) VALUES
 
 ## D. Bootstrap Admin Pertama
 
-**File:** `scripts/bootstrap-admin.sql`
+**Tidak lagi menggunakan SQL berisi kata sandi.** Ikuti panduan deploy
+`docs/deploy/bootstrap-admin.md` dan jalankan CLI interaktif setelah seed siap:
 
-**Buat manual via SQL** karena ini admin pertama (chicken-and-egg: tidak ada pengurus yang bisa approve).
-
-```sql
--- ============================================================
--- BOOTSTRAP ADMIN PERTAMA
--- Ganti nilai di bawah sesuai data sebenarnya
--- Password hash di bawah = hasil hash "rahasia123" dengan Argon2id
--- Untuk generate hash baru, gunakan endpoint dev / pkg/hash
--- ============================================================
-
--- 1. Insert individu (Ketua Pertama)
-INSERT INTO individu (
-    nama_depan, nama_belakang, nik, tempat_lahir, tanggal_lahir,
-    jenis_kelamin, kota, kecamatan, desa, rt_rw
-) VALUES (
-    'Admin', 'Pertama', '3201234567890001', 'Jakarta', '1990-01-01',
-    'L', 'Jakarta', 'Kebayoran Baru', 'Senayan', '001/001'
-) RETURNING id_individu;
-
--- 2. Insert user (email admin@koperasi.local, password: rahasia123)
-INSERT INTO users (id_individu, email, password, email_terverifikasi, status)
-VALUES (
-    1,
-    'admin@koperasi.local',
-    '$argon2id$v=19$m=65536,t=2,p=1$REPLACE_SALT$REPLACE_HASH',
-    TRUE,
-    'Aktif'
-) RETURNING id_user;
-
--- 3. Insert anggota (agar bisa jadi pengurus — UU: pengurus = anggota)
-INSERT INTO anggota (
-    id_koperasi, id_individu, id_jenis_anggota, no_anggota,
-    tanggal_masuk, status_keanggotaan
-) VALUES (
-    1, 1, 1, 'A-0001', CURRENT_DATE, 'Aktif'
-) RETURNING id_anggota;
-
--- 4. Angkat sebagai Ketua
-INSERT INTO jabatan_anggota (
-    id_anggota, id_jabatan, periode_mulai, periode_selesai,
-    no_sk, tanggal_sk, status
-) VALUES (
-    1, 1, CURRENT_DATE, CURRENT_DATE + INTERVAL '2 years',
-    'SK-001/2026', CURRENT_DATE, 'Aktif'
-);
-
--- 5. Catat keputusan (bootstrap)
-INSERT INTO keputusan (entitas, id_entitas, jenis, dasar, status, catatan)
-VALUES (
-    'jabatan_anggota', 1, 'angkat', 'bootstrap', 'sementara',
-    'Pengurus pertama — menunggu ratifikasi Rapat Anggota Pertama'
-);
-
--- 6. Assign SEMUA permission ke Ketua (lewat hak_akses_jabatan)
-INSERT INTO hak_akses_jabatan (
-    id_koperasi, id_jabatan, kode_permission,
-    ditetapkan_oleh, tanggal_ditetapkan
-)
-SELECT 1, 1, kode_permission, 1, CURRENT_DATE
-FROM permission;
-```
-
-**⚠️ Password hash:** Generate pakai CLI kecil atau manual via `pkg/hash`. Contoh:
 ```bash
-cd services/api
-cat > /tmp/hashgen.go <<'EOF'
-package main
-import ("fmt"; "koperasi-api/pkg/hash")
-func main() {
-    h, _ := hash.HashPassword("rahasia123")
-    fmt.Println(h)
-}
-EOF
-go run /tmp/hashgen.go
+docker compose up -d --build postgres redis minio api
+docker compose exec api ./bootstrap-admin
 ```
+
+CLI hanya menerima database dengan **nol user**, tidak bisa dipanggil lewat HTTP,
+dan meminta data Ketua serta kata sandi baru melalui terminal (tanpa echo).
+Script bootstrap lama tidak boleh disalin kembali ke `scripts/`.
 
 ## E. Cek Lisensi Database
 
 - [ ] 25 tabel dibuat
 - [ ] Seed data 7 baris tabel referensi
-- [ ] Bootstrap admin 1 user dengan password hash asli
-- [ ] `admin@koperasi.local` bisa login
-- [ ] `admin` punya jabatan Ketua
-- [ ] `admin` punya semua 16 permission
-- [ ] Test: `GET /me` return data admin lengkap
+- [ ] Bootstrap satu akun Ketua dengan CLI dan kata sandi unik
+- [ ] Email yang dipilih operator bisa login
+- [ ] Akun tersebut punya jabatan Ketua dan permission dari seed
+- [ ] `GET /me` mengembalikan data Ketua

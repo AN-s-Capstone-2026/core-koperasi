@@ -255,9 +255,10 @@ export async function revokeHakUserIstimewa(
 
 export async function fetchPengelolaAktifDropdown(
   accessToken: string,
+  idKoperasi: number,
 ): Promise<HakAksesResult<PengelolaDropdownItem[]>> {
   const res = await requestApi<PengelolaDropdownItem[]>(
-    "/pengelola?status=Aktif&limit=100",
+    `/koperasi/${idKoperasi}/pengelola?status=Aktif&limit=100`,
     accessToken,
   );
   if (!res.success) return res;

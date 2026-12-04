@@ -150,6 +150,13 @@ export async function deleteStruktural(
   });
 }
 
+/**
+ * Daftar penugasan jabatan anggota.
+ *
+ * `docs/api/06-pengurus-endpoints.md` tidak memuat endpoint daftar
+ * jabatan-anggota (kontrak hanya punya #18/#19 per anggota), sehingga jalur
+ * lama ini tetap dipakai (verdict AC41: *kept*) dan tidak ber-scope koperasi.
+ */
 export async function fetchJabatanAnggotaList(params?: {
   status?: string;
   id_jabatan?: number;
@@ -174,22 +181,33 @@ export async function fetchJabatanAnggotaList(params?: {
 
 export async function createJabatanAnggota(
   accessToken: string,
+  idKoperasi: number,
+  idAnggota: number,
   payload: CreateJabatanAnggotaPayload,
 ): Promise<OrganisasiResult<JabatanAnggotaRecord>> {
-  return requestApi<JabatanAnggotaRecord>("/jabatan-anggota", accessToken, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  // #18 hanya membaca identitas anggota dari path; `id_anggota` di body
+  // diabaikan backend sehingga tidak lagi dikirim.
+  const { id_anggota: _idAnggota, ...body } = payload;
+  void _idAnggota;
+  return requestApi<JabatanAnggotaRecord>(
+    `/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan`,
+    accessToken,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 export async function updateJabatanAnggota(
   accessToken: string,
+  idKoperasi: number,
   idAnggota: number,
   idJabatan: number,
   payload: UpdateJabatanAnggotaPayload,
 ): Promise<OrganisasiResult<JabatanAnggotaRecord>> {
   return requestApi<JabatanAnggotaRecord>(
-    `/jabatan-anggota/${idAnggota}/${idJabatan}`,
+    `/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan/${idJabatan}`,
     accessToken,
     {
       method: "PATCH",
@@ -200,21 +218,42 @@ export async function updateJabatanAnggota(
 
 export async function deleteJabatanAnggota(
   accessToken: string,
+  idKoperasi: number,
   idAnggota: number,
   idJabatan: number,
 ): Promise<OrganisasiResult<null>> {
+  // Kontrak #19 tidak punya DELETE: pencopotan = menutup periode jabatan
+  // dengan status `Dibatalkan` pada tanggal hari ini (perilaku yang sama
+  // dengan soft-delete lama, tanpa menghapus baris riwayat).
   return requestApi<null>(
-    `/jabatan-anggota/${idAnggota}/${idJabatan}`,
+    `/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan/${idJabatan}`,
     accessToken,
-    { method: "DELETE" },
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: "Dibatalkan",
+        periode_selesai: hariIniIso(),
+      }),
+    },
   );
+}
+
+/** Tanggal bisnis hari ini (`YYYY-MM-DD`, zona Asia/Jakarta). */
+function hariIniIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 export async function fetchAnggotaAktifDropdown(
   accessToken: string,
+  idKoperasi: number,
 ): Promise<OrganisasiResult<AnggotaDropdownItem[]>> {
   const res = await requestApi<AnggotaDropdownItem[]>(
-    "/anggota?status=Aktif&limit=100",
+    `/koperasi/${idKoperasi}/anggota?status=Aktif&limit=100`,
     accessToken,
   );
   if (!res.success) return res;

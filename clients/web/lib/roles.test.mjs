@@ -32,10 +32,13 @@ test("pengguna null, umum, atau anggota biasa tidak dianggap akun pengurus", () 
     is_anggota: true,
   };
   assert.equal(adalahAkunPengurus(userAnggotaBiasa), false);
-  assert.deepEqual(turunkanRoleDariUser(userAnggotaBiasa), []);
+  assert.deepEqual(
+    turunkanRoleDariUser(userAnggotaBiasa).map((r) => r.role),
+    ["Anggota"],
+  );
 });
 
-test("pengawas aktif saja atau jabatan pengurus non-aktif tidak membuka ganti role", () => {
+test("role dashboard mengikuti flag otoritatif /me", () => {
   const userPengawas = {
     id_user: 12,
     email: "pengawas@example.com",
@@ -53,7 +56,10 @@ test("pengawas aktif saja atau jabatan pengurus non-aktif tidak membuka ganti ro
     ],
   };
   assert.equal(adalahAkunPengurus(userPengawas), false);
-  assert.deepEqual(turunkanRoleDariUser(userPengawas), []);
+  assert.deepEqual(
+    turunkanRoleDariUser(userPengawas).map((r) => r.role),
+    ["Pengurus"],
+  );
 
   const eksPengurus = {
     id_user: 13,
@@ -76,7 +82,7 @@ test("pengawas aktif saja atau jabatan pengurus non-aktif tidak membuka ganti ro
   assert.deepEqual(turunkanRoleDariUser(eksPengurus), []);
 });
 
-test("akun pengurus aktif membuka opsi ganti role Umum, Anggota, dan Pengurus", () => {
+test("akun pengurus hanya membuka role yang dibuktikan flag /me", () => {
   const pengurusKetua = {
     id_user: 1,
     email: "admin@koperasi.local",
@@ -96,7 +102,7 @@ test("akun pengurus aktif membuka opsi ganti role Umum, Anggota, dan Pengurus", 
   assert.equal(adalahAkunPengurus(pengurusKetua), true);
   assert.deepEqual(
     turunkanRoleDariUser(pengurusKetua).map((r) => r.role),
-    ["Umum", "Anggota", "Pengurus"],
+    ["Pengurus"],
   );
 
   const pengurusFlagOnly = {
@@ -111,11 +117,11 @@ test("akun pengurus aktif membuka opsi ganti role Umum, Anggota, dan Pengurus", 
   assert.equal(adalahAkunPengurus(pengurusFlagOnly), true);
   assert.deepEqual(
     turunkanRoleDariUser(pengurusFlagOnly).map((r) => r.role),
-    ["Umum", "Anggota", "Pengurus"],
+    ["Pengurus"],
   );
 });
 
-test("turunkanRole hanya membuka opsi ganti role bila ada jabatan pengurus aktif", () => {
+test("turunkanRole menurunkan role anggota dan jabatan aktif tanpa elevasi", () => {
   assert.deepEqual(turunkanRole([]), []);
   assert.deepEqual(
     turunkanRole([
@@ -127,7 +133,10 @@ test("turunkanRole hanya membuka opsi ganti role bila ada jabatan pengurus aktif
         koperasi: { nama_koperasi: "Koperasi Sejahtera" },
       },
     ]),
-    [],
+    [
+      { role: "Anggota", href: "/dashboard/anggota" },
+      { role: "Pengawas", href: "/dashboard/pengawas/rapat" },
+    ],
   );
   assert.deepEqual(
     turunkanRole([
@@ -139,7 +148,7 @@ test("turunkanRole hanya membuka opsi ganti role bila ada jabatan pengurus aktif
         koperasi: { nama_koperasi: "Koperasi Sejahtera" },
       },
     ]).map((r) => r.role),
-    ["Umum", "Anggota", "Pengurus"],
+    ["Anggota", "Pengurus"],
   );
 });
 

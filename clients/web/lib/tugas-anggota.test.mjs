@@ -60,3 +60,22 @@ test("findTugasModuleBySlug mengembalikan metadata modul yang valid", () => {
     "anggota.view.all",
   ]);
 });
+
+test("delegasi simpanan dan manajemen pengguna membuka modul yang tepat tanpa bocor ke permission lain", () => {
+  assert.deepEqual(
+    getUnlockedTugasModules(["simpanan.record"]).map((m) => m.slug),
+    ["simpanan"],
+  );
+  assert.deepEqual(
+    getUnlockedTugasModules(["user.view.all"]).map((m) => m.slug),
+    ["pengguna"],
+  );
+  assert.equal(
+    getTugasActionForPermission("simpanan.config")?.href,
+    "/dashboard/anggota/tugas/simpanan",
+  );
+  assert.equal(
+    getTugasActionForPermission("user.manage")?.href,
+    "/dashboard/anggota/tugas/pengguna",
+  );
+});

@@ -14,12 +14,21 @@ import type {
  * Mengikuti pola `lib/anggota.ts`: tanpa side-effect, tanpa menyimpan token,
  * kegagalan jaringan dinormalkan menjadi respons error standar.
  *
- * Semua path ada di `PATH` di bawah. Bentuk URL ini USULAN (mengikuti
- * konvensi `/koperasi/:idKoperasi/...` yang dipakai lib lain); bila backend
- * memakai bentuk lain, cukup ubah di satu tempat ini.
+ * Endpoint backend Go yang dipakai (semua ber-scope koperasi, lihat
+ * `services/api/internal/routes/modules_pengelola_unit.go`):
+ * - `GET /koperasi/:idKoperasi/pengelola` (#1/#6, mendukung `q`, `status`,
+ *   `id_unit_usaha`, `tanpa_unit`, `id_individu`, `page`, `limit`)
+ * - `GET /koperasi/:idKoperasi/pengelola/:idPengelola`
+ * - `POST /koperasi/:idKoperasi/pengelola` (#2)
+ * - `POST /koperasi/:idKoperasi/anggota` (#3)
+ *
+ * Path lama tanpa scope koperasi (`/pengelola`, `/anggota`) sudah tidak
+ * dipakai lagi.
  */
 const PATH = {
   pengelola: (idKoperasi: number) => `/koperasi/${idKoperasi}/pengelola`,
+  pengelolaDetail: (idKoperasi: number, idPengelola: number) =>
+    `/koperasi/${idKoperasi}/pengelola/${idPengelola}`,
   anggota: (idKoperasi: number) => `/koperasi/${idKoperasi}/anggota`,
 };
 
@@ -58,7 +67,10 @@ async function kirim<T extends { success: boolean }>(
       success: false,
       error: {
         code: respons.status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR",
-        message: "Gagal membaca respons server.",
+        message:
+          respons.status === 404
+            ? "Endpoint belum tersedia di server backend (HTTP 404)."
+            : `Respons server tidak valid (HTTP ${respons.status}).`,
       },
     } as unknown as T;
   }
@@ -67,23 +79,30 @@ async function kirim<T extends { success: boolean }>(
 export interface FilterPengelola {
   q?: string;
   status?: StatusPengelola | "Semua";
-  /** USULAN: dipakai detail anggota untuk memeriksa apakah sudah pengelola. */
+  /** Dipakai detail anggota untuk memeriksa apakah sudah pengelola. */
   id_individu?: number;
+  /** Batasi ke satu unit usaha (unit usaha == unit kerja). */
+  id_unit_usaha?: number;
+  /** Hanya pengelola yang belum ditugaskan ke unit mana pun. */
+  tanpa_unit?: boolean;
   page?: number;
   limit?: number;
 }
 
-export function fetchDaftarPengelola(
+export async function fetchDaftarPengelola(
   accessToken: string,
   idKoperasi: number,
   filter: FilterPengelola = {},
 ): Promise<PengelolaListApiResponse> {
   const params = new URLSearchParams();
-  if (filter.q?.trim()) params.set("q", filter.q.trim());
   if (filter.status && filter.status !== "Semua")
     params.set("status", filter.status);
+  if (filter.q?.trim()) params.set("q", filter.q.trim());
   if (filter.id_individu !== undefined)
     params.set("id_individu", String(filter.id_individu));
+  if (filter.id_unit_usaha !== undefined)
+    params.set("id_unit_usaha", String(filter.id_unit_usaha));
+  if (filter.tanpa_unit) params.set("tanpa_unit", "true");
   if (filter.page) params.set("page", String(filter.page));
   if (filter.limit) params.set("limit", String(filter.limit));
 
@@ -95,19 +114,27 @@ export function fetchDaftarPengelola(
   );
 }
 
-export function tambahPengelola(
+export async function tambahPengelola(
   accessToken: string,
   idKoperasi: number,
   payload: TambahPengelolaPayload,
 ): Promise<TambahPengelolaApiResponse> {
-  return kirim<TambahPengelolaApiResponse>(
+  const hasil = await kirim<TambahPengelolaApiResponse>(
     PATH.pengelola(idKoperasi),
     accessToken,
     { method: "POST", body: JSON.stringify(payload) },
   );
+  if (!hasil.success) return hasil;
+  return {
+    ...hasil,
+    data: {
+      ...hasil.data,
+      id_anggota: hasil.data.id_anggota ?? null,
+    },
+  };
 }
 
-/** USULAN: buat data anggota dari individu yang sudah ada (mis. pengelola). */
+/** Buat data anggota dari individu yang sudah ada (mis. pengelola). */
 export function tambahAnggota(
   accessToken: string,
   idKoperasi: number,

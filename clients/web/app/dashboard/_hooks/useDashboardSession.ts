@@ -11,7 +11,12 @@ import {
 } from "@/lib/roles";
 import type { MeResponseData } from "@/types/auth";
 import type { RoleInfo } from "@/types/role";
+import type { Role } from "@/types/role";
 import { useRoleTersedia } from "./useRoleTersedia";
+import {
+  tujuanGuardDashboard,
+  turunkanRoleDariUser,
+} from "@/lib/roles";
 
 export interface DashboardSession {
   user: MeResponseData | null;
@@ -23,17 +28,17 @@ export interface DashboardSession {
 
 interface UseDashboardSessionOptions {
   /**
-   * Bila `"umum"`, otomatis mengarahkan user ke `/dashboard/anggota`
-   * jika server menyatakan user sudah berstatus anggota koperasi (`is_anggota: true`
-   * atau memiliki peran Anggota dari endpoint pengurus/anggota).
+   * Area umum mengarahkan user ke beranda role utamanya. Area anggota dan
+   * `requiredRole` menolak akses bila flag role tersebut tidak ada di `/me`.
    */
   area?: "umum" | "anggota";
+  requiredRole?: Role;
 }
 
 export function useDashboardSession(
   options: UseDashboardSessionOptions = {},
 ): DashboardSession {
-  const { area = "umum" } = options;
+  const { area = "umum", requiredRole } = options;
   const router = useRouter();
   const [user, setUser] = useState<MeResponseData | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
@@ -63,7 +68,7 @@ export function useDashboardSession(
     fetchCurrentUser(token)
       .then(async (data) => {
         if (cancelled) return;
-
+        let userTerverifikasi = data;
         if (area === "anggota") {
           const perluCekAnggota =
             data.is_anggota !== true && !adalahAkunPengurus(data);
@@ -77,16 +82,34 @@ export function useDashboardSession(
             return;
           }
 
-          setUser({
+          userTerverifikasi = {
             ...data,
             is_anggota:
               data.is_anggota === true || adalahAkunAnggota(data, meAnggota),
-          });
-          setLoadingUser(false);
+            // Identitas keanggotaan resmi dari `GET /me/anggota` (T-944).
+            // Tanpa ini OverviewAnggotaView tidak punya sumber `no_anggota`,
+            // status, dan unit kerja yang nyata.
+            anggota: meAnggota ?? data.anggota,
+          };
+        }
+
+        const authoritativeRoles = turunkanRoleDariUser(userTerverifikasi);
+        const roleWajib = requiredRole ?? (area === "anggota" ? "Anggota" : null);
+        const sengajaModeUmum =
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("umum") === "1";
+
+        const redirect = tujuanGuardDashboard(
+          authoritativeRoles,
+          roleWajib,
+          !requiredRole && area === "umum" && !sengajaModeUmum,
+        );
+        if (redirect) {
+          router.replace(redirect);
           return;
         }
 
-        setUser(data);
+        setUser(userTerverifikasi);
         setLoadingUser(false);
       })
       .catch((err) => {
@@ -100,7 +123,7 @@ export function useDashboardSession(
     return () => {
       cancelled = true;
     };
-  }, [router, area]);
+  }, [router, area, requiredRole]);
 
   return {
     user,

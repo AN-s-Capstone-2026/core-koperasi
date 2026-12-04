@@ -73,6 +73,45 @@ func (r *PengunduranDiriRepository) DefaultKoperasiID(ctx context.Context) (int,
 	return id, err
 }
 
+// KoperasiForReviewer menurunkan koperasi tempat user berwenang meninjau
+// pengajuan: jabatan struktural aktif lebih dulu, lalu pengelola aktif, lalu
+// keanggotaan aktif.
+//
+// Dipakai `GET /pengunduran-diri` agar daftar yang dilihat pengurus adalah
+// koperasi miliknya, bukan koperasi pertama yang ada di database.
+func (r *PengunduranDiriRepository) KoperasiForReviewer(ctx context.Context, userID int) (int, error) {
+	var id int
+	err := r.db.QueryRow(ctx, `
+		SELECT koperasi_id FROM (
+			SELECT a.id_koperasi AS koperasi_id, 0 AS prioritas
+			FROM users u
+			JOIN anggota a ON a.id_individu = u.id_individu
+			JOIN jabatan_anggota ja ON ja.id_anggota = a.id_anggota
+			JOIN struktural st
+			  ON st.id_koperasi = a.id_koperasi
+			 AND st.id_jabatan = ja.id_jabatan
+			 AND st.status = 'Aktif'
+			WHERE u.id_user = $1 AND ja.status = 'Aktif'
+			UNION ALL
+			SELECT p.id_koperasi, 1
+			FROM users u
+			JOIN pengelola p ON p.id_individu = u.id_individu
+			WHERE u.id_user = $1 AND p.status = 'Aktif'
+			UNION ALL
+			SELECT a.id_koperasi, 2
+			FROM users u
+			JOIN anggota a ON a.id_individu = u.id_individu
+			WHERE u.id_user = $1
+		) AS k
+		ORDER BY prioritas, koperasi_id
+		LIMIT 1
+	`, userID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}
+
 func (r *PengunduranDiriRepository) MemberByUser(ctx context.Context, userID int) (*PengunduranDiriMember, error) {
 	return r.findMember(ctx, `
 		SELECT a.id_anggota, a.id_koperasi, a.id_individu, u.id_user,

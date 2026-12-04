@@ -103,13 +103,19 @@ async function safeJson<T extends { success: boolean }>(
   if (hasil === null) return gagalJaringan<T>();
 
   try {
-    return (await hasil.json()) as T;
+    const rawText = await hasil.text();
+    return JSON.parse(rawText) as T;
   } catch {
     return {
       success: false,
       error: {
         code: hasil.status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR",
-        message: "Gagal membaca respons server.",
+        message:
+          hasil.status === 404
+            ? "Endpoint atau data simpanan tidak ditemukan (HTTP 404). Pastikan server API terbaru sedang berjalan."
+            : hasil.status >= 500
+              ? `Terjadi gangguan pada server API/database (HTTP ${hasil.status}).`
+              : `Respons server tidak valid (HTTP ${hasil.status}).`,
       },
     } as unknown as T;
   }

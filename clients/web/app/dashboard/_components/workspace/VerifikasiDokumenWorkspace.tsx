@@ -37,28 +37,28 @@ function renderStatusBadge(status: string) {
   switch (status) {
     case "Diterima":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 border border-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           Diterima
         </span>
       );
     case "Pending":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-xs font-bold text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-950 animate-pulse" />
           Menunggu Review
         </span>
       );
     case "Ditolak":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-700 px-2.5 py-0.5 text-xs font-bold text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           Ditolak
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 border border-slate-300 px-2.5 py-0.5 text-xs font-bold text-slate-800">
           {status}
         </span>
       );
@@ -447,7 +447,7 @@ export function VerifikasiDokumenWorkspace({
                           type="button"
                           onClick={() => void handleSetujuiDokumen(dok.id_dokumen)}
                           disabled={memprosesId === dok.id_dokumen}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 transition disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-600 bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-600 transition disabled:opacity-50"
                         >
                           {memprosesId === dok.id_dokumen
                             ? "Memproses..."
@@ -457,7 +457,7 @@ export function VerifikasiDokumenWorkspace({
                           type="button"
                           onClick={() => handleBukaDialogTolak(dok.id_dokumen)}
                           disabled={memprosesId === dok.id_dokumen}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 transition disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-red-700 transition disabled:opacity-50"
                         >
                           ✕ Tolak
                         </button>

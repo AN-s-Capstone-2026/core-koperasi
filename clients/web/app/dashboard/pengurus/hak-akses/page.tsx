@@ -58,8 +58,12 @@ export default function PengurusHakAksesPage() {
           tautanLabel="Kembali ke Ringkasan Pengurus"
           tautanHref="/dashboard/pengurus"
         />
-      ) : !accessToken ? null : (
-        <HakAksesWorkspace accessToken={accessToken} permissions={permissions} />
+      ) : !accessToken || session.koperasiAktif.id_koperasi === undefined ? null : (
+        <HakAksesWorkspace
+          accessToken={accessToken}
+          idKoperasi={session.koperasiAktif.id_koperasi}
+          permissions={permissions}
+        />
       )}
     </PengurusShell>
   );

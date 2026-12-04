@@ -117,7 +117,7 @@ export interface FilterAnggota {
 
 export async function fetchDaftarAnggota(
   accessToken: string,
-  _idKoperasi?: number,
+  idKoperasi: number,
   filter: FilterAnggota = {},
 ): Promise<AnggotaListApiResponse> {
   const query = queryString({
@@ -130,7 +130,7 @@ export async function fetchDaftarAnggota(
   });
 
   const hasil = await request(
-    `${API_BASE_URL}/anggota${query}`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota${query}`,
     accessToken,
     { method: "GET" },
   );
@@ -140,11 +140,11 @@ export async function fetchDaftarAnggota(
 
 export async function fetchDetailAnggota(
   accessToken: string,
-  _idKoperasi: number,
+  idKoperasi: number,
   idAnggota: number,
 ): Promise<AnggotaDetailApiResponse> {
   const hasil = await request(
-    `${API_BASE_URL}/anggota/${idAnggota}`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}`,
     accessToken,
     { method: "GET" },
   );
@@ -172,7 +172,7 @@ export async function ubahKeanggotaan(
   };
 
   const hasil = await request(
-    `${API_BASE_URL}/anggota/${idAnggota}`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}`,
     accessToken,
     {
       method: "PATCH",
@@ -217,7 +217,7 @@ export async function tambahJabatan(
   };
 
   const hasil = await request(
-    `${API_BASE_URL}/jabatan-anggota`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan`,
     accessToken,
     {
       method: "POST",
@@ -260,7 +260,7 @@ export async function ubahJabatan(
   };
 
   const hasil = await request(
-    `${API_BASE_URL}/jabatan-anggota/${idAnggota}/${idJabatan}`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/anggota/${idAnggota}/jabatan/${idJabatan}`,
     accessToken,
     {
       method: "PATCH",
@@ -331,11 +331,10 @@ export async function gantiPeran(
 
 export async function fetchOpsiJenisAnggota(
   accessToken: string,
-  _idKoperasi?: number,
+  idKoperasi: number,
 ): Promise<OpsiApiResponse<OpsiJenisAnggota>> {
-  void _idKoperasi;
   const hasil = await request(
-    `${API_BASE_URL}/jenis-anggota`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/jenis-anggota`,
     accessToken,
     { method: "GET" },
   );
@@ -345,11 +344,10 @@ export async function fetchOpsiJenisAnggota(
 
 export async function fetchOpsiUnitKerja(
   accessToken: string,
-  _idKoperasi?: number,
+  idKoperasi: number,
 ): Promise<OpsiApiResponse<OpsiUnitKerja>> {
-  void _idKoperasi;
   const hasil = await request(
-    `${API_BASE_URL}/unit-kerja`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/unit-kerja`,
     accessToken,
     { method: "GET" },
   );
@@ -359,11 +357,10 @@ export async function fetchOpsiUnitKerja(
 
 export async function fetchOpsiJabatan(
   accessToken: string,
-  _idKoperasi?: number,
+  idKoperasi: number,
 ): Promise<OpsiApiResponse<OpsiJabatan>> {
-  void _idKoperasi;
   const hasil = await request(
-    `${API_BASE_URL}/jabatan`,
+    `${API_BASE_URL}/koperasi/${idKoperasi}/jabatan`,
     accessToken,
     { method: "GET" },
   );

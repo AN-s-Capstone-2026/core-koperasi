@@ -1,49 +1,39 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-
+import { NavTabBar } from "@/components/ui";
 import { SIMPANAN_TABS, adalahTabAktif } from "../_config/simpanan";
 
 /**
- * Tab bar bersama tiga bagian Simpanan & Tagihan.
- *
- * Memakai `Link` (bukan tombol + state) karena tiap bagian adalah route
- * sendiri: navigasi tetap bekerja tanpa JavaScript, bisa di-bookmark, dan
- * tombol back browser berperilaku wajar.
- *
- * Ditandai `aria-current="page"` alih-alih pola `role="tablist"`: pola tab
- * ARIA mewajibkan `tabpanel` dan navigasi panah, sedangkan di sini perpindahan
- * terjadi lewat navigasi halaman biasa.
+ * Tab bar bersama tiga bagian Simpanan & Tagihan berbasis route (`<Link>`).
  */
-export default function SimpananTabs() {
+export default function SimpananTabs({
+  basePath = SIMPANAN_TABS[0].href,
+  permissions,
+}: {
+  basePath?: string;
+  permissions?: readonly string[];
+}) {
   const pathname = usePathname();
+  const required: Record<string, string[]> = {
+    tagihan: ["simpanan.view"],
+    transaksi: ["simpanan.view", "simpanan.record"],
+    pengaturan: ["simpanan.view", "simpanan.config"],
+  };
 
   return (
-    <div className="border-b border-slate-200">
-      <nav
-        aria-label="Bagian Simpanan & Tagihan"
-        className="-mb-px flex gap-6 overflow-x-auto"
-      >
-        {SIMPANAN_TABS.map((tab) => {
-          const aktif = adalahTabAktif(pathname, tab);
-
-          return (
-            <Link
-              key={tab.id}
-              href={tab.href}
-              aria-current={aktif ? "page" : undefined}
-              className={`whitespace-nowrap border-b-2 px-1 py-3.5 text-xs font-semibold transition sm:text-sm ${
-                aktif
-                  ? "border-slate-900 text-slate-900"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
-    </div>
+    <NavTabBar
+      ariaLabel="Bagian Simpanan & Tagihan"
+      tabs={SIMPANAN_TABS.filter(
+        (tab) =>
+          !permissions ||
+          required[tab.id].some((permission) => permissions.includes(permission)),
+      ).map((tab) => ({
+        id: tab.id,
+        label: tab.label,
+        href: tab.href.replace(SIMPANAN_TABS[0].href, basePath),
+        active: adalahTabAktif(pathname.replace(basePath, SIMPANAN_TABS[0].href), tab),
+      }))}
+    />
   );
 }

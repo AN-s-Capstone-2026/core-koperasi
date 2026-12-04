@@ -19,6 +19,8 @@ export default function DashboardUmumDataIndividuPage() {
       activeId="individu"
       title="Data Individu"
       subtitle="Informasi identitas kependudukan Anda"
+      izinkanGantiRole
+      activeRole="Umum"
     >
       <IndividuView
         user={session.user}

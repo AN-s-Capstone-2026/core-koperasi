@@ -66,6 +66,7 @@ interface CatatTransaksiPanelProps {
   /** Segarkan kartu ringkasan & daftar tagihan setelah transaksi sukses. */
   onSukses: () => void;
   onLihatBukti: (idTransaksi: number) => void;
+  pengaturanHref?: string | null;
 }
 
 const KELAS_INPUT =
@@ -128,6 +129,7 @@ export default function CatatTransaksiPanel({
   mencatat,
   onSukses,
   onLihatBukti,
+  pengaturanHref = "/dashboard/pengurus/simpanan/pengaturan",
 }: CatatTransaksiPanelProps) {
   const [idAnggota, setIdAnggota] = useState<number | null>(
     awal?.idAnggota ?? null,
@@ -424,10 +426,10 @@ export default function CatatTransaksiPanel({
                     </p>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       anggotaTampil.status_keanggotaan === "Aktif"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-amber-50 text-amber-800"
+                        ? "bg-emerald-500 text-white"
+                        : "bg-amber-400 text-amber-950"
                     }`}
                   >
                     {anggotaTampil.status_keanggotaan}
@@ -459,7 +461,7 @@ export default function CatatTransaksiPanel({
                         <button
                           type="button"
                           onClick={s8.reload}
-                          className="rounded-md border border-red-300 bg-white px-2 py-0.5 text-[10px] font-medium text-red-800 hover:bg-red-100"
+                          className="rounded-md border border-red-700 bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
                         >
                           Coba lagi
                         </button>
@@ -528,13 +530,18 @@ export default function CatatTransaksiPanel({
               tagihanWajib.length === 0 && (
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
                   Nominal simpanan belum diatur, sehingga belum ada bulan yang
-                  bisa dibayar.{" "}
-                  <Link
-                    href="/dashboard/pengurus/simpanan/pengaturan"
-                    className="font-medium underline underline-offset-2"
-                  >
-                    Atur nominal
-                  </Link>
+                  bisa dibayar.
+                  {pengaturanHref && (
+                    <>
+                      {" "}
+                      <Link
+                        href={pengaturanHref}
+                        className="font-medium underline underline-offset-2"
+                      >
+                        Atur nominal
+                      </Link>
+                    </>
+                  )}
                   .
                 </p>
               )}
@@ -749,14 +756,14 @@ export default function CatatTransaksiPanel({
                   <button
                     type="button"
                     onClick={() => onLihatBukti(sukses.idTransaksi)}
-                    className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-800 transition hover:bg-emerald-100"
+                    className="rounded-md border border-emerald-600 bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-emerald-600"
                   >
                     Lihat bukti
                   </button>
                   <button
                     type="button"
                     onClick={() => setSukses(null)}
-                    className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-800 transition hover:bg-emerald-100"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-800 transition hover:bg-slate-50"
                   >
                     Catat lagi
                   </button>

@@ -126,6 +126,21 @@ export interface PendaftaranAnggotaDetailDokumen {
   url_preview: string;
 }
 
+/**
+ * Berkas formulir dalam bentuk kontrak #7 (`berkas[]`).
+ *
+ * `ukuran` dalam byte dan `mime` adalah tipe MIME tersimpan; tidak ada field
+ * status verifikasi di sini — status per dokumen ada pada `dokumen[]`.
+ */
+export interface PendaftaranAnggotaBerkas {
+  id_berkas: number;
+  id_syarat: number | null;
+  nama_syarat: string | null;
+  nama_file: string;
+  ukuran: number;
+  mime: string;
+}
+
 export interface PendaftaranAnggotaDetail {
   id_pendaftaran: number;
   no_pendaftaran: string;
@@ -142,11 +157,18 @@ export interface PendaftaranAnggotaDetail {
   kecamatan: string | null;
   desa: string | null;
   rt_rw: string | null;
-  no_telepon: string;
+  no_telepon: string | null;
+  /** Waktu pengajuan formulir (kontrak #7). */
+  tanggal_ajuan: string | null;
   tanggal_submit: string | null;
   tanggal_verifikasi: string | null;
+  /** Alasan penolakan (kontrak #7); sama nilainya dengan `catatan_pengurus`. */
+  catatan: string | null;
   catatan_pengurus: string | null;
   diverifikasi_oleh: number | null;
+  /** Berkas menurut kontrak #7. */
+  berkas: PendaftaranAnggotaBerkas[];
+  /** Dokumen formulir lengkap dengan status verifikasi (aditif). */
   dokumen: PendaftaranAnggotaDetailDokumen[];
 }
 

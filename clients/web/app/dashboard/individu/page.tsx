@@ -447,10 +447,10 @@ function FormIndividuContent() {
           {/* Header Card */}
           <div className="mb-6 pb-6 border-b border-slate-100">
             <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium mb-2 ${
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold mb-2 ${
                 isEditMode
-                  ? "bg-blue-50 text-blue-700 border border-blue-200"
-                  : "bg-slate-100 text-slate-700"
+                  ? "bg-blue-600 text-white border border-blue-700"
+                  : "bg-slate-200 text-slate-800 border border-slate-300"
               }`}
             >
               {isEditMode
@@ -778,7 +778,7 @@ function FormIndividuContent() {
                           type="button"
                           disabled={isSubmitting || success}
                           onClick={() => removeTelepon(idx)}
-                          className="p-2.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 transition text-xs font-medium inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                          className="p-2.5 rounded-lg border border-red-700 bg-red-600 text-white hover:bg-red-700 transition text-xs font-bold inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
                           title="Hapus nomor ini"
                         >
                           <svg
@@ -823,7 +823,7 @@ function FormIndividuContent() {
                   3. Alamat & Domisili
                 </h2>
                 {isEditMode && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white bg-blue-600 border border-blue-700 px-2.5 py-0.5 rounded-full">
                     Dapat Diperbarui
                   </span>
                 )}

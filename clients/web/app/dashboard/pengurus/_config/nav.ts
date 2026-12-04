@@ -25,6 +25,12 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "konfigurasi-pendaftaran",
+    label: "Konfigurasi Pendaftaran",
+    href: "/dashboard/pengurus/pendaftaran/konfigurasi",
+    badge: null,
+  },
+  {
     id: "dokumen",
     label: "Verifikasi Dokumen",
     href: "/dashboard/pengurus/dokumen",
@@ -37,9 +43,21 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "pengunduran-diri",
+    label: "Pengunduran Diri",
+    href: "/dashboard/pengurus/pengunduran-diri",
+    badge: null,
+  },
+  {
     id: "pengelola",
     label: "Pengelola",
     href: "/dashboard/pengurus/pengelola",
+    badge: null,
+  },
+  {
+    id: "pengguna",
+    label: "Manajemen Pengguna",
+    href: "/dashboard/pengurus/pengguna",
     badge: null,
   },
   {
@@ -70,6 +88,36 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     id: "simpanan",
     label: "Simpanan & Tagihan",
     href: "/dashboard/pengurus/simpanan",
+    badge: null,
+  },
+  {
+    id: "dana",
+    label: "Dana Koperasi",
+    href: "/dashboard/pengurus/dana",
+    badge: null,
+  },
+  {
+    id: "unit-usaha",
+    label: "Unit Usaha",
+    href: "/dashboard/pengurus/unit-usaha",
+    badge: null,
+  },
+  {
+    id: "pemasok",
+    label: "Pemasok",
+    href: "/dashboard/pengurus/pemasok",
+    badge: null,
+  },
+  {
+    id: "shu",
+    label: "Informasi SHU",
+    href: "/dashboard/pengurus/shu",
+    badge: null,
+  },
+  {
+    id: "rat",
+    label: "Rapat Anggota",
+    href: "/dashboard/pengurus/rat",
     badge: null,
   },
   {

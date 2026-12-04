@@ -7,7 +7,7 @@ import {
   InlineSpinner,
   StatusBadge,
 } from "@/app/dashboard/pengurus/_components/PengurusStates";
-import { fetchDaftarPendaftaranPengurus } from "@/lib/pendaftaran";
+import { fetchDaftarPendaftaran } from "@/lib/pendaftaran";
 import type { PendaftaranAnggotaItem } from "@/types/pendaftaran";
 
 type OpsiFilter = "Semua" | "Submitted" | "In_Review" | "Approved" | "Rejected";
@@ -34,10 +34,12 @@ function formatWaktu(iso?: string | null): string {
 }
 
 interface VerifikasiPendaftaranWorkspaceProps {
+  idKoperasi: number;
   detailHrefPrefix?: string;
 }
 
 export function VerifikasiPendaftaranWorkspace({
+  idKoperasi,
   detailHrefPrefix = "/dashboard/pengurus/pendaftaran",
 }: VerifikasiPendaftaranWorkspaceProps) {
   const [filter, setFilter] = useState<OpsiFilter>("Semua");
@@ -54,11 +56,12 @@ export function VerifikasiPendaftaranWorkspace({
       if (!token) return;
 
       setLoading(true);
-      const result = await fetchDaftarPendaftaranPengurus(token, {
-        status: filter === "Semua" ? undefined : filter,
-        page: 1,
-        limit: 100,
-      });
+      const result = await fetchDaftarPendaftaran(
+        token,
+        idKoperasi,
+        filter === "Semua" ? undefined : filter,
+        { page: 1, limit: 100 },
+      );
 
       if (batal) return;
       setGalat(null);
@@ -77,7 +80,7 @@ export function VerifikasiPendaftaranWorkspace({
     return () => {
       batal = true;
     };
-  }, [filter, reloadKey]);
+  }, [filter, reloadKey, idKoperasi]);
 
   const muatUlang = () => {
     setLoading(true);

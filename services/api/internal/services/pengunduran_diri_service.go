@@ -293,14 +293,16 @@ func (s *PengunduranDiriService) Cancel(ctx context.Context, userID int, idPenga
 	return &out, nil
 }
 
-func (s *PengunduranDiriService) List(ctx context.Context, statusFilter, queryFilter *string) ([]models.PengajuanPengunduranDiri, error) {
+func (s *PengunduranDiriService) List(ctx context.Context, reviewerID int, statusFilter, queryFilter *string) ([]models.PengajuanPengunduranDiri, error) {
 	if statusFilter != nil && strings.TrimSpace(*statusFilter) != "" {
 		if !ValidPengunduranDiriStatus(strings.TrimSpace(*statusFilter)) {
 			return nil, newPengunduranError(400, "VALIDATION_ERROR", "filter status pengunduran diri tidak valid")
 		}
 	}
 
-	koperasiID, err := s.repo.DefaultKoperasiID(ctx)
+	// Daftar pengurus ter-scope ke koperasi tempat reviewer berwenang;
+	// sebelumnya memakai koperasi pertama di database sehingga lintas tenant.
+	koperasiID, err := s.repo.KoperasiForReviewer(ctx, reviewerID)
 	if errors.Is(err, repositories.ErrNotFound) {
 		return []models.PengajuanPengunduranDiri{}, nil
 	}

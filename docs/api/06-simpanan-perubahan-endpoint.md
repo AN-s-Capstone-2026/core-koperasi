@@ -245,7 +245,7 @@ Empat pertanyaan di `plan.md` §4b memengaruhi kontrak. Ringkasnya:
 |---|---|---|---|
 | Q1 | Override nominal per periode: per anggota, per periode, atau keduanya? | **Satu nominal untuk semua anggota koperasi** pada periode itu | S4 **tanpa** `id_anggota`; tabel `NOMINAL_SIMPANAN_PERIODE` ber-`UNIQUE(id_koperasi, periode)` |
 | Q2 | Saat nominal pertama kali diisi (dari 0), tagihan dibuat surut sampai kapan? | **Mengikuti `berlaku_mulai`**; default bulan berjalan, pengurus boleh memilih bulan lampau | Rentang generator (S5/S12): `max(tanggal_masuk, berlaku_mulai baris pertama)` → bulan berjalan |
-| Q3 | Nominal diubah → tagihan belum lunas periode terdampak dihitung ulang? | **Ya, dihitung ulang**; simpan ditolak bila nominal baru `< terbayar`. Tagihan lunas tidak disentuh | Perilaku S2/S13 + error `NOMINAL_DI_BAWAH_TERBAYAR` |
+| Q3 | Nominal diubah → tagihan periode terdampak dihitung ulang? | **Ya, seluruh tagihan dihitung ulang**, termasuk yang sebelumnya lunas; `terbayar` tetap dan `sisa = nominal efektif baru - terbayar`. Simpan ditolak bila nominal efektif baru `< terbayar` | Perilaku S2/S4/S13 + error `NOMINAL_DI_BAWAH_TERBAYAR` |
 | Q4 | Aturan penarikan sukarela? | **Ditunda — di luar lingkup** | Lihat §4 di atas |
 
 Semua jawaban ini **sudah tertuang** di `06-simpanan-endpoints.md`. Bagian ini hanya

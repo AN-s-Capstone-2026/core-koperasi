@@ -83,6 +83,32 @@ func main() {
 	pengelolaSvc.SetTokenRevoker(authSvc)
 	pengunduranDiriSvc := services.NewPengunduranDiriService(pool, pengunduranDiriRepo, keputusanSvc, permSvc, authSvc)
 
+	// Modul endpoint baru (docs/api 06-pengurus, 06-simpanan, dst.)
+	pengurusRepo := repositories.NewPengurusRepository(pool)
+	simpananRepo := repositories.NewSimpananRepository(pool)
+	ratRepo := repositories.NewRatRepository(pool)
+	notifikasiRepo := repositories.NewNotifikasiRepository(pool)
+	unitUsahaRepo := repositories.NewUnitUsahaRepository(pool)
+	retailRepo := repositories.NewRetailRepository(pool)
+	bukuKasRepo := repositories.NewBukuKasRepository(pool)
+	pengelolaAccessRepo := repositories.NewPengelolaAccessRepository(pool)
+	pengelolaUnitRepo := repositories.NewPengelolaUnitRepository(pool)
+	shuRepo := repositories.NewShuRepository(pool)
+	scopeSvc := services.NewScopeService(pool)
+	idempotencySvc := services.NewIdempotencyService(pool)
+	pengurusSvc := services.NewPengurusService(pool, pengurusRepo, permSvc, auditSvc)
+	pengurusSvc.SetStorage(objectStorage)
+	simpananSvc := services.NewSimpananService(pool, simpananRepo)
+	unitUsahaSvc := services.NewUnitUsahaService(pool, unitUsahaRepo, scopeSvc, idempotencySvc)
+	retailSvc := services.NewRetailService(pool, retailRepo, scopeSvc, idempotencySvc)
+	bukuKasSvc := services.NewBukuKasService(pool, bukuKasRepo, scopeSvc, retailRepo, unitUsahaRepo, simpananRepo)
+	pengelolaAccessSvc := services.NewPengelolaAccessService(pool, pengelolaAccessRepo, scopeSvc, idempotencySvc)
+	pengelolaAccessSvc.SetPermissionService(permSvc)
+	pengelolaUnitSvc := services.NewPengelolaUnitService(pool, pengelolaUnitRepo, pengurusRepo, auditSvc)
+	shuSvc := services.NewShuService(pool, shuRepo, scopeSvc, idempotencySvc)
+	ratSvc := services.NewRatService(pool, ratRepo, scopeSvc, idempotencySvc, objectStorage, auditSvc)
+	notifikasiSvc := services.NewNotifikasiService(notifikasiRepo)
+
 	_ = keputusanSvc
 
 	// Handler
@@ -100,6 +126,19 @@ func main() {
 	hakAksesHandler := handlers.NewHakAksesHandler(hakAksesRepo, jabatanRepo, permSvc, auditSvc)
 	adminUserHandler := handlers.NewAdminUserHandler(adminUserRepo, auditSvc)
 	auditLogHandler := handlers.NewAuditLogHandler(auditLogRepo)
+
+	// Handler modul baru
+	pengurusHandler := handlers.NewPengurusHandler(pengurusSvc, auditSvc)
+	berkasHandler := handlers.NewBerkasHandler(pengurusSvc, objectStorage)
+	simpananHandler := handlers.NewSimpananHandler(simpananSvc)
+	unitUsahaHandler := handlers.NewUnitUsahaHandler(unitUsahaSvc, auditSvc)
+	retailHandler := handlers.NewRetailHandler(retailSvc, auditSvc)
+	bukuKasHandler := handlers.NewBukuKasHandler(bukuKasSvc)
+	pengelolaAccessHandler := handlers.NewPengelolaAccessHandler(pengelolaAccessSvc, auditSvc)
+	pengelolaUnitHandler := handlers.NewPengelolaUnitHandler(pengelolaUnitSvc)
+	shuHandler := handlers.NewShuHandler(shuSvc, auditSvc)
+	ratHandler := handlers.NewRatHandler(ratSvc, auditSvc)
+	notifikasiHandler := handlers.NewNotifikasiHandler(notifikasiSvc)
 
 	// Fiber app
 	app := fiber.New(fiber.Config{
@@ -147,6 +186,32 @@ func main() {
 		rdb,
 	)
 
+	// Modul endpoint baru (docs/api 06–12)
+	routes.RegisterModules(app, routes.ModuleDeps{
+		AuthSvc:     authSvc,
+		PermSvc:     permSvc,
+		ScopeSvc:    scopeSvc,
+		Idempotency: idempotencySvc,
+		Pengurus:    pengurusHandler,
+		Berkas:      berkasHandler,
+		Simpanan:    simpananHandler,
+		UnitUsaha:   unitUsahaHandler,
+		Retail:      retailHandler,
+		BukuKas:     bukuKasHandler,
+		Pengelola:   pengelolaUnitHandler,
+		Access:      pengelolaAccessHandler,
+		Shu:         shuHandler,
+		Rat:         ratHandler,
+		Notifikasi:  notifikasiHandler,
+	})
+
+	// Consumer outbox: mengubah event RAT menjadi notifikasi in-app untuk
+	// anggota. Dijalankan sebagai goroutine sehingga pengiriman benar-benar
+	// terjadi; kegagalan dicatat dan dicoba ulang dengan backoff.
+	consumerCtx, stopConsumer := context.WithCancel(context.Background())
+	defer stopConsumer()
+	go notifikasiSvc.Run(consumerCtx, 2*time.Second)
+
 	// Signal & listen
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
@@ -162,6 +227,7 @@ func main() {
 
 	<-quit
 	log.Println("shutting down...")
+	stopConsumer()
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

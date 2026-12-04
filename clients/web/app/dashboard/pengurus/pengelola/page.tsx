@@ -148,7 +148,7 @@ export default function DaftarPengelolaPage() {
           <button
             type="button"
             onClick={muatUlang}
-            className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50"
+            className="mt-3 rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700"
           >
             Coba lagi
           </button>
@@ -183,7 +183,7 @@ export default function DaftarPengelolaPage() {
                   </td>
                   <td className="px-4 py-3 text-slate-600">{p.status}</td>
                   <td className="px-4 py-3 text-right">
-                    {p.id_anggota !== null ? (
+                    {typeof p.id_anggota === "number" ? (
                       <Link
                         href={`/dashboard/pengurus/anggota/${p.id_anggota}`}
                         className="font-medium text-slate-700 hover:underline"
@@ -196,7 +196,8 @@ export default function DaftarPengelolaPage() {
                         onClick={() =>
                           setJadikanAnggota({ id_individu: p.id_individu, nama: p.nama })
                         }
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                        disabled={p.id_individu <= 0}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                       >
                         Jadikan Anggota
                       </button>

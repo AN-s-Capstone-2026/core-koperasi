@@ -69,6 +69,9 @@ interface TagihanTableProps {
   onMuatUlang: () => void;
   /** Kedua nominal masih 0 → tabel memang belum punya isi. */
   nominalBelumDiatur: boolean;
+  pengaturanHref?: string | null;
+  transaksiBaseHref?: string;
+  canRecord?: boolean;
 }
 
 const adaFilter = (filter: FilterTagihanUI, qInput: string): boolean =>
@@ -84,10 +87,12 @@ function SelKosong({
   nominalBelumDiatur,
   terfilter,
   onHapusFilter,
+  pengaturanHref,
 }: {
   nominalBelumDiatur: boolean;
   terfilter: boolean;
   onHapusFilter: () => void;
+  pengaturanHref: string | null;
 }) {
   const judul = nominalBelumDiatur
     ? "Belum ada tagihan"
@@ -112,9 +117,9 @@ function SelKosong({
           <p className="mt-2 max-w-md text-xs leading-relaxed text-slate-500">
             {keterangan}
           </p>
-          {nominalBelumDiatur ? (
+          {nominalBelumDiatur && pengaturanHref ? (
             <Link
-              href="/dashboard/pengurus/simpanan/pengaturan"
+              href={pengaturanHref}
               className="mt-4 text-xs font-medium text-slate-900 underline underline-offset-2 transition hover:text-slate-600"
             >
               Atur nominal simpanan
@@ -149,6 +154,9 @@ export default function TagihanTable({
   onPilih,
   onMuatUlang,
   nominalBelumDiatur,
+  pengaturanHref = "/dashboard/pengurus/simpanan/pengaturan",
+  transaksiBaseHref = "/dashboard/pengurus/simpanan/transaksi",
+  canRecord = true,
 }: TagihanTableProps) {
   const total = meta?.total ?? tagihan.length;
   const totalHalaman = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
@@ -286,7 +294,7 @@ export default function TagihanTable({
                 <button
                   type="button"
                   onClick={onMuatUlang}
-                  className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-medium text-red-800 transition hover:bg-red-100"
+                  className="rounded-md border border-red-700 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-red-700"
                 >
                   Coba lagi
                 </button>
@@ -344,6 +352,7 @@ export default function TagihanTable({
                   nominalBelumDiatur={nominalBelumDiatur}
                   terfilter={terfilter}
                   onHapusFilter={onHapusFilter}
+                  pengaturanHref={pengaturanHref}
                 />
               ) : (
                 tagihan.map((item) => (
@@ -429,12 +438,14 @@ export default function TagihanTable({
                         >
                           Detail
                         </button>
-                        <Link
-                          href={`/dashboard/pengurus/simpanan/transaksi?id_anggota=${item.id_anggota}&periode=${encodeURIComponent(item.periode)}&jenis=${item.jenis_simpanan}`}
-                          className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-slate-800"
-                        >
-                          Catat Bayar
-                        </Link>
+                        {canRecord && (
+                          <Link
+                            href={`${transaksiBaseHref}?id_anggota=${item.id_anggota}&periode=${encodeURIComponent(item.periode)}&jenis=${item.jenis_simpanan}`}
+                            className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-slate-800"
+                          >
+                            Catat Bayar
+                          </Link>
+                        )}
                       </div>
                     </td>
                   </tr>

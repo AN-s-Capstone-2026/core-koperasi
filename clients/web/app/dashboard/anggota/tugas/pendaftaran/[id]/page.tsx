@@ -11,8 +11,9 @@ export default function AnggotaTugasDetailPendaftaranPage() {
       title="Tinjauan Permohonan Pendaftaran"
       subtitle="Detail permohonan calon anggota koperasi"
     >
-      {({ permissions }) => (
+      {({ permissions, idKoperasi }) => (
         <DetailPendaftaranWorkspace
+          idKoperasi={idKoperasi}
           backHref="/dashboard/anggota/tugas/pendaftaran"
           anggotaHref={
             hasAnyPermission(permissions, [

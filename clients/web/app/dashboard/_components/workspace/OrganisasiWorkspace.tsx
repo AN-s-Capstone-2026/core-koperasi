@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { SegmentedTabs } from "@/components/ui";
 import {
   AlertBox,
   InlineSpinner,
@@ -49,12 +50,14 @@ const TABS: Array<{ id: OrganisasiTabId; label: string; deskripsi: string }> = [
 
 interface OrganisasiWorkspaceProps {
   accessToken: string;
+  idKoperasi: number;
   permissions?: readonly string[];
   hakAksesHref?: string;
 }
 
 export function OrganisasiWorkspace({
   accessToken,
+  idKoperasi,
   permissions,
   hakAksesHref = "/dashboard/pengurus/hak-akses",
 }: OrganisasiWorkspaceProps) {
@@ -131,34 +134,17 @@ export function OrganisasiWorkspace({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
-          {TABS.map((tab) => {
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-lg px-3 py-2.5 text-left transition ${
-                  selected
-                    ? "bg-slate-900 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                <div className="text-xs font-semibold">{tab.label}</div>
-                <div
-                  className={`mt-0.5 text-[11px] line-clamp-1 ${
-                    selected ? "text-slate-300" : "text-slate-400"
-                  }`}
-                >
-                  {tab.deskripsi}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <SegmentedTabs
+        ariaLabel="Navigasi Organisasi & Unit"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        columnsClassName="grid-cols-2 lg:grid-cols-4"
+        tabs={TABS.map((tab) => ({
+          id: tab.id,
+          label: tab.label,
+          description: tab.deskripsi,
+        }))}
+      />
 
       {activeTabInfo ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
@@ -189,6 +175,7 @@ export function OrganisasiWorkspace({
           {activeTab === "jabatan-anggota" ? (
             <TabJabatanAnggota
               accessToken={accessToken}
+              idKoperasi={idKoperasi}
               canAssignJabatan={canAssignJabatan}
               struktural={struktural}
             />

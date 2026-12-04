@@ -58,9 +58,10 @@ export default function PengurusOrganisasiPage() {
           tautanLabel="Kembali ke Ringkasan Pengurus"
           tautanHref="/dashboard/pengurus"
         />
-      ) : !accessToken ? null : (
+      ) : !accessToken || session.koperasiAktif.id_koperasi === undefined ? null : (
         <OrganisasiWorkspace
           accessToken={accessToken}
+          idKoperasi={session.koperasiAktif.id_koperasi}
           permissions={permissions}
           hakAksesHref="/dashboard/pengurus/hak-akses"
         />

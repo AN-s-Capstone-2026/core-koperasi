@@ -1,0 +1,29 @@
+{
+  "task": "branch-fold",
+  "branch": "fold/frontend-2026-12-04",
+  "snapshot": "fc376e2",
+  "recovery_tag": "wip-snapshot-2026-12-04",
+  "frontend_merge": "5211e4a",
+  "savings_integration": "5c77e52",
+  "criteria": {
+    "AC1": "PASS",
+    "AC2": "PASS",
+    "AC3": "PASS",
+    "AC4": "PASS_WITH_LIMITATION",
+    "AC5": "PASS",
+    "AC6": "PENDING"
+  },
+  "checks": {
+    "go_build": "PASS",
+    "go_vet": "PASS",
+    "go_test": "PASS",
+    "web_tsc": "PASS",
+    "web_lint": "PASS",
+    "web_test": "PASS (128/128)",
+    "web_build": "PASS",
+    "browser_unauthenticated_redirect": "PASS",
+    "browser_authenticated_flows": "NOT_RUN (no test credentials)"
+  },
+  "remote_development_changed": false,
+  "stash_modified": false
+}

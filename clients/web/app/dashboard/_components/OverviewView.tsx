@@ -1,11 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import {
+  Badge,
+  ButtonLink,
+  Card,
+  IconFileCheck,
+  IconIdCard,
+  IconShieldCheck,
+  IconUserCheck,
+  StatCard,
+} from "@/components/ui";
 import type { MeResponseData } from "@/types/auth";
 import type { PendaftaranAnggotaItem } from "@/types/pendaftaran";
 import type { DokumenItem } from "@/types/dokumen";
 import { fetchRiwayatPendaftaranSaya } from "@/lib/pendaftaran";
+import { catatPendaftaranMenunggu } from "@/lib/banner-penerimaan.mjs";
 import { fetchDaftarDokumen } from "@/lib/dokumen";
 
 interface OverviewViewProps {
@@ -13,15 +23,14 @@ interface OverviewViewProps {
 }
 
 export default function OverviewView({ user }: OverviewViewProps) {
-  const [pendaftaranAktif, setPendaftaranAktif] = useState<PendaftaranAnggotaItem | null>(null);
+  const [pendaftaranAktif, setPendaftaranAktif] =
+    useState<PendaftaranAnggotaItem | null>(null);
   const [dokumenList, setDokumenList] = useState<DokumenItem[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
-
-  const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
   useEffect(() => {
     if (!token) {
-      setLoadingData(false);
       return;
     }
 
@@ -33,7 +42,12 @@ export default function OverviewView({ user }: OverviewViewProps) {
     ])
       .then(([resPendaftaran, resDokumen]) => {
         if (!active) return;
-        if (resPendaftaran.success && resPendaftaran.data && resPendaftaran.data.length > 0) {
+        if (
+          resPendaftaran.success &&
+          resPendaftaran.data &&
+          resPendaftaran.data.length > 0
+        ) {
+          catatPendaftaranMenunggu(localStorage, resPendaftaran.data);
           setPendaftaranAktif(resPendaftaran.data[0]);
         }
         if (resDokumen.success && resDokumen.data) {
@@ -41,10 +55,10 @@ export default function OverviewView({ user }: OverviewViewProps) {
         }
       })
       .catch((err) => {
-        console.error("Gagal memuat status pendaftaran/dokumen di overview", err);
-      })
-      .finally(() => {
-        if (active) setLoadingData(false);
+        console.error(
+          "Gagal memuat status pendaftaran/dokumen di overview",
+          err,
+        );
       });
 
     return () => {
@@ -52,8 +66,12 @@ export default function OverviewView({ user }: OverviewViewProps) {
     };
   }, [token]);
 
-  const ktpDiterima = dokumenList.some((d) => d.jenis === "KTP" && d.status === "Diterima");
-  const kkDiterima = dokumenList.some((d) => d.jenis === "KK" && d.status === "Diterima");
+  const ktpDiterima = dokumenList.some(
+    (d) => d.jenis === "KTP" && d.status === "Diterima",
+  );
+  const kkDiterima = dokumenList.some(
+    (d) => d.jenis === "KK" && d.status === "Diterima",
+  );
   const dokumenWajibLengkap = ktpDiterima && kkDiterima;
 
   const profilLengkap = Boolean(
@@ -66,143 +84,200 @@ export default function OverviewView({ user }: OverviewViewProps) {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner User Umum */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-medium text-emerald-700">
-            <span>
-              {user?.individu
-                ? "✓ Akun User & Data Individu Terdaftar"
-                : "✓ Akun Pengguna Terdaftar"}
-            </span>
+      {(user?.is_pengurus || user?.is_anggota || pendaftaranAktif?.status === "Approved") && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-emerald-900">
+              {user?.is_pengurus
+                ? "Anda Terdaftar sebagai Pengurus & Anggota Koperasi"
+                 : "Anda Terdaftar sebagai Anggota Koperasi"}
+            </p>
+            <p className="text-xs text-emerald-800/90 leading-relaxed">
+              Anda sedang melihat tampilan Portal Pengguna Umum. Gunakan tombol
+              di samping atau menu Peran Aktif di sidebar untuk kembali ke
+              dashboard peran Anda.
+            </p>
           </div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(user?.is_anggota || pendaftaranAktif?.status === "Approved") && (
+              <ButtonLink href="/dashboard/anggota" variant="secondary" size="sm">
+                Dashboard Anggota →
+              </ButtonLink>
+            )}
+            {user?.is_pengurus && (
+              <ButtonLink href="/dashboard/pengurus" variant="primary" size="sm">
+                Dashboard Pengurus →
+              </ButtonLink>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 1. Welcome Banner User Umum */}
+      <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:p-7">
+        <div className="space-y-2.5">
+          <Badge variant="success" dot>
+            {user?.individu
+              ? "✓ Akun User & Data Individu Terdaftar"
+              : "✓ Akun Pengguna Terdaftar"}
+          </Badge>
+          <h2 className="text-[20px] sm:text-[22px] font-extrabold tracking-[-0.02em] text-[#0B1120] leading-tight">
             Selamat Datang di Portal Pengguna Core Koperasi
           </h2>
-          <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
-            Ikuti alur onboarding keanggotaan: lengkapi Data Individu, unggah dokumen wajib KTP &amp; KK untuk diverifikasi pengurus, kemudian ajukan permohonan keanggotaan.
+          <p className="text-[13px] text-slate-500 max-w-2xl leading-relaxed">
+            Ikuti alur onboarding keanggotaan: lengkapi Data Individu, unggah
+            dokumen wajib KTP &amp; KK untuk diverifikasi pengurus, kemudian
+            ajukan permohonan keanggotaan.
           </p>
         </div>
-        <div className="shrink-0 flex items-center gap-2.5">
+        <div className="shrink-0">
           {!profilLengkap ? (
-            <Link
+            <ButtonLink
               href="/dashboard/individu?from=umum"
-              className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
+              variant="primary"
+              size="lg"
+              leftIcon={<IconIdCard className="h-4 w-4" />}
             >
               Lengkapi Data Individu
-            </Link>
+            </ButtonLink>
           ) : !dokumenWajibLengkap ? (
-            <Link
+            <ButtonLink
               href="/dashboard/dokumen"
-              className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
+              variant="primary"
+              size="lg"
+              leftIcon={<IconFileCheck className="h-4 w-4" />}
             >
               Unggah Dokumen Wajib
-            </Link>
+            </ButtonLink>
           ) : (
-            <Link
+            <ButtonLink
               href="/dashboard/pendaftaran"
-              className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white hover:bg-slate-800 transition"
+              variant="primary"
+              size="lg"
+              leftIcon={<IconUserCheck className="h-4 w-4" />}
             >
-              {pendaftaranAktif ? "Cek Status Pendaftaran" : "Ajukan Jadi Anggota"}
-            </Link>
+              {pendaftaranAktif
+                ? "Cek Status Pendaftaran"
+                : "Ajukan Jadi Anggota"}
+            </ButtonLink>
           )}
         </div>
-      </section>
+      </Card>
 
-      {/* Summary Cards (4 Kolom) */}
+      {/* 2. Summary Cards (4 Kolom) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          {
-            label: "Status Akun User",
-            value: user?.email_terverifikasi ? "Terverifikasi" : "Terdaftar",
-            note: user?.email_terverifikasi
+        <StatCard
+          label="Status Akun User"
+          value={user?.email_terverifikasi ? "Terverifikasi" : "Terdaftar"}
+          caption={
+            user?.email_terverifikasi
               ? `Akun ${user.status}`
-              : "Menunggu verifikasi email",
-          },
-          {
-            label: "Profil Kependudukan",
-            value: profilLengkap ? "Lengkap" : "Belum Lengkap",
-            note: profilLengkap
+              : "Menunggu verifikasi email"
+          }
+          icon={<IconShieldCheck className="h-4 w-4" />}
+          statusDot={user?.email_terverifikasi ? "success" : "warning"}
+        />
+
+        <StatCard
+          label="Profil Kependudukan"
+          value={profilLengkap ? "Lengkap" : "Belum Lengkap"}
+          caption={
+            profilLengkap
               ? "Data kependudukan terdaftar"
-              : "NIK & biodata belum lengkap",
-          },
-          {
-            label: "Dokumen Wajib (KTP & KK)",
-            value: dokumenWajibLengkap
+              : "NIK & biodata belum lengkap"
+          }
+          icon={<IconIdCard className="h-4 w-4" />}
+          statusDot={profilLengkap ? "success" : null}
+        />
+
+        <StatCard
+          label="Dokumen Wajib (KTP & KK)"
+          value={
+            dokumenWajibLengkap
               ? "Diterima"
               : dokumenList.length > 0
               ? "Menunggu Review"
-              : "Belum Lengkap",
-            note: dokumenWajibLengkap
+              : "Belum Lengkap"
+          }
+          caption={
+            dokumenWajibLengkap
               ? "KTP dan KK telah disahkan"
-              : "Syarat pengajuan anggota",
-          },
-          {
-            label: "Status Pendaftaran",
-            value: pendaftaranAktif ? pendaftaranAktif.status : "Belum Mendaftar",
-            note: pendaftaranAktif
+              : "Syarat pengajuan anggota"
+          }
+          icon={<IconFileCheck className="h-4 w-4" />}
+          valueTone={
+            dokumenWajibLengkap
+              ? "success"
+              : dokumenList.length > 0
+              ? "warning"
+              : "default"
+          }
+        />
+
+        <StatCard
+          label="Status Pendaftaran"
+          value={pendaftaranAktif ? pendaftaranAktif.status : "Belum Mendaftar"}
+          caption={
+            pendaftaranAktif
               ? pendaftaranAktif.no_pendaftaran
-              : "Siap mengajukan permohonan",
-          },
-        ].map((card, idx) => (
-          <div
-            key={idx}
-            className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-2"
-          >
-            <p className="text-xs font-medium text-slate-500">{card.label}</p>
-            <p className="text-base font-semibold text-slate-900">
-              {card.value}
-            </p>
-            <p className="text-[11px] text-slate-400">{card.note}</p>
-          </div>
-        ))}
+              : "Siap mengajukan permohonan"
+          }
+          icon={<IconUserCheck className="h-4 w-4" />}
+        />
       </section>
 
-      {/* Main Grid Area Umum & Checklist Onboarding (2 Kolom) */}
+      {/* 3. Main Grid Area Umum & Checklist Onboarding (2 Kolom) */}
       <section className="grid lg:grid-cols-12 gap-6">
         {/* Area Informasi Keanggotaan & Status Pengajuan Aktif */}
-        <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between gap-6">
-          <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
+        <Card className="lg:col-span-8 flex flex-col justify-between gap-6">
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">
+              <h3 className="text-[16px] font-bold tracking-[-0.015em] text-[#0B1120]">
                 Tahapan Keanggotaan Koperasi
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="mt-0.5 text-[12px] text-slate-500">
                 Pemantauan proses pendaftaran Anda dari awal hingga disahkan
               </p>
             </div>
-            <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600">
-              {pendaftaranAktif ? `Status: ${pendaftaranAktif.status}` : "Akun Umum"}
-            </span>
+            <Badge
+              variant="info"
+              className="uppercase tracking-[0.08em] text-[10px]"
+            >
+              {pendaftaranAktif
+                ? `Status: ${pendaftaranAktif.status}`
+                : "Akun Umum"}
+            </Badge>
           </div>
 
           {pendaftaranAktif ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 space-y-4 my-auto">
+            <div className="rounded-[16px] border border-blue-100/80 bg-[#F4F7FF] p-6 space-y-4 my-auto">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="space-y-1">
-                  <span className="text-[11px] font-mono text-slate-500">
+                  <span className="text-[11px] font-mono font-semibold text-slate-500">
                     {pendaftaranAktif.no_pendaftaran}
                   </span>
-                  <h4 className="text-base font-semibold text-slate-900">
+                  <h4 className="text-[16px] font-bold text-[#0B1120]">
                     Pengajuan Keanggotaan: {pendaftaranAktif.nama_jenis}
                   </h4>
                   <p className="text-xs text-slate-600">
                     Status saat ini:{" "}
-                    <strong className="text-slate-900">{pendaftaranAktif.status}</strong>
+                    <strong className="text-[#0B1120]">
+                      {pendaftaranAktif.status}
+                    </strong>
                   </p>
                 </div>
                 <div className="shrink-0">
-                  <Link
+                  <ButtonLink
                     href="/dashboard/pendaftaran"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition"
+                    variant="primary"
+                    size="md"
                   >
-                    <span>Buka Rincian Pengajuan</span>
-                    <span>→</span>
-                  </Link>
+                    Buka Rincian Pengajuan →
+                  </ButtonLink>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500 leading-relaxed pt-2 border-t border-slate-200/80">
+              <p className="text-xs text-slate-600 leading-relaxed pt-3 border-t border-blue-100">
                 {pendaftaranAktif.status === "Draft"
                   ? "Formulir pendaftaran masih berupa Draft. Buka menu Pendaftaran Anggota untuk mengirimkan permohonan ke pengurus."
                   : pendaftaranAktif.status === "Submitted"
@@ -215,57 +290,64 @@ export default function OverviewView({ user }: OverviewViewProps) {
               </p>
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-6 text-center space-y-3 my-auto">
-              <p className="text-xs sm:text-sm font-semibold text-slate-800">
+            <div className="rounded-[16px] border border-blue-100/80 bg-[#F4F7FF] p-6 sm:p-7 text-center space-y-3.5 my-auto">
+              <p className="text-[15px] font-bold text-[#0B1120]">
                 Langkah Anda Untuk Menjadi Anggota Koperasi
               </p>
-              <p className="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
-                Untuk mengajukan keanggotaan resmi, pastikan <strong>Data Individu</strong> terisi lengkap dan unggah dokumen <strong>KTP &amp; KK</strong> di menu dokumen. Setelah dokumen disetujui, Anda dapat mengirimkan formulir pendaftaran.
+              <p className="text-[13px] text-slate-500 max-w-lg mx-auto leading-relaxed">
+                Untuk mengajukan keanggotaan resmi, pastikan{" "}
+                <strong className="text-[#0B1120]">Data Individu</strong> terisi
+                lengkap dan unggah dokumen{" "}
+                <strong className="text-[#0B1120]">KTP &amp; KK</strong> di menu
+                dokumen. Setelah dokumen disetujui, Anda dapat mengirimkan
+                formulir pendaftaran.
               </p>
               <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-                <Link
+                <ButtonLink
                   href="/dashboard/data-individu"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                  variant="secondary"
+                  size="md"
                 >
                   1. Cek Data Individu
-                </Link>
-                <Link
+                </ButtonLink>
+                <ButtonLink
                   href="/dashboard/dokumen"
-                  className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                  variant="secondary"
+                  size="md"
                 >
                   2. Unggah Dokumen KTP &amp; KK
-                </Link>
-                <Link
+                </ButtonLink>
+                <ButtonLink
                   href="/dashboard/pendaftaran"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition"
+                  variant="primary"
+                  size="md"
                 >
-                  <span>3. Ajukan Pendaftaran</span>
-                  <span>→</span>
-                </Link>
+                  3. Ajukan Pendaftaran →
+                </ButtonLink>
               </div>
             </div>
           )}
-        </div>
+        </Card>
 
-        {/* Panel Samping: Tahapan / Checklist Onboarding 5 Langkah */}
-        <div className="lg:col-span-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
-          <div className="border-b border-slate-100 pb-3">
-            <h3 className="text-sm font-semibold text-slate-900">
+        {/* Panel Samping: Checklist Onboarding 5 Langkah */}
+        <Card className="lg:col-span-4 space-y-4">
+          <div>
+            <h3 className="text-[16px] font-bold tracking-[-0.015em] text-[#0B1120]">
               Alur Menjadi Anggota
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-[12px] text-slate-500 mt-0.5">
               5 tahapan menuju keanggotaan resmi
             </p>
           </div>
 
           <ol className="space-y-2.5 text-xs">
-            {/* Langkah 1: Registrasi Akun User */}
-            <li className="flex items-start gap-3 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200/70">
+            {/* Langkah 1 */}
+            <li className="flex items-start gap-3 p-3 rounded-[14px] bg-emerald-50/80 border border-emerald-200/70">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px] font-bold">
                 ✓
               </span>
               <div>
-                <p className="font-semibold text-slate-900">
+                <p className="font-bold text-[#0B1120]">
                   1. Registrasi Akun User
                 </p>
                 <p className="text-slate-500 mt-0.5">
@@ -274,25 +356,25 @@ export default function OverviewView({ user }: OverviewViewProps) {
               </div>
             </li>
 
-            {/* Langkah 2: Lengkapi Data Individu */}
+            {/* Langkah 2 */}
             <li
-              className={`flex items-start gap-3 p-2.5 rounded-lg border transition ${
+              className={`flex items-start gap-3 p-3 rounded-[14px] border transition ${
                 profilLengkap
-                  ? "bg-emerald-50/70 border-emerald-200/70"
-                  : "bg-slate-50 border-slate-200/80"
+                  ? "bg-emerald-50/80 border-emerald-200/70"
+                  : "bg-[#F4F7FF] border-blue-100/80"
               }`}
             >
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                  profilLengkap ? "bg-emerald-600 text-white" : "bg-slate-900 text-white"
+                  profilLengkap
+                    ? "bg-emerald-600 text-white"
+                    : "bg-[#0B1120] text-white"
                 }`}
               >
                 {profilLengkap ? "✓" : "2"}
               </span>
               <div>
-                <p className="font-semibold text-slate-900">
-                  2. Isi Data Individu
-                </p>
+                <p className="font-bold text-[#0B1120]">2. Isi Data Individu</p>
                 <p className="text-slate-500 mt-0.5">
                   {profilLengkap
                     ? "NIK & alamat kependudukan terdaftar."
@@ -301,14 +383,14 @@ export default function OverviewView({ user }: OverviewViewProps) {
               </div>
             </li>
 
-            {/* Langkah 3: Unggah Dokumen Wajib KTP & KK */}
+            {/* Langkah 3 */}
             <li
-              className={`flex items-start gap-3 p-2.5 rounded-lg border transition ${
+              className={`flex items-start gap-3 p-3 rounded-[14px] border transition ${
                 dokumenWajibLengkap
-                  ? "bg-emerald-50/70 border-emerald-200/70"
+                  ? "bg-emerald-50/80 border-emerald-200/70"
                   : dokumenList.length > 0
-                  ? "bg-amber-50/60 border-amber-200"
-                  : "bg-slate-50 border-slate-200/80"
+                  ? "bg-amber-50/80 border-amber-200"
+                  : "bg-[#F4F7FF] border-blue-100/80"
               }`}
             >
               <span
@@ -323,7 +405,7 @@ export default function OverviewView({ user }: OverviewViewProps) {
                 {dokumenWajibLengkap ? "✓" : "3"}
               </span>
               <div>
-                <p className="font-semibold text-slate-900">
+                <p className="font-bold text-[#0B1120]">
                   3. Unggah Dokumen KTP &amp; KK
                 </p>
                 <p className="text-slate-500 mt-0.5">
@@ -336,14 +418,14 @@ export default function OverviewView({ user }: OverviewViewProps) {
               </div>
             </li>
 
-            {/* Langkah 4: Ajukan Pendaftaran Anggota */}
+            {/* Langkah 4 */}
             <li
-              className={`flex items-start gap-3 p-2.5 rounded-lg border transition ${
+              className={`flex items-start gap-3 p-3 rounded-[14px] border transition ${
                 pendaftaranAktif && pendaftaranAktif.status !== "Draft"
-                  ? "bg-emerald-50/70 border-emerald-200/70"
+                  ? "bg-emerald-50/80 border-emerald-200/70"
                   : pendaftaranAktif?.status === "Draft"
-                  ? "bg-blue-50/60 border-blue-200"
-                  : "bg-slate-50 border-slate-200/80"
+                  ? "bg-blue-50/80 border-blue-200"
+                  : "bg-[#F4F7FF] border-blue-100/80"
               }`}
             >
               <span
@@ -360,7 +442,7 @@ export default function OverviewView({ user }: OverviewViewProps) {
                   : "4"}
               </span>
               <div>
-                <p className="font-semibold text-slate-900">
+                <p className="font-bold text-[#0B1120]">
                   4. Ajukan Pendaftaran Anggota
                 </p>
                 <p className="text-slate-500 mt-0.5">
@@ -373,12 +455,12 @@ export default function OverviewView({ user }: OverviewViewProps) {
               </div>
             </li>
 
-            {/* Langkah 5: Persetujuan Pengurus */}
+            {/* Langkah 5 */}
             <li
-              className={`flex items-start gap-3 p-2.5 rounded-lg border transition ${
+              className={`flex items-start gap-3 p-3 rounded-[14px] border transition ${
                 pendaftaranAktif?.status === "Approved"
-                  ? "bg-emerald-50/70 border-emerald-200/70"
-                  : "bg-slate-50 border-slate-200/80"
+                  ? "bg-emerald-50/80 border-emerald-200/70"
+                  : "bg-[#F4F7FF] border-blue-100/80"
               }`}
             >
               <span
@@ -391,7 +473,7 @@ export default function OverviewView({ user }: OverviewViewProps) {
                 {pendaftaranAktif?.status === "Approved" ? "✓" : "5"}
               </span>
               <div>
-                <p className="font-semibold text-slate-900">
+                <p className="font-bold text-[#0B1120]">
                   5. Verifikasi &amp; Pengesahan
                 </p>
                 <p className="text-slate-500 mt-0.5">
@@ -402,7 +484,7 @@ export default function OverviewView({ user }: OverviewViewProps) {
               </div>
             </li>
           </ol>
-        </div>
+        </Card>
       </section>
     </div>
   );

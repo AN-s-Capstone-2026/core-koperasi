@@ -83,28 +83,28 @@ function renderStatusBadge(status?: string) {
   switch (status) {
     case "Diterima":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 border border-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           Diterima (Terverifikasi)
         </span>
       );
     case "Pending":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 border border-amber-500 px-2.5 py-0.5 text-[11px] font-bold text-amber-950 shadow-[0_2px_10px_-2px_rgba(245,158,11,0.45)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-950 animate-pulse" />
           Menunggu Review Pengurus
         </span>
       );
     case "Ditolak":
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-medium text-rose-800">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 border border-red-700 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(220,38,38,0.5)]">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
           Ditolak (Perlu Perbaikan)
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 border border-slate-300 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
           Belum Diunggah
         </span>
       );
@@ -139,8 +139,31 @@ export default function DokumenKelolaView({ user }: DokumenKelolaViewProps) {
     }
   };
 
+  // Pemuatan awal menerapkan hasil di callback promise (bukan di body effect),
+  // sehingga tidak memicu render berantai saat mount.
   useEffect(() => {
-    muatDokumen();
+    if (!token) return;
+
+    let aktif = true;
+    fetchDaftarDokumen(token)
+      .then((res) => {
+        if (!aktif) return;
+        if (res.success) {
+          setDokumenList(res.data);
+        } else {
+          setPesanError(res.error?.message || "Gagal memuat daftar dokumen.");
+        }
+      })
+      .catch(() => {
+        if (aktif) setPesanError("Gagal memuat daftar dokumen.");
+      })
+      .finally(() => {
+        if (aktif) setLoading(false);
+      });
+
+    return () => {
+      aktif = false;
+    };
   }, [token]);
 
   // Cari dokumen aktif per jenis wajib
@@ -252,7 +275,7 @@ export default function DokumenKelolaView({ user }: DokumenKelolaViewProps) {
           </div>
           <Link
             href="/dashboard/individu?from=umum"
-            className="inline-flex items-center justify-center rounded-lg bg-amber-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-amber-900 transition shrink-0"
+            className="inline-flex items-center justify-center rounded-lg bg-amber-400 border border-amber-500 px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-500 transition shrink-0 shadow-xs"
           >
             Lengkapi Data Individu →
           </Link>
@@ -356,7 +379,7 @@ export default function DokumenKelolaView({ user }: DokumenKelolaViewProps) {
                     <button
                       onClick={() => handleHapusDokumen(dokumenKTP.id_dokumen, "KTP")}
                       disabled={menghapusId === dokumenKTP.id_dokumen}
-                      className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition disabled:opacity-50"
+                      className="inline-flex items-center rounded-lg border border-red-700 bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition disabled:opacity-50"
                     >
                       {menghapusId === dokumenKTP.id_dokumen ? "Menghapus..." : "Hapus"}
                     </button>
@@ -415,7 +438,7 @@ export default function DokumenKelolaView({ user }: DokumenKelolaViewProps) {
                     <button
                       onClick={() => handleHapusDokumen(dokumenKK.id_dokumen, "KK")}
                       disabled={menghapusId === dokumenKK.id_dokumen}
-                      className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition disabled:opacity-50"
+                      className="inline-flex items-center rounded-lg border border-red-700 bg-red-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition disabled:opacity-50"
                     >
                       {menghapusId === dokumenKK.id_dokumen ? "Menghapus..." : "Hapus"}
                     </button>
@@ -564,11 +587,11 @@ export default function DokumenKelolaView({ user }: DokumenKelolaViewProps) {
                     </td>
                     <td className="py-3 px-3">
                       {doc.status_aktif ? (
-                        <span className="inline-block rounded px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700">
+                        <span className="inline-block rounded-full border border-emerald-600 px-2.5 py-0.5 text-[10px] font-bold bg-emerald-500 text-white">
                           Aktif
                         </span>
                       ) : (
-                        <span className="inline-block rounded px-2 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-500">
+                        <span className="inline-block rounded-full border border-slate-300 px-2.5 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-700">
                           Arsip / Diganti
                         </span>
                       )}

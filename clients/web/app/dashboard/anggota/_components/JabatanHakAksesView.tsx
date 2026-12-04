@@ -194,16 +194,16 @@ export default function JabatanHakAksesView({
         </div>
         <div>
           {hasJabatanAktif ? (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] text-emerald-800">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-semibold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500 border border-emerald-600 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.55)]">
+              <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+              <span>
                 Memegang {jabatanAktifSaya.length} Jabatan Struktural
               </span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200/80 text-[11px] text-slate-700">
-              <span className="h-2 w-2 rounded-full bg-slate-400" />
-              <span className="font-medium">Hak Akses Anggota Standar</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-200 border border-slate-300 text-[11px] font-bold text-slate-800">
+              <span className="h-2 w-2 rounded-full bg-slate-600" />
+              <span>Hak Akses Anggota Standar</span>
             </div>
           )}
         </div>
@@ -224,7 +224,7 @@ export default function JabatanHakAksesView({
             {adalahPengurus && (
               <Link
                 href="/dashboard/pengurus"
-                className="self-start sm:self-auto inline-flex items-center rounded-lg bg-emerald-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800 transition"
+                className="self-start sm:self-auto inline-flex items-center rounded-lg bg-emerald-500 border border-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-600 transition"
               >
                 Buka Portal Pengurus →
               </Link>
@@ -284,8 +284,8 @@ export default function JabatanHakAksesView({
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 border border-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-[0_2px_10px_-2px_rgba(16,185,129,0.5)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
                     {j.status || "Aktif"}
                   </span>
                 </div>
@@ -440,8 +440,8 @@ export default function JabatanHakAksesView({
                   <span className="inline-flex items-center justify-center h-6 w-6 rounded-full bg-slate-900 text-white font-bold text-[10px]">
                     {item.urutan ?? idx + 1}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 border border-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="h-1.5 w-1.5 rounded-full bg-white" />
                     {item.status}
                   </span>
                 </div>

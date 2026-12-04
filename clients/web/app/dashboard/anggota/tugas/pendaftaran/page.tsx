@@ -6,8 +6,11 @@ import { TugasAnggotaGuard } from "../_components/TugasAnggotaGuard";
 export default function AnggotaTugasPendaftaranPage() {
   return (
     <TugasAnggotaGuard slug="pendaftaran">
-      {() => (
-        <VerifikasiPendaftaranWorkspace detailHrefPrefix="/dashboard/anggota/tugas/pendaftaran" />
+      {({ idKoperasi }) => (
+        <VerifikasiPendaftaranWorkspace
+          idKoperasi={idKoperasi}
+          detailHrefPrefix="/dashboard/anggota/tugas/pendaftaran"
+        />
       )}
     </TugasAnggotaGuard>
   );

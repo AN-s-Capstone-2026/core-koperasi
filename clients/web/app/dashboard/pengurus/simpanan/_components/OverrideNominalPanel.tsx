@@ -156,7 +156,8 @@ export default function OverrideNominalPanel({
         </h2>
         <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-slate-500">
           Satu nominal berlaku untuk <strong>semua anggota</strong> pada periode
-          itu dan menang atas nominal riwayat. Tagihan lunas tidak diubah.
+          itu dan menang atas nominal riwayat. Jumlah yang sudah terbayar tetap
+          dipertahankan saat nominal tagihan dihitung ulang.
         </p>
       </div>
 
@@ -268,9 +269,9 @@ export default function OverrideNominalPanel({
           )}
 
           <p className="text-[10px] leading-relaxed text-slate-500">
-            Bulan berjalan server: {formatPeriodePanjang(bulanBerjalan)}. Override
-            hanya mengubah tagihan belum lunas pada periode itu; tagihan lunas
-            tetap.
+            Bulan berjalan server: {formatPeriodePanjang(bulanBerjalan)}. Semua
+            tagihan wajib pada periode itu diselaraskan ke nominal efektif baru;
+            penyimpanan ditolak bila nominalnya di bawah jumlah terbayar.
           </p>
         </form>
 

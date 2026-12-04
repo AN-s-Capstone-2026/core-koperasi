@@ -21,6 +21,7 @@ import type {
 
 interface TabJabatanAnggotaProps {
   accessToken: string;
+  idKoperasi: number;
   canAssignJabatan: boolean;
   struktural: StrukturalOrganisasiItem[];
 }
@@ -32,18 +33,19 @@ function tanggalHariIni(): string {
 function badgeStatusJabatan(status: string): string {
   switch (status) {
     case "Aktif":
-      return "border-emerald-200 bg-emerald-50 text-emerald-800";
+      return "border-emerald-600 bg-emerald-500 text-white font-bold";
     case "Selesai":
-      return "border-slate-200 bg-slate-100 text-slate-700";
+      return "border-slate-300 bg-slate-200 text-slate-800 font-bold";
     case "Dibatalkan":
-      return "border-rose-200 bg-rose-50 text-rose-700";
+      return "border-red-700 bg-red-600 text-white font-bold";
     default:
-      return "border-slate-200 bg-slate-50 text-slate-600";
+      return "border-slate-300 bg-slate-200 text-slate-800 font-bold";
   }
 }
 
 export function TabJabatanAnggota({
   accessToken,
+  idKoperasi,
   canAssignJabatan,
   struktural,
 }: TabJabatanAnggotaProps) {
@@ -143,7 +145,7 @@ export function TabJabatanAnggota({
   useEffect(() => {
     let active = true;
     async function loadAnggota() {
-      const res = await fetchAnggotaAktifDropdown(accessToken);
+      const res = await fetchAnggotaAktifDropdown(accessToken, idKoperasi);
       if (!active) return;
       if (!res.success) {
         setAnggotaRestricted(true);
@@ -160,7 +162,7 @@ export function TabJabatanAnggota({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, idKoperasi]);
 
   async function handleAssignSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -190,7 +192,7 @@ export function TabJabatanAnggota({
     setSubmitting(true);
     setFeedback(null);
 
-    const res = await createJabatanAnggota(accessToken, {
+    const res = await createJabatanAnggota(accessToken, idKoperasi, idAnggota, {
       id_anggota: idAnggota,
       id_jabatan: idJabatan,
       periode_mulai: periodeMulai,
@@ -246,12 +248,18 @@ export function TabJabatanAnggota({
     setSavingKey(key);
     setFeedback(null);
 
-    const res = await updateJabatanAnggota(accessToken, idAnggota, idJabatan, {
-      periode_mulai: editMulai || undefined,
-      periode_selesai: editSelesai.trim() ? editSelesai.trim() : null,
-      no_sk: editNoSk.trim() || undefined,
-      status: editStatus,
-    });
+    const res = await updateJabatanAnggota(
+      accessToken,
+      idKoperasi,
+      idAnggota,
+      idJabatan,
+      {
+        periode_mulai: editMulai || undefined,
+        periode_selesai: editSelesai.trim() ? editSelesai.trim() : null,
+        no_sk: editNoSk.trim() || undefined,
+        status: editStatus,
+      },
+    );
 
     if (!res.success) {
       setFeedback({ tone: "error", text: res.message });
@@ -273,7 +281,12 @@ export function TabJabatanAnggota({
     setCopotKey(key);
     setFeedback(null);
 
-    const res = await deleteJabatanAnggota(accessToken, idAnggota, idJabatan);
+    const res = await deleteJabatanAnggota(
+      accessToken,
+      idKoperasi,
+      idAnggota,
+      idJabatan,
+    );
     if (!res.success) {
       setFeedback({ tone: "error", text: res.message });
     } else {
@@ -590,7 +603,7 @@ export function TabJabatanAnggota({
                           {item.status}
                         </span>
                         {item.status_ratifikasi ? (
-                          <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-medium text-sky-800">
+                          <span className="rounded-full border border-blue-700 bg-blue-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
                             Ratifikasi: {item.status_ratifikasi}
                           </span>
                         ) : null}
@@ -654,7 +667,7 @@ export function TabJabatanAnggota({
                                 setConfirmCopotKey(key);
                                 setEditingKey(null);
                               }}
-                              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                              className="rounded-lg border border-red-700 bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
                             >
                               Copot Jabatan
                             </button>

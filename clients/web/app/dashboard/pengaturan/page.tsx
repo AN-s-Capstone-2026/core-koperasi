@@ -19,6 +19,8 @@ export default function DashboardUmumPengaturanPage() {
       activeId="pengaturan"
       title="Pengaturan Akun"
       subtitle="Kelola keamanan dan informasi akun pengguna Anda"
+      izinkanGantiRole
+      activeRole="Umum"
     >
       <PengaturanAkunView user={session.user} />
     </DashboardShell>

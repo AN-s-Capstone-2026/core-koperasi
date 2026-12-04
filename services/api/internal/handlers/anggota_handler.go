@@ -105,6 +105,69 @@ func (h *AnggotaHandler) Get(c fiber.Ctx) error {
 	return response.OK(c, item)
 }
 
+type anggotaCreateRequest struct {
+	IDIndividu     int    `json:"id_individu"`
+	IDJenisAnggota int    `json:"id_jenis_anggota"`
+	IDUnitKerja    *int   `json:"id_unit_kerja"`
+	TanggalMasuk   string `json:"tanggal_masuk"`
+}
+
+func (h *AnggotaHandler) Create(c fiber.Ctx) error {
+	userID, ok := anggotaUserID(c)
+	if !ok {
+		return response.Fail(c, 401, "UNAUTHORIZED", "user tidak terautentikasi")
+	}
+	var req anggotaCreateRequest
+	if err := c.Bind().Body(&req); err != nil {
+		return response.Fail(c, 400, "INVALID_BODY", "format request tidak valid")
+	}
+	if req.IDIndividu <= 0 || req.IDJenisAnggota <= 0 {
+		return response.Fail(c, 400, "VALIDATION_ERROR", "id_individu dan id_jenis_anggota wajib diisi")
+	}
+	if req.IDUnitKerja != nil && *req.IDUnitKerja <= 0 {
+		return response.Fail(c, 400, "VALIDATION_ERROR", "id_unit_kerja tidak valid")
+	}
+	tanggalMasuk := time.Now()
+	if raw := strings.TrimSpace(req.TanggalMasuk); raw != "" {
+		parsed, err := time.Parse("2006-01-02", raw)
+		if err != nil {
+			return response.Fail(c, 400, "VALIDATION_ERROR", "tanggal_masuk harus berformat YYYY-MM-DD")
+		}
+		tanggalMasuk = parsed
+	} else {
+		tanggalMasuk, _ = time.Parse("2006-01-02", time.Now().Format("2006-01-02"))
+	}
+
+	created, err := h.service.Create(c.Context(), userID, services.AnggotaCreateInput{
+		IDIndividu:     req.IDIndividu,
+		IDJenisAnggota: req.IDJenisAnggota,
+		UnitID:         req.IDUnitKerja,
+		TanggalMasuk:   tanggalMasuk,
+	})
+	if errors.Is(err, services.ErrAnggotaIndividuNotFound) {
+		return response.Fail(c, 404, "INDIVIDU_NOT_FOUND", "data individu tidak ditemukan")
+	}
+	if errors.Is(err, services.ErrAnggotaAlreadyExists) {
+		return response.Fail(c, 409, "ANGGOTA_EXISTS", "individu ini sudah terdaftar sebagai anggota aktif")
+	}
+	if errors.Is(err, services.ErrAnggotaTypeInactive) {
+		return response.Fail(c, 400, "VALIDATION_ERROR", "jenis anggota tidak ditemukan atau tidak aktif")
+	}
+	if errors.Is(err, services.ErrAnggotaUnitInactive) {
+		return response.Fail(c, 400, "VALIDATION_ERROR", "unit kerja tidak ditemukan atau tidak aktif")
+	}
+	if errors.Is(err, services.ErrAnggotaDateInvalid) || errors.Is(err, services.ErrAnggotaInvalid) {
+		return response.Fail(c, 400, "VALIDATION_ERROR", "data keanggotaan atau tanggal masuk tidak valid")
+	}
+	if err != nil {
+		log.Printf("[ANGGOTA] create failed: %v", err)
+		return response.Fail(c, 500, "INTERNAL_ERROR", "gagal menambahkan anggota")
+	}
+
+	h.audit(c, userID, "CREATE", created.ID, nil, anggotaAuditData(created), "Sukses")
+	return response.Created(c, created)
+}
+
 type anggotaPatchRequest struct {
 	Nomor         *string         `json:"no_anggota"`
 	JenisID       *int            `json:"id_jenis_anggota"`

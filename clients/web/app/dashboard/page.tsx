@@ -19,6 +19,8 @@ export default function DashboardUmumPage() {
       activeId="overview"
       title="Dashboard Pengguna"
       subtitle="Ringkasan akun dan kelengkapan identitas pengguna baru"
+      izinkanGantiRole
+      activeRole="Umum"
     >
       <OverviewView user={session.user} />
     </DashboardShell>

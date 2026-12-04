@@ -107,6 +107,7 @@ export default function PengurusShell({
       userEmail={session.user?.email ?? "—"}
       userInitial={userInitial}
       sidebarExtraSlot={sidebarExtraSlot}
+      notifikasiKoperasiId={session.koperasiAktif?.id_koperasi ?? null}
       roleSlot={
         roles.length > 1 ? (
           <RoleSwitcher roles={roles} aktif="Pengurus" variant="dark" />

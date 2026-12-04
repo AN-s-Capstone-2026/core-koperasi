@@ -17,12 +17,14 @@ import { PermissionAssignmentPanel } from "./PermissionAssignmentPanel";
 
 interface TabPengelolaProps {
   accessToken: string;
+  idKoperasi: number;
   catalog: PermissionCatalogItem[];
   canManage: boolean;
 }
 
 export function TabPengelola({
   accessToken,
+  idKoperasi,
   catalog,
   canManage,
 }: TabPengelolaProps) {
@@ -50,7 +52,7 @@ export function TabPengelola({
     async function loadPengelola() {
       setLoadingList(true);
       setListError(null);
-      const res = await fetchPengelolaAktifDropdown(accessToken);
+      const res = await fetchPengelolaAktifDropdown(accessToken, idKoperasi);
       if (!active) return;
 
       if (!res.success) {
@@ -72,7 +74,7 @@ export function TabPengelola({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, idKoperasi]);
 
   const loadAssigned = useCallback(
     async (idKaryawan: number) => {

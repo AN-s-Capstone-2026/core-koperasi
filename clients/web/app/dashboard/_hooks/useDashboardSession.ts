@@ -86,6 +86,10 @@ export function useDashboardSession(
             ...data,
             is_anggota:
               data.is_anggota === true || adalahAkunAnggota(data, meAnggota),
+            // Identitas keanggotaan resmi dari `GET /me/anggota` (T-944).
+            // Tanpa ini OverviewAnggotaView tidak punya sumber `no_anggota`,
+            // status, dan unit kerja yang nyata.
+            anggota: meAnggota ?? data.anggota,
           };
         }
 

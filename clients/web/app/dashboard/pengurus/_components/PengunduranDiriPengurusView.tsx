@@ -87,6 +87,7 @@ function renderStatusBadge(status: StatusPengunduranDiri) {
 export default function PengunduranDiriPengurusView() {
   const [loading, setLoading] = useState(true);
   const [isMock, setIsMock] = useState(false);
+  const [galatMuat, setGalatMuat] = useState<string | null>(null);
   const [daftar, setDaftar] = useState<PengajuanPengunduranDiri[]>([]);
   const [idTerpilih, setIdTerpilih] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("Semua");
@@ -119,6 +120,18 @@ export default function PengunduranDiriPengurusView() {
         ? window.localStorage.getItem("access_token")
         : null;
     const hasil = await fetchDaftarPengunduranDiriPengurus(token);
+
+    if (!hasil.success) {
+      // 403/500 tidak boleh berubah menjadi antrean yang bisa ditinjau.
+      setIsMock(false);
+      setGalatMuat(hasil.error.message);
+      setDaftar([]);
+      setIdTerpilih(null);
+      setLoading(false);
+      return;
+    }
+
+    setGalatMuat(null);
     setIsMock(hasil.is_mock);
     setDaftar(hasil.data);
     setIdTerpilih((prev) => {
@@ -128,8 +141,17 @@ export default function PengunduranDiriPengurusView() {
     setLoading(false);
   };
 
+  // Pemuatan awal menerapkan hasil di callback promise (bukan di body effect),
+  // sehingga tidak memicu render berantai saat mount.
   useEffect(() => {
-    muatDaftar();
+    let aktif = true;
+    void Promise.resolve().then(() => {
+      if (aktif) void muatDaftar();
+    });
+
+    return () => {
+      aktif = false;
+    };
   }, []);
 
   const daftarTersaring = useMemo(() => {
@@ -150,36 +172,42 @@ export default function PengunduranDiriPengurusView() {
     [daftar, idTerpilih],
   );
 
-  // Sinkronkan nilai default form saat pengurus memilih pengajuan berbeda
-  useEffect(() => {
-    if (!terpilih) return;
+  // Sinkronkan nilai default form saat pengurus memilih pengajuan berbeda.
+  //
+  // Ini pola "menyesuaikan state saat render" dari React: perubahan seleksi
+  // dideteksi lewat pembanding `idForm`, jadi tidak perlu effect yang memanggil
+  // setState (yang memicu render berantai).
+  const idTerpilihAktif = terpilih?.id_pengajuan ?? null;
+  const [idForm, setIdForm] = useState<string | null>(null);
+  if (idTerpilihAktif !== idForm) {
+    setIdForm(idTerpilihAktif);
     setModeKeputusan("idle");
     setPesanError(null);
     setAlasanPenolakan("");
     setNamaFileBuktiPencairan(
-      terpilih.penyelesaian?.nama_file_bukti_pencairan ?? "",
+      terpilih?.penyelesaian?.nama_file_bukti_pencairan ?? "",
     );
-    setNoBuktiPencairan(terpilih.penyelesaian?.no_bukti_pencairan ?? "");
+    setNoBuktiPencairan(terpilih?.penyelesaian?.no_bukti_pencairan ?? "");
     setCatatanSetujui("");
     setShuBelumDiambil(
-      String(terpilih.ringkasan_keuangan?.shu_belum_diambil ?? 0),
+      String(terpilih?.ringkasan_keuangan?.shu_belum_diambil ?? 0),
     );
     const tgl = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     setNoBeritaAcara(
-      terpilih.penyelesaian?.no_berita_acara ??
-        `BA-SETTLE/${tgl}/${String(terpilih.id_anggota).padStart(4, "0")}`,
+      terpilih?.penyelesaian?.no_berita_acara ??
+        `BA-SETTLE/${tgl}/${String(terpilih?.id_anggota ?? 0).padStart(4, "0")}`,
     );
 
-    const kewajiban = terpilih.ringkasan_keuangan?.total_seluruh_kewajiban ?? 0;
+    const kewajiban = terpilih?.ringkasan_keuangan?.total_seluruh_kewajiban ?? 0;
     setPesanKewajiban(
-      terpilih.pemberitahuan_kewajiban ??
+      terpilih?.pemberitahuan_kewajiban ??
         (kewajiban > 0
           ? `Mohon melunasi kewajiban/tunggakan simpanan sebesar ${formatRupiah(
               kewajiban,
             )} melalui Bendahara Koperasi sebelum pengajuan pengunduran diri diproses ke tahap penyelesaian.`
           : ""),
     );
-  }, [terpilih?.id_pengajuan]);
+  }
 
   const evaluasi = useMemo(
     () => (terpilih ? evaluasiPrasyaratFlow26(terpilih) : null),
@@ -248,19 +276,39 @@ export default function PengunduranDiriPengurusView() {
 
   return (
     <div className="space-y-6">
+      {/* Galat pemuatan: tampilkan apa adanya, jangan antrean palsu */}
+      {galatMuat && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-0.5">
+            <p className="font-semibold">Gagal memuat antrean pengunduran diri</p>
+            <p className="text-[11px] text-rose-800 leading-relaxed">
+              {galatMuat}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={muatDaftar}
+            className="shrink-0 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-900 hover:bg-rose-100 transition cursor-pointer"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
       {/* Banner status sinkronisasi backend / contoh data mock */}
-      {isMock && (
+      {isMock && !galatMuat && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <p className="font-semibold">
-              Mode Contoh Data Mock (Menunggu Endpoint Backend `/pengunduran-diri`)
+              Mode Simulasi Lokal (tanpa koneksi ke server)
             </p>
             <p className="text-[11px] text-amber-900 leading-relaxed">
-              Pengajuan yang kamu kirim dari Dashboard Anggota (
-              <code className="font-mono">/dashboard/anggota/keanggotaan</code>)
-              otomatis muncul di antrean ini dan setiap keputusan Pengurus di
-              sini langsung memperbarui status di Dashboard Anggota. Ketika
-              backend sudah siap, halaman ini otomatis memakai API server.
+              Antrean di bawah ini hanya tersimpan di peramban ini dan belum
+              tentu ada di server. Hubungkan ke API lalu muat ulang untuk
+              melihat antrean sungguhan.
             </p>
           </div>
           <button

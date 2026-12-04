@@ -51,11 +51,13 @@ const TABS: Array<{ id: HakAksesTabId; label: string; deskripsi: string }> = [
 
 interface HakAksesWorkspaceProps {
   accessToken: string;
+  idKoperasi: number;
   permissions?: readonly string[];
 }
 
 export function HakAksesWorkspace({
   accessToken,
+  idKoperasi,
   permissions,
 }: HakAksesWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<HakAksesTabId>("jabatan");
@@ -147,6 +149,7 @@ export function HakAksesWorkspace({
           {activeTab === "pengelola" ? (
             <TabPengelola
               accessToken={accessToken}
+              idKoperasi={idKoperasi}
               catalog={catalog}
               canManage={canManageHakAkses}
             />
@@ -155,6 +158,7 @@ export function HakAksesWorkspace({
           {activeTab === "jenis-anggota" ? (
             <TabJenisAnggota
               accessToken={accessToken}
+              idKoperasi={idKoperasi}
               catalog={catalog}
               canManageJenisAnggota={canManageJenisAnggota}
             />

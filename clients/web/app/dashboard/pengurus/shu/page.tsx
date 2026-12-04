@@ -4,8 +4,9 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { periodeTahun } from "@/lib/shu-helpers";
 import { buatCsvShu } from "@/lib/shu-csv";
-import { fetchKontribusiAnggotaShu } from "@/lib/shu";
-import type { FilterKontribusiShu, KontribusiAnggotaShu, PeriodeShu, UrutanKontribusiShu } from "@/types/shu";
+import { bangunPerbandinganUnit } from "@/lib/shu-perbandingan";
+import { fetchDetailKontribusiAnggotaShu, fetchKontribusiAnggotaShu } from "@/lib/shu";
+import type { FilterKontribusiShu, DetailKontribusiAnggotaShu, KontribusiAnggotaShu, PeriodeShu, UrutanKontribusiShu } from "@/types/shu";
 import PengurusShell from "../_components/PengurusShell";
 import { BukanPengurusCard, FullPageSpinner } from "../_components/PengurusStates";
 import { usePengurusSession } from "../_hooks/usePengurusSession";
@@ -46,7 +47,16 @@ function ShuContent() {
       if (page * result.meta.limit >= result.meta.total) break;
       page += 1;
     }
-    const csv = buatCsvShu({ ringkasan: data.ringkasan, unit: data.unit, anggota: all });
+    // Pecahan per unit hanya tersedia pada endpoint detail (#4); cukup anggota
+    // yang bertransaksi efektif yang perlu diambil.
+    const detail: DetailKontribusiAnggotaShu[] = [];
+    for (const anggota of all) {
+      if (anggota.transaksi_toko.jumlah_transaksi === 0) continue;
+      const result = await fetchDetailKontribusiAnggotaShu(token, idKoperasi!, anggota.id_anggota, periode);
+      if (!result.success) { setExportError(result.error.message); setExporting(false); return; }
+      detail.push(result.data);
+    }
+    const csv = buatCsvShu({ ringkasan: data.ringkasan, unit: data.unit, anggota: all, perbandingan: bangunPerbandinganUnit(data.unit, detail) });
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = `informasi-shu-${periode.tanggal_mulai}-${periode.tanggal_selesai}.csv`; link.click(); URL.revokeObjectURL(url);
     setExporting(false);

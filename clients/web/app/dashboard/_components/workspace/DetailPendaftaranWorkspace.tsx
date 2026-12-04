@@ -10,11 +10,11 @@ import {
   StatusBadge,
 } from "@/app/dashboard/pengurus/_components/PengurusStates";
 import {
-  fetchDetailPendaftaranPengurus,
+  fetchDetailPendaftaran,
   fetchDaftarJenisAnggota,
-  mulaiReviewPendaftaran,
   setujuiPendaftaranAnggota,
   tolakPendaftaranAnggota,
+  ubahStatusPendaftaran,
 } from "@/lib/pendaftaran";
 import { verifikasiDokumen } from "@/lib/dokumen";
 import { fetchRiwayatPendaftaran } from "@/lib/audit-keputusan";
@@ -67,11 +67,13 @@ function formatUkuran(byte: number): string {
 }
 
 interface DetailPendaftaranWorkspaceProps {
+  idKoperasi: number;
   backHref?: string;
   anggotaHref?: string;
 }
 
 export function DetailPendaftaranWorkspace({
+  idKoperasi,
   backHref = "/dashboard/pengurus/pendaftaran",
   anggotaHref = "/dashboard/pengurus/anggota",
 }: DetailPendaftaranWorkspaceProps) {
@@ -108,7 +110,7 @@ export function DetailPendaftaranWorkspace({
 
       setLoading(true);
       const [resDetail, resJenis, resRiwayat] = await Promise.all([
-        fetchDetailPendaftaranPengurus(token, idPendaftaran),
+        fetchDetailPendaftaran(token, idKoperasi, idPendaftaran),
         fetchDaftarJenisAnggota(token),
         fetchRiwayatPendaftaran(token, idPendaftaran),
       ]);
@@ -156,7 +158,7 @@ export function DetailPendaftaranWorkspace({
     return () => {
       batal = true;
     };
-  }, [idPendaftaran, reloadKey]);
+  }, [idPendaftaran, idKoperasi, reloadKey]);
 
   const muatUlang = () => {
     setLoading(true);
@@ -172,7 +174,11 @@ export function DetailPendaftaranWorkspace({
     setPesanSukses(null);
     setMemproses(true);
 
-    const res = await mulaiReviewPendaftaran(token, detail.id_pendaftaran);
+    const res = await ubahStatusPendaftaran(
+      token,
+      idKoperasi,
+      detail.id_pendaftaran,
+    );
     setMemproses(false);
 
     if (res.success) {
@@ -250,6 +256,7 @@ export function DetailPendaftaranWorkspace({
 
     const res = await setujuiPendaftaranAnggota(
       token,
+      idKoperasi,
       detail.id_pendaftaran,
       detail.status,
       selectedJenisId,
@@ -306,6 +313,7 @@ export function DetailPendaftaranWorkspace({
 
     const res = await tolakPendaftaranAnggota(
       token,
+      idKoperasi,
       detail.id_pendaftaran,
       detail.status,
       trimmed,

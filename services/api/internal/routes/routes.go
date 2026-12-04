@@ -32,6 +32,10 @@ func Register(
 	rdb *redis.Client,
 ) {
 
+	// Sinyal deprecation dipasang sebelum seluruh route supaya ikut terkirim
+	// pada respons 401/403/429, bukan hanya pada respons sukses.
+	app.Use(middleware.DeprecatedRoutes(legacyRoutes()))
+
 	// Koperasi (public)
 	app.Get("/koperasi", koperasiHandler.Get)
 	app.Patch("/koperasi",
@@ -159,6 +163,11 @@ func Register(
 	)
 
 	// ===== Jabatan Anggota (auth + jabatan_anggota.assign) =====
+	// Mutasi sudah digantikan #18/#19 ber-scope koperasi. Daftar
+	// (`GET /jabatan-anggota`) tetap bukan deprecated: kontrak 06 tidak
+	// memuat endpoint daftar, sehingga jalur ini masih satu-satunya.
+	// Penandaan deprecated-nya ada di tabel `legacyRoutes()` (legacy_routes.go)
+	// dan dipasang sekali di awal Register.
 	jabatanAnggota := app.Group("/jabatan-anggota",
 		middleware.AuthRequired(authSvc),
 		middleware.RequirePermission(permSvc, "jabatan_anggota.assign"),
@@ -258,6 +267,9 @@ func Register(
 	)
 
 	// ===== Pendaftaran anggota =====
+	// Alur pengurus sudah digantikan `/koperasi/:idKoperasi/pendaftaran`
+	// (docs/api/06 #6–#10). Endpoint milik anggota sendiri (buat draft, riwayat,
+	// detail, submit, batal) tetap hidup karena kontrak 06 tidak memilikinya.
 	pendaftaran := app.Group("/pendaftaran-anggota", middleware.AuthRequired(authSvc))
 	pendaftaran.Post("/", pendaftaranHandler.Create)
 	pendaftaran.Get("/", pendaftaranHandler.List)
@@ -282,6 +294,7 @@ func Register(
 	)
 
 	// ===== Anggota =====
+	// Buku anggota ber-scope koperasi (#12–#14) menggantikan seluruh grup ini.
 	anggota := app.Group("/anggota", middleware.AuthRequired(authSvc))
 	anggota.Get("/",
 		middleware.RequirePermission(permSvc, "anggota.view.all"),
@@ -303,6 +316,7 @@ func Register(
 		middleware.RequirePermission(permSvc, "anggota.manage"),
 		anggotaHandler.Update,
 	)
+	// Kontrak #14 tidak punya DELETE: pemberhentian = PATCH parsial.
 	anggota.Delete("/:id",
 		middleware.RequirePermission(permSvc, "anggota.keluarkan"),
 		anggotaHandler.Remove,
@@ -345,6 +359,8 @@ func Register(
 	)
 
 	// ===== Pengelola =====
+	// Digantikan `/koperasi/:idKoperasi/pengelola` (#1/#2/#6/#7) yang menegakkan
+	// izin per koperasi; grup ini mencampur semua koperasi dalam satu daftar.
 	pengelola := app.Group("/pengelola", middleware.AuthRequired(authSvc))
 	pengelola.Get("/",
 		middleware.RequirePermission(permSvc, "pengelola.view.all"),
@@ -368,6 +384,10 @@ func Register(
 	)
 
 	// ===== Admin User Management =====
+	// Tidak ada successor ber-scope koperasi: `GET /users` masih dipakai
+	// dropdown hak akses istimewa, dan `GET/PATCH /users/:id` (tanpa pemanggil)
+	// tidak punya pengganti sehingga tidak ditandai deprecated — menandainya
+	// akan mengirim `Link` ke dirinya sendiri.
 	users := app.Group("/users", middleware.AuthRequired(authSvc))
 	users.Get("/",
 		middleware.RequirePermission(permSvc, "user.view.all"),

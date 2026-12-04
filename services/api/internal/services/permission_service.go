@@ -10,6 +10,12 @@ import (
 	"koperasi-api/internal/repositories"
 )
 
+// PermissionService — sumber kebenaran permission user dari database.
+//
+// Redis bersifat opsional: bila klien tidak di-set (mis. uji integrasi murni
+// DB, atau Redis tidak tersedia) seluruh operasi tetap berjalan langsung ke
+// database tanpa cache. Ini menjaga perilaku "Redis down, tetap jalan" yang
+// sudah menjadi asumsi kode ini.
 type PermissionService struct {
 	permRepo *repositories.PermissionRepository
 	rdb      *redis.Client
@@ -17,6 +23,26 @@ type PermissionService struct {
 
 func NewPermissionService(permRepo *repositories.PermissionRepository, rdb *redis.Client) *PermissionService {
 	return &PermissionService{permRepo: permRepo, rdb: rdb}
+}
+
+// cacheGet mengembalikan nilai cache bila Redis tersedia.
+func (s *PermissionService) cacheGet(ctx context.Context, key string) (string, bool) {
+	if s.rdb == nil {
+		return "", false
+	}
+	value, err := s.rdb.Get(ctx, key).Result()
+	if err != nil {
+		return "", false
+	}
+	return value, true
+}
+
+// cacheSet menyimpan nilai cache bila Redis tersedia (kegagalan diabaikan).
+func (s *PermissionService) cacheSet(ctx context.Context, key string, value []byte) {
+	if s.rdb == nil {
+		return
+	}
+	_ = s.rdb.Set(ctx, key, value, permCacheTTL).Err()
 }
 
 const permCacheTTL = 5 * time.Minute
@@ -27,7 +53,7 @@ func (s *PermissionService) UserHasPermission(ctx context.Context, idUser int, k
 	cacheKey := "perm:user:" + itoa(idUser)
 
 	// Coba ambil dari cache
-	if cached, err := s.rdb.Get(ctx, cacheKey).Result(); err == nil {
+	if cached, ok := s.cacheGet(ctx, cacheKey); ok {
 		var perms []string
 		if json.Unmarshal([]byte(cached), &perms) == nil {
 			return contains(perms, kodePermission), nil
@@ -42,7 +68,7 @@ func (s *PermissionService) UserHasPermission(ctx context.Context, idUser int, k
 
 	// Simpan ke cache (ignore error — Redis down, tetap jalan)
 	if data, err := json.Marshal(perms); err == nil {
-		_ = s.rdb.Set(ctx, cacheKey, data, permCacheTTL).Err()
+		s.cacheSet(ctx, cacheKey, data)
 	}
 
 	return contains(perms, kodePermission), nil

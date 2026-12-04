@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  DUMMY_DATA_DASHBOARD_ANGGOTA,
+  KONTINGENSI_DATA_DASHBOARD_ANGGOTA,
   fetchDataDashboardAnggota,
   formatRupiah,
   formatTanggalIndo,
@@ -181,20 +181,22 @@ export default function TagihanSimpananView({
       const hasil = !identitasKurang && token
         ? await fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
         : {
-            success: false,
-            data: DUMMY_DATA_DASHBOARD_ANGGOTA,
+            success: false as const,
+            data: KONTINGENSI_DATA_DASHBOARD_ANGGOTA,
             error: {
               code: kodeGalat,
-              message:
-                identitasKurang
-                  ? "Identitas keanggotaan belum tersedia pada sesi ini. Data yang tampil adalah contoh."
-                  : "Sesi berakhir. Silakan login ulang untuk melihat data terbaru.",
+              message: identitasKurang
+                ? "Identitas keanggotaan belum tersedia pada sesi ini."
+                : "Sesi berakhir. Silakan login ulang untuk melihat data terbaru.",
             },
           };
 
       if (batal) return;
 
-      setDataDashboard(hasil.data);
+      // Hanya data sukses yang dirender sebagai data koperasi. Saat gagal,
+      // tampilan memakai empty state + banner galat, sehingga tidak ada angka
+      // contoh yang bisa disalahartikan sebagai saldo/tagihan nyata.
+      setDataDashboard(hasil.success ? hasil.data : null);
       setGalat(hasil.success ? null : hasil.error);
       setLoading(false);
     })();

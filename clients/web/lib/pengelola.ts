@@ -14,15 +14,22 @@ import type {
  * Mengikuti pola `lib/anggota.ts`: tanpa side-effect, tanpa menyimpan token,
  * kegagalan jaringan dinormalkan menjadi respons error standar.
  *
- * Disambungkan ke endpoint backend Go (`services/api/internal/routes/routes.go`):
- * - `GET /pengelola` & `GET /pengelola/:id`
- * - `POST /pengelola`
- * - `POST /anggota` (catatan: belum tersedia di backend Go saat ini)
+ * Endpoint backend Go yang dipakai (semua ber-scope koperasi, lihat
+ * `services/api/internal/routes/modules_pengelola_unit.go`):
+ * - `GET /koperasi/:idKoperasi/pengelola` (#1/#6, mendukung `q`, `status`,
+ *   `id_unit_usaha`, `tanpa_unit`, `id_individu`, `page`, `limit`)
+ * - `GET /koperasi/:idKoperasi/pengelola/:idPengelola`
+ * - `POST /koperasi/:idKoperasi/pengelola` (#2)
+ * - `POST /koperasi/:idKoperasi/anggota` (#3)
+ *
+ * Path lama tanpa scope koperasi (`/pengelola`, `/anggota`) sudah tidak
+ * dipakai lagi.
  */
 const PATH = {
-  pengelola: () => `/pengelola`,
-  pengelolaDetail: (idKaryawan: number) => `/pengelola/${idKaryawan}`,
-  anggota: () => `/anggota`,
+  pengelola: (idKoperasi: number) => `/koperasi/${idKoperasi}/pengelola`,
+  pengelolaDetail: (idKoperasi: number, idPengelola: number) =>
+    `/koperasi/${idKoperasi}/pengelola/${idPengelola}`,
+  anggota: (idKoperasi: number) => `/koperasi/${idKoperasi}/anggota`,
 };
 
 function gagalJaringan<T>(): T {
@@ -69,115 +76,48 @@ async function kirim<T extends { success: boolean }>(
 export interface FilterPengelola {
   q?: string;
   status?: StatusPengelola | "Semua";
-  /** USULAN: dipakai detail anggota untuk memeriksa apakah sudah pengelola. */
+  /** Dipakai detail anggota untuk memeriksa apakah sudah pengelola. */
   id_individu?: number;
+  /** Batasi ke satu unit usaha (unit usaha == unit kerja). */
+  id_unit_usaha?: number;
+  /** Hanya pengelola yang belum ditugaskan ke unit mana pun. */
+  tanpa_unit?: boolean;
   page?: number;
   limit?: number;
 }
 
 export async function fetchDaftarPengelola(
   accessToken: string,
-  _idKoperasi: number,
+  idKoperasi: number,
   filter: FilterPengelola = {},
 ): Promise<PengelolaListApiResponse> {
-  void _idKoperasi;
   const params = new URLSearchParams();
   if (filter.status && filter.status !== "Semua")
     params.set("status", filter.status);
-  // Bila memfilter q atau id_individu di sisi klien (belum didukung query backend),
-  // ambil batch cukup besar agar pencarian akurat.
-  const perluFilterKlien = Boolean(
-    filter.q?.trim() || filter.id_individu !== undefined,
-  );
-  if (!perluFilterKlien && filter.page) params.set("page", String(filter.page));
-  if (perluFilterKlien) {
-    params.set("limit", "100");
-  } else if (filter.limit) {
-    params.set("limit", String(filter.limit));
-  }
+  if (filter.q?.trim()) params.set("q", filter.q.trim());
+  if (filter.id_individu !== undefined)
+    params.set("id_individu", String(filter.id_individu));
+  if (filter.id_unit_usaha !== undefined)
+    params.set("id_unit_usaha", String(filter.id_unit_usaha));
+  if (filter.tanpa_unit) params.set("tanpa_unit", "true");
+  if (filter.page) params.set("page", String(filter.page));
+  if (filter.limit) params.set("limit", String(filter.limit));
 
   const query = params.toString();
-  const hasil = await kirim<PengelolaListApiResponse>(
-    `${PATH.pengelola()}${query ? `?${query}` : ""}`,
+  return kirim<PengelolaListApiResponse>(
+    `${PATH.pengelola(idKoperasi)}${query ? `?${query}` : ""}`,
     accessToken,
     { method: "GET" },
   );
-
-  if (!hasil.success) return hasil;
-
-  // Normalisasi field & lengkapi `id_individu` dari GET /pengelola/:id bila
-  // endpoint list backend belum menyertakannya.
-  let items = (hasil.data ?? []).map((item) => ({
-    ...item,
-    id_individu: typeof item.id_individu === "number" ? item.id_individu : 0,
-    id_anggota: item.id_anggota ?? null,
-  }));
-
-  const perluLengkapiIndividu = items.some((item) => item.id_individu === 0);
-  if (perluLengkapiIndividu && items.length > 0) {
-    const diperkaya = await Promise.all(
-      items.map(async (item) => {
-        if (item.id_individu > 0) return item;
-        const detail = await kirim<{
-          success: boolean;
-          data?: { id_individu?: number; id_anggota?: number | null };
-        }>(PATH.pengelolaDetail(item.id_karyawan), accessToken, {
-          method: "GET",
-        });
-        if (detail.success && detail.data) {
-          return {
-            ...item,
-            id_individu: detail.data.id_individu ?? item.id_individu,
-            id_anggota: detail.data.id_anggota ?? item.id_anggota,
-          };
-        }
-        return item;
-      }),
-    );
-    items = diperkaya;
-  }
-
-  if (filter.id_individu !== undefined) {
-    items = items.filter((item) => item.id_individu === filter.id_individu);
-  }
-
-  const q = filter.q?.trim().toLowerCase();
-  if (q) {
-    items = items.filter(
-      (item) =>
-        item.nama.toLowerCase().includes(q) ||
-        item.nip.toLowerCase().includes(q) ||
-        item.posisi_fungsional.toLowerCase().includes(q) ||
-        (item.nama_unit?.toLowerCase().includes(q) ?? false),
-    );
-  }
-
-  if (perluFilterKlien) {
-    const total = items.length;
-    const limit = filter.limit ?? 20;
-    const page = filter.page ?? 1;
-    const mulai = (page - 1) * limit;
-    return {
-      ...hasil,
-      data: items.slice(mulai, mulai + limit),
-      meta: { page, limit, total },
-    };
-  }
-
-  return {
-    ...hasil,
-    data: items,
-  };
 }
 
 export async function tambahPengelola(
   accessToken: string,
-  _idKoperasi: number,
+  idKoperasi: number,
   payload: TambahPengelolaPayload,
 ): Promise<TambahPengelolaApiResponse> {
-  void _idKoperasi;
   const hasil = await kirim<TambahPengelolaApiResponse>(
-    PATH.pengelola(),
+    PATH.pengelola(idKoperasi),
     accessToken,
     { method: "POST", body: JSON.stringify(payload) },
   );
@@ -191,15 +131,15 @@ export async function tambahPengelola(
   };
 }
 
-/** USULAN: buat data anggota dari individu yang sudah ada (mis. pengelola). */
+/** Buat data anggota dari individu yang sudah ada (mis. pengelola). */
 export function tambahAnggota(
   accessToken: string,
-  _idKoperasi: number,
+  idKoperasi: number,
   payload: TambahAnggotaPayload,
 ): Promise<TambahAnggotaApiResponse> {
-  void _idKoperasi;
-  return kirim<TambahAnggotaApiResponse>(PATH.anggota(), accessToken, {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  return kirim<TambahAnggotaApiResponse>(
+    PATH.anggota(idKoperasi),
+    accessToken,
+    { method: "POST", body: JSON.stringify(payload) },
+  );
 }

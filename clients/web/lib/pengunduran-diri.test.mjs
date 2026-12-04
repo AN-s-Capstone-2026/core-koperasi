@@ -12,6 +12,7 @@ import {
   catatPelunasanKewajibanPengurus,
   dapatMembatalkanPengajuan,
   evaluasiPrasyaratFlow26,
+  fetchDaftarPengunduranDiriPengurus,
   hitungSettlementPengunduranDiri,
   kirimPemberitahuanKewajibanPengurus,
   mulaiTinjauPengunduranDiri,
@@ -285,4 +286,114 @@ test("Flow 26 Pengurus: penolakan wajib mengisi alasan & hitungSettlement menghi
   });
   assert.equal(settlement.total_hak_simpanan, 5150000);
   assert.equal(settlement.nominal_pencairan_bersih, 5150000);
+});
+
+// Regresi: sebelumnya 403 dari GET /pengunduran-diri disambung contoh data mock
+// sehingga pengurus "meninjau" data palsu. Sekarang galat harus tersampakan.
+test("403 dari GET /pengunduran-diri mengembalikan galat, bukan antrean mock", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        success: false,
+        error: { code: "FORBIDDEN", message: "tanpa wewenang" },
+      }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+
+  try {
+    const hasil = await fetchDaftarPengunduranDiriPengurus("access-token");
+    assert.equal(hasil.success, false);
+    assert.equal(hasil.is_mock, false);
+    assert.deepEqual(hasil.error, {
+      code: "FORBIDDEN",
+      message: "tanpa wewenang",
+    });
+    assert.equal("data" in hasil, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("server sukses mengembalikan data asli tanpa label mock", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({ success: true, data: [{ id_pengajuan: "RS-1" }] }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+
+  try {
+    const hasil = await fetchDaftarPengunduranDiriPengurus("access-token");
+    assert.equal(hasil.success, true);
+    assert.equal(hasil.is_mock, false);
+    assert.deepEqual(hasil.data, [{ id_pengajuan: "RS-1" }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("galat jaringan dan respons tidak valid dikembalikan sebagai kegagalan", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => {
+    throw new TypeError("fetch failed");
+  };
+  try {
+    const gagal = await fetchDaftarPengunduranDiriPengurus("access-token");
+    assert.equal(gagal.success, false);
+    assert.equal(gagal.error.code, "NETWORK_ERROR");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  globalThis.fetch = async () =>
+    new Response("<html>gateway error</html>", { status: 502 });
+  try {
+    const hasil = await fetchDaftarPengunduranDiriPengurus("access-token");
+    assert.equal(hasil.success, false);
+    assert.equal(hasil.error.code, "HTTP_502");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+// Regresi: sebelumnya aksi pengurus gagal diam-diam lalu status lokal diubah
+// dan dilaporkan sukses. Sekarang kegagalan server harus tersampakan.
+test("aksi pengurus dengan token meneruskan galat server, bukan sukses palsu", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
+  process.env.NEXT_PUBLIC_API_URL = "http://api.test";
+
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        success: false,
+        error: { code: "INVALID_STATUS_TRANSITION", message: "sudah ditinjau" },
+      }),
+      { status: 409, headers: { "Content-Type": "application/json" } },
+    );
+
+  try {
+    const { mulaiTinjauPengunduranDiri: mulaiTinjau } = await import(
+      `./pengunduran-diri.ts?aksi-409=${Date.now()}`
+    );
+    const hasil = await mulaiTinjau({
+      accessToken: "access-token",
+      pengajuan: {
+        id_pengajuan: "RS-NYATA",
+        is_mock: false,
+        status: "Diajukan",
+      },
+    });
+    assert.equal(hasil.success, false);
+    assert.deepEqual(hasil.error, {
+      code: "INVALID_STATUS_TRANSITION",
+      message: "sudah ditinjau",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalApiUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalApiUrl;
+  }
 });

@@ -1,22 +1,26 @@
+// Kode permission mengikuti katalog backend (`permission` di scripts/09 dan
+// seed template di scripts/10): `unit_usaha.*`, `buku_kas.*`, `pemasok.manage`.
+// Daftar lama `unit.*`/`supplier.*` tidak pernah dikenal backend sehingga
+// navigation/guard pengelola selalu gagal ketika menerima payload nyata.
 export const PERMISSION_CODES = [
-  "unit.view", "unit.transaction.view", "unit.transaction.create", "unit.transaction.reverse",
-  "unit.item.view", "unit.item.create", "unit.item.update", "unit.purchase.view",
-  "unit.purchase.create", "unit.purchase.reverse", "unit.sale.view", "unit.sale.create",
-  "unit.sale.reverse", "unit.stock.view", "unit.cashbook.view", "unit.cashbook.export",
-  "supplier.view", "supplier.create", "supplier.update",
+  "unit_usaha.view", "unit_usaha.manage",
+  "unit_usaha.transaksi.view", "unit_usaha.transaksi.create", "unit_usaha.transaksi.reverse",
+  "unit_usaha.barang.view", "unit_usaha.barang.manage",
+  "unit_usaha.pembelian.view", "unit_usaha.pembelian.create", "unit_usaha.pembelian.reverse",
+  "unit_usaha.penjualan.view", "unit_usaha.penjualan.create", "unit_usaha.penjualan.reverse",
+  "buku_kas.view", "buku_kas.export", "pemasok.manage",
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 
+// Preset mengikuti seed `system:petugas-operasional` dan
+// `system:administrasi-unit` pada scripts/10-unit-usaha-retail.sql.
 export const PETUGAS_OPERASIONAL_PERMISSIONS: PermissionCode[] = [
-  "unit.view", "unit.transaction.view", "unit.transaction.create", "unit.item.view",
-  "unit.purchase.view", "unit.purchase.create", "unit.sale.view", "unit.sale.create",
-  "unit.stock.view", "unit.cashbook.view",
+  "unit_usaha.view", "unit_usaha.transaksi.view", "unit_usaha.transaksi.create", "buku_kas.view",
 ];
 
 export const ADMINISTRASI_UNIT_PERMISSIONS: PermissionCode[] = [
-  "unit.view", "unit.transaction.view", "unit.item.view", "unit.item.create", "unit.item.update",
-  "unit.purchase.view", "unit.purchase.create", "unit.sale.view", "unit.stock.view",
-  "unit.cashbook.view", "supplier.view", "supplier.create", "supplier.update",
+  "unit_usaha.view", "unit_usaha.barang.view", "unit_usaha.barang.manage",
+  "unit_usaha.pembelian.view", "pemasok.manage",
 ];
 
 const KNOWN = new Set<string>(PERMISSION_CODES);
@@ -59,14 +63,14 @@ export interface PengelolaNavItem {
 }
 
 export const PENGELOLA_NAV: PengelolaNavItem[] = [
-  { id: "dashboard", label: "Unit Saya", href: "/dashboard/pengelola", permission: "unit.view", module: null },
-  { id: "transaksi", label: "Transaksi Unit", href: "/dashboard/pengelola/transaksi", permission: "unit.transaction.view", module: "BUKU_KAS" },
-  { id: "barang", label: "Barang", href: "/dashboard/pengelola/barang", permission: "unit.item.view", module: "KATALOG_BARANG" },
-  { id: "pembelian", label: "Pembelian", href: "/dashboard/pengelola/pembelian", permission: "unit.purchase.view", module: "PEMBELIAN" },
-  { id: "penjualan", label: "Penjualan", href: "/dashboard/pengelola/penjualan", permission: "unit.sale.view", module: "PENJUALAN" },
-  { id: "stok", label: "Stok", href: "/dashboard/pengelola/stok", permission: "unit.stock.view", module: "INVENTARIS" },
-  { id: "buku-kas", label: "Buku Kas", href: "/dashboard/pengelola/buku-kas", permission: "unit.cashbook.view", module: "BUKU_KAS" },
-  { id: "pemasok", label: "Pemasok", href: "/dashboard/pengelola/pemasok", permission: "supplier.view", module: "PEMBELIAN" },
+  { id: "dashboard", label: "Unit Saya", href: "/dashboard/pengelola", permission: "unit_usaha.view", module: null },
+  { id: "transaksi", label: "Transaksi Unit", href: "/dashboard/pengelola/transaksi", permission: "unit_usaha.transaksi.view", module: "BUKU_KAS" },
+  { id: "barang", label: "Barang", href: "/dashboard/pengelola/barang", permission: "unit_usaha.barang.view", module: "KATALOG_BARANG" },
+  { id: "pembelian", label: "Pembelian", href: "/dashboard/pengelola/pembelian", permission: "unit_usaha.pembelian.view", module: "PEMBELIAN" },
+  { id: "penjualan", label: "Penjualan", href: "/dashboard/pengelola/penjualan", permission: "unit_usaha.penjualan.view", module: "PENJUALAN" },
+  { id: "stok", label: "Stok", href: "/dashboard/pengelola/stok", permission: "unit_usaha.barang.view", module: "INVENTARIS" },
+  { id: "buku-kas", label: "Buku Kas", href: "/dashboard/pengelola/buku-kas", permission: "buku_kas.view", module: "BUKU_KAS" },
+  { id: "pemasok", label: "Pemasok", href: "/dashboard/pengelola/pemasok", permission: "pemasok.manage", module: "PEMBELIAN" },
 ];
 
 export function buildPengelolaNavigation(permissions: readonly string[], modules: readonly string[]) {

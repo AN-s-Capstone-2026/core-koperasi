@@ -16,6 +16,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags="-s -w" \
     -o api \
     ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w" \
+    -o bootstrap-admin \
+    ./cmd/bootstrap-admin
 
 
 # Stage 2: Runtime
@@ -34,6 +38,7 @@ ENV TZ=Asia/Jakarta
 
 # Copy binary dari builder
 COPY --from=builder /app/api .
+COPY --from=builder /app/bootstrap-admin .
 
 # Expose port (dokumentasi)
 EXPOSE 8000

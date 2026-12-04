@@ -21,6 +21,7 @@ import type {
 
 interface TabJabatanAnggotaProps {
   accessToken: string;
+  idKoperasi: number;
   canAssignJabatan: boolean;
   struktural: StrukturalOrganisasiItem[];
 }
@@ -44,6 +45,7 @@ function badgeStatusJabatan(status: string): string {
 
 export function TabJabatanAnggota({
   accessToken,
+  idKoperasi,
   canAssignJabatan,
   struktural,
 }: TabJabatanAnggotaProps) {
@@ -143,7 +145,7 @@ export function TabJabatanAnggota({
   useEffect(() => {
     let active = true;
     async function loadAnggota() {
-      const res = await fetchAnggotaAktifDropdown(accessToken);
+      const res = await fetchAnggotaAktifDropdown(accessToken, idKoperasi);
       if (!active) return;
       if (!res.success) {
         setAnggotaRestricted(true);
@@ -160,7 +162,7 @@ export function TabJabatanAnggota({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, idKoperasi]);
 
   async function handleAssignSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -190,7 +192,7 @@ export function TabJabatanAnggota({
     setSubmitting(true);
     setFeedback(null);
 
-    const res = await createJabatanAnggota(accessToken, {
+    const res = await createJabatanAnggota(accessToken, idKoperasi, idAnggota, {
       id_anggota: idAnggota,
       id_jabatan: idJabatan,
       periode_mulai: periodeMulai,
@@ -246,12 +248,18 @@ export function TabJabatanAnggota({
     setSavingKey(key);
     setFeedback(null);
 
-    const res = await updateJabatanAnggota(accessToken, idAnggota, idJabatan, {
-      periode_mulai: editMulai || undefined,
-      periode_selesai: editSelesai.trim() ? editSelesai.trim() : null,
-      no_sk: editNoSk.trim() || undefined,
-      status: editStatus,
-    });
+    const res = await updateJabatanAnggota(
+      accessToken,
+      idKoperasi,
+      idAnggota,
+      idJabatan,
+      {
+        periode_mulai: editMulai || undefined,
+        periode_selesai: editSelesai.trim() ? editSelesai.trim() : null,
+        no_sk: editNoSk.trim() || undefined,
+        status: editStatus,
+      },
+    );
 
     if (!res.success) {
       setFeedback({ tone: "error", text: res.message });
@@ -273,7 +281,12 @@ export function TabJabatanAnggota({
     setCopotKey(key);
     setFeedback(null);
 
-    const res = await deleteJabatanAnggota(accessToken, idAnggota, idJabatan);
+    const res = await deleteJabatanAnggota(
+      accessToken,
+      idKoperasi,
+      idAnggota,
+      idJabatan,
+    );
     if (!res.success) {
       setFeedback({ tone: "error", text: res.message });
     } else {

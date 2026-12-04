@@ -16,7 +16,6 @@ import {
   ShortcutCard,
   StatCard,
 } from "@/components/ui";
-import { DUMMY_KEANGGOTAAN_KOPERASI } from "@/lib/dummy-koperasi";
 import {
   fetchDataDashboardAnggota,
   formatRupiah,
@@ -28,12 +27,21 @@ interface OverviewAnggotaViewProps {
   user: MeResponseData | null;
 }
 
+/**
+ * Ringkasan dashboard anggota.
+ *
+ * Seluruh identitas (no_anggota, koperasi, status, unit kerja) berasal dari
+ * sesi: `/me` dan `GET /me/anggota` (diteruskan hook sesi sebagai
+ * `user.anggota`). Data tagihan/simpanan dari S8 + S10. Tidak ada data contoh:
+ * bila sesi tidak membawa identitas, kartu menampilkan placeholder eksplisit.
+ */
 export default function OverviewAnggotaView({
   user,
 }: OverviewAnggotaViewProps) {
   const [dataDashboard, setDataDashboard] =
     useState<DataDashboardAnggota | null>(null);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
+  const [galatDashboard, setGalatDashboard] = useState<string | null>(null);
 
   useEffect(() => {
     let batal = false;
@@ -50,18 +58,28 @@ export default function OverviewAnggotaView({
 
       if (!batal) {
         setDataDashboard(hasil?.success ? hasil.data : null);
+        setGalatDashboard(
+          hasil && !hasil.success
+            ? hasil.error.message
+            : token
+              ? null
+              : "Sesi berakhir. Silakan login ulang.",
+        );
         setLoadingDashboard(false);
       }
     })();
 
     return () => {
-      batal = false;
       batal = true;
     };
-  }, [user?.id_koperasi, user?.id_anggota]);
+  }, [user?.id_koperasi, user?.id_anggota, user?.anggota]);
 
   const ringkasanTagihan = dataDashboard?.ringkasan;
   const simpananSukarela = dataDashboard?.simpanan_sukarela;
+  const keanggotaan = user?.anggota;
+  const statusKeanggotaan = keanggotaan?.status_keanggotaan ?? null;
+  const anggotaAktif = statusKeanggotaan === "Aktif";
+
   let nilaiTagihan = "Tidak tersedia";
   let detailTagihan = "Data tagihan gagal dimuat";
   let nilaiSimpanan = "Tidak tersedia";
@@ -76,10 +94,14 @@ export default function OverviewAnggotaView({
     if (ringkasanTagihan) {
       nilaiTagihan = formatRupiah(ringkasanTagihan.total_belum_dibayar);
       detailTagihan = `${ringkasanTagihan.jumlah_tagihan_aktif} periode belum lunas`;
+    } else if (galatDashboard) {
+      detailTagihan = galatDashboard;
     }
     if (simpananSukarela) {
       nilaiSimpanan = formatRupiah(simpananSukarela.saldo_aktif);
       detailSimpanan = `Rekening: ${simpananSukarela.no_anggota}`;
+    } else if (galatDashboard) {
+      detailSimpanan = galatDashboard;
     }
   }
 
@@ -88,20 +110,48 @@ export default function OverviewAnggotaView({
       {/* 1. Welcome Banner Anggota */}
       <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:p-7">
         <div className="space-y-2.5">
-          <Badge variant="success" dot>
-            ✓ Anggota Aktif •{" "}
-            {DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.no_anggota}
-          </Badge>
+          {statusKeanggotaan ? (
+            <Badge variant={anggotaAktif ? "success" : "warning"} dot>
+              ✓ Anggota {statusKeanggotaan}
+              {keanggotaan?.no_anggota
+                ? ` • ${keanggotaan.no_anggota}`
+                : null}
+            </Badge>
+          ) : (
+            <Badge variant="warning" dot>
+              Identitas keanggotaan belum tersedia
+            </Badge>
+          )}
           <h2 className="text-[20px] sm:text-[22px] font-extrabold tracking-[-0.02em] text-[#0B1120] leading-tight">
             Selamat Datang di Dashboard Anggota Koperasi
           </h2>
           <p className="text-[13px] text-slate-500 max-w-2xl leading-relaxed">
-            Pantau informasi keanggotaan Anda di{" "}
-            <span className="font-semibold text-[#0B1120]">
-              {DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
-            </span>
-            , rincian tagihan simpanan wajib/pokok, serta saldo simpanan
-            sukarela Anda.
+            {user?.anggota || user?.id_koperasi != null ? (
+              <>
+                Pantau informasi keanggotaan Anda
+                {user?.nama ? (
+                  <>
+                    ,{" "}
+                    <span className="font-semibold text-[#0B1120]">
+                      {user.nama}
+                    </span>
+                    ,
+                  </>
+                ) : (
+                  <>
+                    {" "}
+                    di koperasi Anda
+                  </>
+                )}
+                , rincian tagihan simpanan wajib/pokok, serta saldo simpanan
+                sukarela Anda.
+              </>
+            ) : (
+              <>
+                Identitas keanggotaan belum terhubung ke sesi ini. Hubungi
+                pengurus koperasi bila Anda sudah terdaftar sebagai anggota.
+              </>
+            )}
           </p>
         </div>
         <div className="shrink-0">
@@ -120,10 +170,10 @@ export default function OverviewAnggotaView({
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Status Keanggotaan"
-          value={DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.status_keanggotaan}
-          caption={DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.jenis_anggota}
+          value={statusKeanggotaan ?? "Belum tersedia"}
+          caption={keanggotaan?.nama_jenis ?? "Data dari /me/anggota"}
           icon={<IconShieldCheck className="h-4 w-4" />}
-          statusDot="success"
+          statusDot={anggotaAktif ? "success" : undefined}
         />
 
         <StatCard
@@ -211,20 +261,26 @@ export default function OverviewAnggotaView({
 
             <div className="space-y-3">
               <InfoRow
-                label="Nama Koperasi"
-                value={DUMMY_KEANGGOTAAN_KOPERASI.koperasi.nama_koperasi}
+                label="Unit Kerja"
+                value={keanggotaan?.unit_kerja ?? "Belum tersedia"}
               />
               <InfoRow
-                label="Unit Kerja"
-                value={DUMMY_KEANGGOTAAN_KOPERASI.keanggotaan.unit_kerja}
+                label="Tanggal Masuk"
+                value={keanggotaan?.tanggal_masuk ?? "Belum tersedia"}
               />
             </div>
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[12px]">
             <span className="inline-flex items-center gap-1.5 text-slate-500">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-              Mode Simulasi
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  anggotaAktif ? "bg-blue-500" : "bg-amber-500"
+                }`}
+              />
+              {statusKeanggotaan
+                ? `Status: ${statusKeanggotaan}`
+                : "Menunggu identitas anggota"}
             </span>
             <Link
               href="/dashboard"

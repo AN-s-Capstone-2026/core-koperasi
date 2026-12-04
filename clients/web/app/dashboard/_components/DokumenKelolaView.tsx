@@ -139,8 +139,31 @@ export default function DokumenKelolaView({ user }: DokumenKelolaViewProps) {
     }
   };
 
+  // Pemuatan awal menerapkan hasil di callback promise (bukan di body effect),
+  // sehingga tidak memicu render berantai saat mount.
   useEffect(() => {
-    muatDokumen();
+    if (!token) return;
+
+    let aktif = true;
+    fetchDaftarDokumen(token)
+      .then((res) => {
+        if (!aktif) return;
+        if (res.success) {
+          setDokumenList(res.data);
+        } else {
+          setPesanError(res.error?.message || "Gagal memuat daftar dokumen.");
+        }
+      })
+      .catch(() => {
+        if (aktif) setPesanError("Gagal memuat daftar dokumen.");
+      })
+      .finally(() => {
+        if (aktif) setLoading(false);
+      });
+
+    return () => {
+      aktif = false;
+    };
   }, [token]);
 
   // Cari dokumen aktif per jenis wajib

@@ -17,7 +17,7 @@ export type PengelolaContextState =
 export function derivePengelolaState(context: ManagerContext): PengelolaContextState {
   if (context.status !== "Aktif") return { status: "inactive", context };
   if (!context.unit_usaha) return { status: "unassigned", context };
-  if (!hasPermission(context.permissions, "unit.view")) return { status: "forbidden", message: "Anda tidak memiliki akses untuk melihat unit ini." };
+  if (!hasPermission(context.permissions, "unit_usaha.view")) return { status: "forbidden", message: "Anda tidak memiliki akses untuk melihat unit ini." };
   return { status: "ready", context };
 }
 

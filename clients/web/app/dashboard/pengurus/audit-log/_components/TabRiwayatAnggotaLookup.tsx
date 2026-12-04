@@ -11,11 +11,13 @@ import type { AnggotaDropdownItem } from "@/types/organisasi";
 
 interface TabRiwayatAnggotaLookupProps {
   accessToken: string;
+  idKoperasi: number;
   anggotaHrefPrefix?: string;
 }
 
 export function TabRiwayatAnggotaLookup({
   accessToken,
+  idKoperasi,
   anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: TabRiwayatAnggotaLookupProps) {
   const [anggotaList, setAnggotaList] = useState<AnggotaDropdownItem[]>([]);
@@ -32,7 +34,7 @@ export function TabRiwayatAnggotaLookup({
   useEffect(() => {
     let active = true;
     async function loadAnggota() {
-      const res = await fetchAnggotaAktifDropdown(accessToken);
+      const res = await fetchAnggotaAktifDropdown(accessToken, idKoperasi);
       if (!active) return;
       if (!res.success) {
         setListRestricted(true);
@@ -49,7 +51,7 @@ export function TabRiwayatAnggotaLookup({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, idKoperasi]);
 
   const reloadHistory = useCallback(
     async (idAnggota: number) => {

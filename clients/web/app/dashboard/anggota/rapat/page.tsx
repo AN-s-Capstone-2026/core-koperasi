@@ -25,6 +25,11 @@ export default function RapatAnggotaPage() {
         <RatSkeleton />
       ) : data.error ? (
         <ErrorState message={data.error} retry={data.reload} />
+      ) : idKoperasi === null ? (
+        <EmptyState
+          judul="Keanggotaan koperasi tidak ditemukan"
+          pesan="Akun Anda belum terhubung ke koperasi mana pun, sehingga jadwal RAT belum dapat ditampilkan."
+        />
       ) : !data.aktif ? (
         <EmptyState />
       ) : (
@@ -42,7 +47,7 @@ export default function RapatAnggotaPage() {
             </p>
           </div>
           <RatDetailCard rat={data.aktif} />
-          <RatDocuments rat={data.aktif} />
+          <RatDocuments rat={data.aktif} idKoperasi={idKoperasi} />
           <RatHistory rows={data.aktif.riwayat} />
         </div>
       )}
@@ -84,13 +89,17 @@ function ErrorState({ message, retry }: { message: string; retry: () => void }) 
   );
 }
 
-function EmptyState() {
+function EmptyState({
+  judul = "Belum ada jadwal RAT",
+  pesan = "Pengurus belum menerbitkan jadwal RAT untuk koperasi ini.",
+}: {
+  judul?: string;
+  pesan?: string;
+}) {
   return (
     <div className="rounded-[20px] border border-dashed border-slate-300 bg-white p-10 text-center">
-      <h2 className="font-bold text-slate-900">Belum ada jadwal RAT</h2>
-      <p className="mt-2 text-sm text-slate-500">
-        Pengurus belum menerbitkan jadwal RAT untuk koperasi ini.
-      </p>
+      <h2 className="font-bold text-slate-900">{judul}</h2>
+      <p className="mt-2 text-sm text-slate-500">{pesan}</p>
     </div>
   );
 }

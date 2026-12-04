@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import type { MeResponseData } from "@/types/auth";
 import type {
   JenisAnggota,
   PendaftaranAnggotaDetail,
-  PendaftaranAnggotaItem,
   StatusPendaftaranAnggota,
 } from "@/types/pendaftaran";
 import type { DokumenItem } from "@/types/dokumen";
@@ -18,11 +17,7 @@ import {
   submitPengajuanPendaftaran,
   batalkanPendaftaranSaya,
 } from "@/lib/pendaftaran";
-import {
-  fetchDaftarDokumen,
-  uploadDokumen,
-  verifikasiDokumen,
-} from "@/lib/dokumen";
+import { fetchDaftarDokumen, uploadDokumen } from "@/lib/dokumen";
 
 interface PendaftaranAnggotaViewProps {
   user: MeResponseData | null;
@@ -115,9 +110,6 @@ export default function PendaftaranAnggotaView({
   // Data pendaftaran aktif / terkini
   const [activePendaftaran, setActivePendaftaran] =
     useState<PendaftaranAnggotaDetail | null>(null);
-  const [pendaftaranList, setPendaftaranList] = useState<
-    PendaftaranAnggotaItem[]
-  >([]);
 
   // Dokumen aktif pengguna (untuk validasi prasyarat)
   const [dokumenAktif, setDokumenAktif] = useState<DokumenItem[]>([]);
@@ -140,7 +132,7 @@ export default function PendaftaranAnggotaView({
   const token =
     typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
-  const muatData = async () => {
+  const muatData = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     setPesanError(null);
@@ -148,7 +140,6 @@ export default function PendaftaranAnggotaView({
     // 1. Ambil riwayat pendaftaran
     const resRiwayat = await fetchRiwayatPendaftaranSaya(token);
     if (resRiwayat.success && resRiwayat.data && resRiwayat.data.length > 0) {
-      setPendaftaranList(resRiwayat.data);
       // Ambil yang paling baru (pertama)
       const latest = resRiwayat.data[0];
       const resDetail = await fetchDetailPendaftaranSaya(
@@ -172,17 +163,30 @@ export default function PendaftaranAnggotaView({
     const resJenis = await fetchDaftarJenisAnggota(token);
     if (resJenis.success) {
       setJenisAnggotaList(resJenis.data);
-      if (resJenis.data.length > 0 && !selectedJenisId) {
-        setSelectedJenisId(resJenis.data[0].id_jenis_anggota);
-      }
+      setSelectedJenisId((terpilih) => {
+        if (terpilih) return terpilih;
+        return resJenis.data.length > 0 ? resJenis.data[0].id_jenis_anggota : null;
+      });
     }
 
     setLoading(false);
-  };
-
-  useEffect(() => {
-    muatData();
   }, [token]);
+
+  // Pemuatan awal dijadwalkan ke microtask agar setState pertama (`loading`)
+  // terjadi di luar body effect dan tidak memicu render berantai.
+  useEffect(() => {
+    if (!token) return;
+
+    let aktif = true;
+    void Promise.resolve().then(async () => {
+      if (!aktif) return;
+      await muatData();
+    });
+
+    return () => {
+      aktif = false;
+    };
+  }, [token, muatData]);
 
   // Handler Upload Berkas Langsung (Skenario A)
   const handleUploadBerkasLangsung = async (
@@ -253,11 +257,9 @@ export default function PendaftaranAnggotaView({
   const isProfilLengkap = dataKosong.length === 0;
 
   const ktpDokumen = dokumenAktif.find((d) => d.jenis === "KTP");
-  const isKtpUploaded = Boolean(ktpDokumen);
   const isKtpDiterima = ktpDokumen?.status === "Diterima";
 
   const kkDokumen = dokumenAktif.find((d) => d.jenis === "KK");
-  const isKkUploaded = Boolean(kkDokumen);
   const isKkDiterima = kkDokumen?.status === "Diterima";
 
   // Sesuai aturan backend: permohonan pendaftaran dapat dikirim jika profil lengkap dan KTP/KK sudah berstatus Diterima

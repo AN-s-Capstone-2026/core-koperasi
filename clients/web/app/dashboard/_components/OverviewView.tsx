@@ -25,16 +25,12 @@ export default function OverviewView({ user }: OverviewViewProps) {
   const [pendaftaranAktif, setPendaftaranAktif] =
     useState<PendaftaranAnggotaItem | null>(null);
   const [dokumenList, setDokumenList] = useState<DokumenItem[]>([]);
-  const [loadingData, setLoadingData] = useState(true);
 
   const token =
     typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
   useEffect(() => {
-    if (!token) {
-      setLoadingData(false);
-      return;
-    }
+    if (!token) return;
 
     let active = true;
 
@@ -60,9 +56,6 @@ export default function OverviewView({ user }: OverviewViewProps) {
           "Gagal memuat status pendaftaran/dokumen di overview",
           err,
         );
-      })
-      .finally(() => {
-        if (active) setLoadingData(false);
       });
 
     return () => {
@@ -85,8 +78,6 @@ export default function OverviewView({ user }: OverviewViewProps) {
       user.individu.tempat_lahir &&
       user.individu.tanggal_lahir,
   );
-
-  void loadingData;
 
   return (
     <div className="space-y-6">

@@ -15,7 +15,11 @@ export default function DetailPendaftaranPage() {
     return <FullPageSpinner />;
   }
 
-  if (!session.koperasiAktif) {
+  // Endpoint detail ber-scope koperasi; tanpa `id_koperasi` halaman tidak bisa
+  // memuat data, jadi diperlakukan sama seperti bukan pengurus.
+  const idKoperasi = session.koperasiAktif?.id_koperasi;
+
+  if (!session.koperasiAktif || !idKoperasi) {
     return (
       <PengurusShell
         session={session}
@@ -40,6 +44,7 @@ export default function DetailPendaftaranPage() {
       subtitle="Detail Permohonan"
     >
       <DetailPendaftaranWorkspace
+        idKoperasi={idKoperasi}
         backHref="/dashboard/pengurus/pendaftaran"
         anggotaHref="/dashboard/pengurus/anggota"
       />

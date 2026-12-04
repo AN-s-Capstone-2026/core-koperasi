@@ -70,7 +70,7 @@ export default function RatPengurusPage() {
 
   const upload = async (jenis: JenisDokumenRat, file: File) => {
     const token = localStorage.getItem("access_token"); if (!token || !data.aktif || idKoperasi === null) return;
-    await mutate(() => unggahDokumenRat(token, idKoperasi, data.aktif!.id_rat, { jenis, nama_file: file.name, mime: "application/pdf", ukuran: file.size, peran_pengunggah: "Pengurus" }));
+    await mutate(() => unggahDokumenRat(token, idKoperasi, data.aktif!.id_rat, { jenis, file }));
   };
 
   return <PengurusShell session={session} activeId="rat" title="Rapat Anggota Tahunan" subtitle={session.koperasiAktif?.koperasi.nama_koperasi}>
@@ -83,7 +83,7 @@ export default function RatPengurusPage() {
         <RatDetailCard rat={data.aktif} />
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-slate-200/70 bg-white p-5 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.08)]"><div><p className="text-sm font-bold text-[#0B1120]">Kontrol status rapat</p><p className="mt-0.5 text-xs text-slate-500">Status selesai akan mengunci seluruh unggahan dokumen.</p></div><div className="flex flex-wrap gap-2">{data.aktif.status === "Terjadwal" && <button type="button" onClick={() => void gantiStatus("Berlangsung")} className="rounded-[10px] border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer">Mulai rapat</button>}{data.aktif.status === "Berlangsung" && <button type="button" onClick={() => void gantiStatus("Selesai")} className="rounded-[10px] bg-[#0B1120] px-4 py-2 text-xs font-semibold text-white hover:bg-[#172038] transition cursor-pointer">Tandai selesai</button>}{!["Selesai", "Dibatalkan"].includes(data.aktif.status) && <button type="button" onClick={() => void gantiStatus("Dibatalkan")} className="rounded-[10px] border border-rose-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition cursor-pointer">Batalkan RAT</button>}</div></div>
         <RatUploadPanel rat={data.aktif} peran="Pengurus" jenis={["LPJ", "Rencana Anggaran"]} disabledReason={["Selesai", "Dibatalkan"].includes(data.aktif.status) ? "Dokumen terkunci karena RAT telah selesai atau dibatalkan." : null} onUpload={upload} />
-        <RatDocuments rat={data.aktif} />
+        <RatDocuments rat={data.aktif} idKoperasi={idKoperasi} tampilkanSemuaVersi />
         <RatHistory rows={data.aktif.riwayat} />
       </>}
     </div>}

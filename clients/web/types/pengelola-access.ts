@@ -2,12 +2,12 @@ import type { ApiErrorResponse, ApiSuccessResponse, MeResponseData } from "./aut
 import type { ModulUnitUsahaKode, StatusUnitUsaha } from "./unit-usaha";
 
 export const PERMISSION_CODES = [
-  "unit.view", "unit.transaction.view", "unit.transaction.create", "unit.transaction.reverse",
-  "unit.item.view", "unit.item.create", "unit.item.update",
-  "unit.purchase.view", "unit.purchase.create", "unit.purchase.reverse",
-  "unit.sale.view", "unit.sale.create", "unit.sale.reverse", "unit.stock.view",
-  "unit.cashbook.view", "unit.cashbook.export",
-  "supplier.view", "supplier.create", "supplier.update",
+  "unit_usaha.view", "unit_usaha.manage",
+  "unit_usaha.transaksi.view", "unit_usaha.transaksi.create", "unit_usaha.transaksi.reverse",
+  "unit_usaha.barang.view", "unit_usaha.barang.manage",
+  "unit_usaha.pembelian.view", "unit_usaha.pembelian.create", "unit_usaha.pembelian.reverse",
+  "unit_usaha.penjualan.view", "unit_usaha.penjualan.create", "unit_usaha.penjualan.reverse",
+  "buku_kas.view", "buku_kas.export", "pemasok.manage",
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];

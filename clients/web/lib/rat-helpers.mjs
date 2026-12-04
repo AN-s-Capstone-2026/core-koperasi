@@ -58,3 +58,26 @@ export function tautanHttpAman(nilai) {
     return null;
   }
 }
+
+/**
+ * Mengelompokkan dokumen RAT per jenis dan mengurutkan versi menurun, sehingga
+ * riwayat versi (R2 `?semua_versi=true`) bisa ditampilkan tanpa menghilangkan
+ * versi lama. Versi terbaru selalu elemen pertama.
+ */
+export function kelompokkanVersiDokumen(daftar) {
+  const hasil = new Map();
+  for (const dokumen of daftar ?? []) {
+    if (!dokumen || typeof dokumen.jenis !== "string") continue;
+    if (!hasil.has(dokumen.jenis)) hasil.set(dokumen.jenis, []);
+    hasil.get(dokumen.jenis).push(dokumen);
+  }
+  for (const versi of hasil.values()) {
+    versi.sort((a, b) => (b.versi ?? 0) - (a.versi ?? 0));
+  }
+  return hasil;
+}
+
+/** Versi terbaru untuk satu jenis, atau null bila belum ada dokumen. */
+export function versiTerbaru(daftar, jenis) {
+  return kelompokkanVersiDokumen(daftar).get(jenis)?.[0] ?? null;
+}

@@ -15,7 +15,11 @@ export default function DaftarPendaftaranPage() {
     return <FullPageSpinner />;
   }
 
-  if (!session.koperasiAktif) {
+  // Endpoint verifikasi ber-scope koperasi, jadi tanpa `id_koperasi` halaman
+  // tidak bisa memuat data. Perlakukan sama seperti bukan pengurus.
+  const idKoperasi = session.koperasiAktif?.id_koperasi;
+
+  if (!session.koperasiAktif || !idKoperasi) {
     return (
       <PengurusShell
         session={session}
@@ -39,7 +43,10 @@ export default function DaftarPendaftaranPage() {
       title="Verifikasi Pendaftaran Anggota"
       subtitle="Tinjau berkas pendaftaran calon anggota, tentukan peran keanggotaan, serta setujui atau tolak permohonan."
     >
-      <VerifikasiPendaftaranWorkspace detailHrefPrefix="/dashboard/pengurus/pendaftaran" />
+      <VerifikasiPendaftaranWorkspace
+        idKoperasi={idKoperasi}
+        detailHrefPrefix="/dashboard/pengurus/pendaftaran"
+      />
     </PengurusShell>
   );
 }

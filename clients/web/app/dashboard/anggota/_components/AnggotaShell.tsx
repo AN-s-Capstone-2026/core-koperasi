@@ -76,6 +76,7 @@ export default function AnggotaShell({
       userName={userName}
       userEmail={user?.email ?? "—"}
       userInitial={userInitial}
+      notifikasiKoperasiId={user?.id_koperasi ?? null}
       roleSlot={
         roles.length > 1 ? (
           <RoleSwitcher roles={roles} aktif="Anggota" variant="dark" />

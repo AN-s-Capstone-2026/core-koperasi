@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import type { VerifyEmailApiResponse } from "@/types/auth";
 import { API_BASE_URL, verifyUserEmail } from "@/lib/auth";
 
 function VerifyEmailContent() {

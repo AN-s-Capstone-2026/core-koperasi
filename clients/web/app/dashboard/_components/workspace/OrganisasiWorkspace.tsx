@@ -50,12 +50,14 @@ const TABS: Array<{ id: OrganisasiTabId; label: string; deskripsi: string }> = [
 
 interface OrganisasiWorkspaceProps {
   accessToken: string;
+  idKoperasi: number;
   permissions?: readonly string[];
   hakAksesHref?: string;
 }
 
 export function OrganisasiWorkspace({
   accessToken,
+  idKoperasi,
   permissions,
   hakAksesHref = "/dashboard/pengurus/hak-akses",
 }: OrganisasiWorkspaceProps) {
@@ -173,6 +175,7 @@ export function OrganisasiWorkspace({
           {activeTab === "jabatan-anggota" ? (
             <TabJabatanAnggota
               accessToken={accessToken}
+              idKoperasi={idKoperasi}
               canAssignJabatan={canAssignJabatan}
               struktural={struktural}
             />

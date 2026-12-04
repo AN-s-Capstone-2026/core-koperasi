@@ -960,62 +960,143 @@ export const MOCK_DAFTAR_PENGAJUAN_PENGURUS: PengajuanPengunduranDiri[] = [
 ];
 
 /**
- * Mengambil seluruh daftar pengajuan pengunduran diri untuk Dashboard Pengurus.
- * Mencoba `GET /pengunduran-diri` terlebih dahulu; bila backend belum tersedia,
- * menggabungkan pengajuan lokal dari Dashboard Anggota + contoh data mock.
+ * Hasil pemuatan antrean pengunduran diri untuk Dashboard Pengurus.
+ *
+ * `success: false` berarti backend menolak atau tidak terjangkau. Pemanggil
+ * wajib menampilkan galat dan tidak boleh merender antrean yang bisa ditinjau,
+ * supaya 403 dari `GET /pengunduran-diri` tidak berubah menjadi daftar palsu.
+ * `is_mock: true` hanya menandai simulasi lokal saat pemanggil belum memiliki
+ * token (mode pengembangan), bukan pengganti kegagalan server.
+ */
+export type HasilDaftarPengunduranDiriPengurus =
+  | { success: true; is_mock: boolean; data: PengajuanPengunduranDiri[] }
+  | {
+      success: false;
+      is_mock: false;
+      error: { code: string; message: string };
+    };
+
+function galatJaringan(message: string) {
+  return {
+    success: false as const,
+    is_mock: false as const,
+    error: { code: "NETWORK_ERROR", message },
+  };
+}
+
+/**
+ * Mengambil seluruh daftar pengajuan pengunduran diri untuk Dashboard Pengurus
+ * melalui `GET /pengunduran-diri`.
+ *
+ * Backend sudah lengkap, sehingga kegagalan server (403/500/jaringan) dikembalikan
+ * apa adanya. Sebelumnya fungsi ini menyuntikkan contoh data mock dan
+ * menyimpannya ke localStorage, lalu melaporkannya sebagai antrean yang sah —
+ * pengurus bisa "meninjau" data palsu tanpa satu pun aksi tersimpan ke server.
  */
 export async function fetchDaftarPengunduranDiriPengurus(
   accessToken: string | null,
-): Promise<{ is_mock: boolean; data: PengajuanPengunduranDiri[] }> {
-  if (accessToken) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/pengunduran-diri`, {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const json = (await res.json()) as {
-          success?: boolean;
-          data?: PengajuanPengunduranDiri[];
-        };
-        if (json.success && Array.isArray(json.data)) {
-          return { is_mock: false, data: json.data };
-        }
-      }
-    } catch {
-      // Fallback ke antrean lokal + contoh data mock
-    }
+): Promise<HasilDaftarPengunduranDiriPengurus> {
+  // Tanpa token tidak ada otorisasi untuk membaca antrean server. Kembalikan
+  // antrean lokal apa adanya (bisa kosong) sebagai mode pengembangan; ini tidak
+  // pernah dilaporkan sebagai hasil server.
+  if (!accessToken) {
+    return { success: true, is_mock: true, data: bacaDaftarPengajuanLokal() };
   }
 
-  let daftarLokal = bacaDaftarPengajuanLokal();
-  if (daftarLokal.length === 0) {
-    daftarLokal = MOCK_DAFTAR_PENGAJUAN_PENGURUS.map((item) => ({ ...item }));
-    simpanDaftarPengajuanLokal(daftarLokal);
-  } else {
-    // Pastikan setiap item lokal memiliki ringkasan_keuangan agar Flow 26 dapat dievaluasi
-    daftarLokal = daftarLokal.map((item) =>
-      item.ringkasan_keuangan
-        ? item
-        : { ...item, ringkasan_keuangan: buatRingkasanKeuanganMock([]) },
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/pengunduran-diri`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      cache: "no-store",
+    });
+  } catch {
+    return galatJaringan(
+      "Tidak dapat menghubungi server. Periksa koneksi lalu muat ulang antrean.",
     );
   }
 
-  return { is_mock: true, data: daftarLokal };
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+
+  if (res.ok) {
+    const payload = json as {
+      success?: boolean;
+      data?: PengajuanPengunduranDiri[];
+      error?: { code?: string; message?: string };
+    } | null;
+    if (payload?.success && Array.isArray(payload.data)) {
+      return { success: true, is_mock: false, data: payload.data };
+    }
+    return {
+      success: false,
+      is_mock: false,
+      error: {
+        code: payload?.error?.code ?? "INVALID_RESPONSE",
+        message:
+          payload?.error?.message ??
+          "Server mengembalikan respons yang tidak dikenali.",
+      },
+    };
+  }
+
+  const galat = (json as { error?: { code?: string; message?: string } } | null)
+    ?.error;
+  if (res.status === 403) {
+    return {
+      success: false,
+      is_mock: false,
+      error: {
+        code: galat?.code ?? "FORBIDDEN",
+        message:
+          galat?.message ??
+          "Akun Anda tidak memiliki wewenang meninjau pengunduran diri anggota.",
+      },
+    };
+  }
+  return {
+    success: false,
+    is_mock: false,
+    error: {
+      code: galat?.code ?? `HTTP_${res.status}`,
+      message:
+        galat?.message ??
+        `Gagal mengambil antrean pengunduran diri (status ${res.status}).`,
+    },
+  };
 }
+
+/**
+ * Hasil pengiriman aksi pengurus ke server.
+ * - `server`: backend menjawab sukses, `data` adalah record terbaru.
+ * - `failed`: pengguna terautentikasi tetapi server menolak/gagal; pemanggil
+ *   wajib meneruskan galat ini dan tidak boleh mengubah state lokal.
+ * - `local`: tidak ada token atau baris hasil mock, jadi alur simulasi lokal
+ *   (mode pengembangan) yang dipakai.
+ */
+type HasilAksiPengurusKeServer =
+  | { status: "server"; data: PengajuanPengunduranDiri }
+  | { status: "failed"; error: { code: string; message: string } }
+  | { status: "local" };
 
 async function kirimAksiPengurusKeServer(
   accessToken: string | null,
   pengajuan: PengajuanPengunduranDiri,
   subPath: string,
   body?: unknown,
-): Promise<PengajuanPengunduranDiri | null> {
-  if (!accessToken || pengajuan.is_mock) return null;
+): Promise<HasilAksiPengurusKeServer> {
+  if (!accessToken || pengajuan.is_mock) return { status: "local" };
+
+  let res: Response;
   try {
-    const res = await fetch(
+    res = await fetch(
       `${API_BASE_URL}/pengunduran-diri/${encodeURIComponent(
         pengajuan.id_pengajuan,
       )}/${subPath}`,
@@ -1028,14 +1109,38 @@ async function kirimAksiPengurusKeServer(
         body: body !== undefined ? JSON.stringify(body) : undefined,
       },
     );
-    if (res.ok) {
-      const json = (await res.json()) as PengajuanPengunduranDiriApiResponse;
-      if (json.success && json.data) return json.data;
-    }
   } catch {
-    // Fallback ke pembaruan state lokal
+    return {
+      status: "failed",
+      error: {
+        code: "NETWORK_ERROR",
+        message:
+          "Tidak dapat menghubungi server. Aksi belum tersimpan; periksa koneksi lalu coba lagi.",
+      },
+    };
   }
-  return null;
+
+  let json: PengajuanPengunduranDiriApiResponse | null = null;
+  try {
+    json = (await res.json()) as PengajuanPengunduranDiriApiResponse;
+  } catch {
+    json = null;
+  }
+
+  if (res.ok && json?.success && json.data) {
+    return { status: "server", data: json.data };
+  }
+
+  const galat = json && !json.success ? json.error : undefined;
+  return {
+    status: "failed",
+    error: {
+      code: galat?.code ?? `HTTP_${res.status}`,
+      message:
+        galat?.message ??
+        `Aksi pengunduran diri gagal diproses server (status ${res.status}).`,
+    },
+  };
 }
 
 /** Flow 26 Tahap 1: Pengurus membuka & meninjau pengajuan -> Status `Ditinjau`. */
@@ -1059,9 +1164,10 @@ export async function mulaiTinjauPengunduranDiri(params: {
     pengajuan,
     "tinjau",
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const terbarui: PengajuanPengunduranDiri = {
@@ -1101,9 +1207,10 @@ export async function kirimPemberitahuanKewajibanPengurus(params: {
     "kewajiban",
     { pesan_pemberitahuan: pesan },
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const terbarui: PengajuanPengunduranDiri = {
@@ -1130,9 +1237,10 @@ export async function catatPelunasanKewajibanPengurus(params: {
     pengajuan,
     "lunasi-kewajiban",
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const keuanganLama =
@@ -1176,9 +1284,10 @@ export async function akhiriJabatanAktifPengunduranDiri(params: {
     pengajuan,
     "akhiri-jabatan",
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const keuanganLama =
@@ -1241,9 +1350,10 @@ export async function buatBeritaAcaraPengunduranDiri(params: {
     "berita-acara",
     settlement,
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const terbarui: PengajuanPengunduranDiri = {
@@ -1297,9 +1407,10 @@ export async function setujuiPengunduranDiriPengurus(params: {
     "setujui",
     payload,
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const tanggalKeluar =
@@ -1352,9 +1463,10 @@ export async function tolakPengunduranDiriPengurus(params: {
     "tolak",
     payload,
   );
-  if (dariServer) {
-    upsertKeDaftarPengajuanLokal(dariServer);
-    return { success: true, data: dariServer };
+  if (dariServer.status === "failed") return { success: false, error: dariServer.error };
+  if (dariServer.status === "server") {
+    upsertKeDaftarPengajuanLokal(dariServer.data);
+    return { success: true, data: dariServer.data };
   }
 
   const terbarui: PengajuanPengunduranDiri = {

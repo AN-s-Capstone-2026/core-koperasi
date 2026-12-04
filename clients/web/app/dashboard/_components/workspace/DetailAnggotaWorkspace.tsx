@@ -663,7 +663,12 @@ function SeksiJabatan({
     setPesanError(null);
     setPesan(null);
 
-    const hasil = await copotJabatanAnggota(token, detail.id_anggota, idJabatan);
+    const hasil = await copotJabatanAnggota(
+      token,
+      idKoperasi,
+      detail.id_anggota,
+      idJabatan,
+    );
     if (!hasil.success) {
       setPesanError(hasil.message);
       setMencopotId(null);
@@ -1177,7 +1182,7 @@ function SeksiJabatan({
 }
 
 /* ============================================================
- * Seksi 6 — Pemberhentian Anggota (DELETE /anggota/:id)
+ * Seksi 6 — Pemberhentian Anggota (PATCH /koperasi/:idKoperasi/anggota/:idAnggota)
  * ============================================================ */
 
 function SeksiPemberhentian({
@@ -1211,7 +1216,7 @@ function SeksiPemberhentian({
     setError(null);
     setPesanSukses(null);
 
-    const res = await keluarkanAnggota(token, detail.id_anggota);
+    const res = await keluarkanAnggota(token, idKoperasi, detail.id_anggota);
     if (!res.success) {
       setError(res.message);
       setProcessing(false);
@@ -1238,8 +1243,9 @@ function SeksiPemberhentian({
             Pemberhentian Keanggotaan
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Memberhentikan anggota secara formal melalui{" "}
-            <code>DELETE /anggota/:id</code> dengan catatan keputusan rapat.
+            Memberhentikan anggota secara formal dengan menetapkan status{" "}
+            <code>Keluar</code> dan tanggal keluar melalui{" "}
+            <code>PATCH /koperasi/:idKoperasi/anggota/:idAnggota</code>.
           </p>
         </div>
 

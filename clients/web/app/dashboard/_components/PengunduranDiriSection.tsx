@@ -165,7 +165,6 @@ export default function PengunduranDiriSection({
         ? window.localStorage.getItem("access_token")
         : null;
 
-    setLoading(true);
     fetchKonteksPengunduranDiri({
       accessToken: token,
       idUser,

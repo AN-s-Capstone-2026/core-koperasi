@@ -109,6 +109,7 @@ export default function DashboardShell({
       userName={userName}
       userEmail={user?.email ?? "—"}
       userInitial={userInitial}
+      notifikasiKoperasiId={user?.id_koperasi ?? null}
       roleSlot={
         izinkanGantiRole && roles.length > 1 ? (
           <RoleSwitcher roles={roles} aktif={activeRole} variant="dark" />

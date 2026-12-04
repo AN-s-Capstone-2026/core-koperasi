@@ -18,10 +18,12 @@ export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 // Autentikasi harus selalu menuju API Go yang memvalidasi kredensial.
-// API_BASE_URL tetap dapat menunjuk ke mock server untuk endpoint fitur yang
-// backend-nya belum tersedia.
+// `NEXT_PUBLIC_AUTH_API_URL` hanya dipakai untuk memisahkan origin auth saat
+// pengembangan; tanpa itu auth mengikuti API_BASE_URL yang di produksi bernilai
+// `/api`. Fallback loopback sebelumnya ikut ter-inline ke bundle sehingga login
+// gagal di deployment mana pun selain localhost.
 export const AUTH_API_BASE_URL =
-  process.env.NEXT_PUBLIC_AUTH_API_URL || "http://127.0.0.1:8000";
+  process.env.NEXT_PUBLIC_AUTH_API_URL || API_BASE_URL;
 
 export async function fetchCurrentUser(
   accessToken: string,

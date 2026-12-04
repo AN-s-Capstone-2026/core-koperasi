@@ -60,14 +60,28 @@ export interface UbahRatPayload extends Partial<SimpanJadwalRatPayload> {
   status?: StatusRat;
 }
 
+/**
+ * Payload unggah dokumen RAT (R5, `multipart/form-data`).
+ *
+ * Kontrak produksi hanya menerima `jenis` + `file`; peran pengunggah, MIME,
+ * ukuran, dan nama file ditentukan server dari sesi dan isi berkas.
+ */
 export interface UnggahDokumenRatPayload {
   jenis: JenisDokumenRat;
+  file: File;
+}
+
+/** Respons R6 `?format=json`: signed URL privat berumur pendek. */
+export interface TautanDokumenRat {
+  url: string;
+  expires_in: number;
+  mime: string;
   nama_file: string;
-  mime: "application/pdf";
-  ukuran: number;
-  peran_pengunggah: PeranRat;
 }
 
 type Sukses<T> = ApiSuccessResponse<T> & { data: T };
 export type DaftarRatApiResponse = Sukses<Rat[]> | ApiErrorResponse;
 export type RatApiResponse = Sukses<Rat> | ApiErrorResponse;
+export type TautanDokumenRatApiResponse =
+  | Sukses<TautanDokumenRat>
+  | ApiErrorResponse;

@@ -102,6 +102,40 @@ const namaPeran = (id) =>
  * State
  * ============================================================ */
 
+const sekarang = () => new Date().toISOString();
+
+/**
+ * Notifikasi in-app (A3). Mock hanya menyediakan data contoh supaya panel
+ * lonceng bisa dicoba tanpa backend; bentuknya sama dengan
+ * `GET /me/notifikasi` pada Go API.
+ */
+const stateNotifikasi = [
+  {
+    id_notifikasi: 1,
+    id_koperasi: 1,
+    jenis: "RAT_SCHEDULED",
+    judul: "Jadwal RAT Diterbitkan",
+    pesan: "Jadwal RAT tahun buku 2026 telah diterbitkan. Periksa agenda dan dokumennya.",
+    entitas: "rat",
+    id_entitas: "1",
+    tautan: "/dashboard/rat/1",
+    dibaca_pada: null,
+    created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    id_notifikasi: 2,
+    id_koperasi: 1,
+    jenis: "RAT_DOCUMENT_AVAILABLE",
+    judul: "Dokumen RAT Tersedia",
+    pesan: "LPJ versi 1 untuk RAT tahun buku 2026 telah tersedia.",
+    entitas: "rat",
+    id_entitas: "1",
+    tautan: "/dashboard/rat/1",
+    dibaca_pada: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+  },
+];
+
 const state = {
   pengurus: [
     { id_koperasi: 1, id_jabatan: 1, jabatan: "Ketua",
@@ -1318,17 +1352,19 @@ const JENIS_UNIT_USAHA = [
   { kode: "PRODUKSI_PENGOLAHAN", nama: "Produksi & Pengolahan", deskripsi: "Bahan baku, batch produksi, hasil, dan quality control.", modul_default: ["BUKU_KAS", "TIM_PENGELOLA", "BAHAN_BAKU", "BATCH_PRODUKSI", "HASIL_PRODUKSI", "QUALITY_CONTROL", "ASET_PRODUKSI"], status: "Aktif" },
   { kode: "JASA", nama: "Jasa", deskripsi: "Katalog layanan, booking, penyewaan, PPOB, dan pemeliharaan.", modul_default: ["BUKU_KAS", "TIM_PENGELOLA", "KATALOG_LAYANAN", "BOOKING", "PENYEWAAN_ASET", "PPOB", "PEMELIHARAAN"], status: "Aktif" },
 ];
+// Kode permission identik dengan katalog backend (scripts/09) dan seed
+// template sistem (scripts/10): `unit_usaha.*`, `buku_kas.*`, `pemasok.manage`.
 const PERMISSION_PENGELOLA = [
-  ["unit.view", "Unit", "Lihat unit"], ["unit.transaction.view", "Transaksi", "Lihat transaksi"],
-  ["unit.transaction.create", "Transaksi", "Catat transaksi"], ["unit.transaction.reverse", "Transaksi", "Balikkan transaksi"],
-  ["unit.item.view", "Barang", "Lihat barang"], ["unit.item.create", "Barang", "Tambah barang"], ["unit.item.update", "Barang", "Ubah barang"],
-  ["unit.purchase.view", "Pembelian", "Lihat pembelian"], ["unit.purchase.create", "Pembelian", "Catat pembelian"], ["unit.purchase.reverse", "Pembelian", "Balikkan pembelian"],
-  ["unit.sale.view", "Penjualan", "Lihat penjualan"], ["unit.sale.create", "Penjualan", "Catat penjualan"], ["unit.sale.reverse", "Penjualan", "Balikkan penjualan"],
-  ["unit.stock.view", "Stok", "Lihat stok"], ["unit.cashbook.view", "Buku Kas", "Lihat Buku Kas"], ["unit.cashbook.export", "Buku Kas", "Ekspor Buku Kas"],
-  ["supplier.view", "Pemasok", "Lihat pemasok"], ["supplier.create", "Pemasok", "Tambah pemasok"], ["supplier.update", "Pemasok", "Ubah pemasok"],
+  ["unit_usaha.view", "unit_usaha", "Lihat unit usaha"], ["unit_usaha.manage", "unit_usaha", "Kelola unit usaha"],
+  ["unit_usaha.transaksi.view", "unit_usaha", "Lihat transaksi unit"], ["unit_usaha.transaksi.create", "unit_usaha", "Catat transaksi unit"], ["unit_usaha.transaksi.reverse", "unit_usaha", "Balikkan transaksi unit"],
+  ["unit_usaha.barang.view", "barang", "Lihat barang"], ["unit_usaha.barang.manage", "barang", "Kelola barang"],
+  ["unit_usaha.pembelian.view", "pembelian", "Lihat pembelian"], ["unit_usaha.pembelian.create", "pembelian", "Catat pembelian"], ["unit_usaha.pembelian.reverse", "pembelian", "Balikkan pembelian"],
+  ["unit_usaha.penjualan.view", "penjualan", "Lihat penjualan"], ["unit_usaha.penjualan.create", "penjualan", "Catat penjualan"], ["unit_usaha.penjualan.reverse", "penjualan", "Balikkan penjualan"],
+  ["buku_kas.view", "buku_kas", "Lihat Buku Kas"], ["buku_kas.export", "buku_kas", "Ekspor Buku Kas"],
+  ["pemasok.manage", "pemasok", "Kelola pemasok"],
 ].map(([code, group, label]) => ({ code, resource: code.split(".").slice(0, -1).join("."), action: code.split(".").at(-1), label, description: label, group }));
-const PETUGAS_OPERASIONAL = ["unit.view", "unit.transaction.view", "unit.transaction.create", "unit.item.view", "unit.purchase.view", "unit.purchase.create", "unit.sale.view", "unit.sale.create", "unit.stock.view", "unit.cashbook.view"];
-const ADMINISTRASI_UNIT = ["unit.view", "unit.transaction.view", "unit.item.view", "unit.item.create", "unit.item.update", "unit.purchase.view", "unit.purchase.create", "unit.sale.view", "unit.stock.view", "unit.cashbook.view", "supplier.view", "supplier.create", "supplier.update"];
+const PETUGAS_OPERASIONAL = ["unit_usaha.view", "unit_usaha.transaksi.view", "unit_usaha.transaksi.create", "buku_kas.view"];
+const ADMINISTRASI_UNIT = ["unit_usaha.view", "unit_usaha.barang.view", "unit_usaha.barang.manage", "unit_usaha.pembelian.view", "pemasok.manage"];
 const timestampTemplate = "2026-11-22T00:00:00.000Z";
 const stateAccess = {
   templates: [
@@ -1689,15 +1725,23 @@ const server = createServer(async (req, res) => {
 
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const p = url.pathname;
-  let body = "";
-  for await (const chunk of req) body += chunk;
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const rawBody = Buffer.concat(chunks);
+  const contentType = String(req.headers["content-type"] ?? "");
   let payload = {};
-  if (body) {
-    try {
-      payload = JSON.parse(body);
-    } catch {
-      // Jangan biarkan satu body rusak mematikan seluruh server mock.
-      return gagal(res, "INVALID_JSON", "Body bukan JSON yang valid");
+  if (rawBody.length > 0) {
+    if (contentType.toLowerCase().startsWith("multipart/form-data")) {
+      // Kontrak produksi R5 mengirim multipart (`jenis` + `file`). Body biner
+      // tidak boleh dipaksa menjadi JSON; parser-nya ada di rat-api.mjs.
+      payload = { __multipart: rawBody, __contentType: contentType };
+    } else {
+      try {
+        payload = JSON.parse(rawBody.toString("utf8"));
+      } catch {
+        // Jangan biarkan satu body rusak mematikan seluruh server mock.
+        return gagal(res, "INVALID_JSON", "Body bukan JSON yang valid");
+      }
     }
   }
 
@@ -1824,7 +1868,35 @@ const server = createServer(async (req, res) => {
     return json(res, { success: true, data: detailAnggota(buatAnggotaDariIndividu(idIndividu, payload)) }, 201);
   }
 
-  if (await handleRatRequest({ req, res, url, payload, json, gagal })) return;
+  /* ---------------- Notifikasi in-app (A3 pada spec integrasi) ---------------- */
+
+  if (p === "/me/notifikasi/jumlah" && req.method === "GET") {
+    return json(res, { success: true, data: { belum_dibaca: stateNotifikasi.filter((n) => !n.dibaca_pada).length } });
+  }
+
+  if (p === "/me/notifikasi" && req.method === "GET") {
+    const belumDibaca = url.searchParams.get("belum_dibaca") === "true";
+    const data = stateNotifikasi
+      .filter((n) => !belumDibaca || !n.dibaca_pada)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return json(res, { success: true, data, meta: { page: 1, limit: data.length, total: data.length } });
+  }
+
+  if ((m = p.match(/^\/me\/notifikasi\/(\d+)\/dibaca$/)) && req.method === "PATCH") {
+    const item = stateNotifikasi.find((n) => n.id_notifikasi === Number(m[1]));
+    if (!item) return gagal(res, "NOTIFIKASI_NOT_FOUND", "Notifikasi tidak ditemukan", 404);
+    item.dibaca_pada = item.dibaca_pada ?? sekarang();
+    return json(res, { success: true, message: "Notifikasi ditandai sudah dibaca" });
+  }
+
+  if (p === "/me/notifikasi/dibaca-semua" && req.method === "POST") {
+    const waktu = sekarang();
+    let ditandai = 0;
+    for (const n of stateNotifikasi) if (!n.dibaca_pada) { n.dibaca_pada = waktu; ditandai += 1; }
+    return json(res, { success: true, data: { ditandai } });
+  }
+
+  if (await handleRatRequest({ req, res, url, payload, json, gagal, cors: CORS })) return;
 
   /* ---------------- Pengelola access model (docs/api/11) ---------------- */
 

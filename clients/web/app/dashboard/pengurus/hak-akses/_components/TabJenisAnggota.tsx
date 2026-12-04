@@ -14,12 +14,14 @@ import { PermissionAssignmentPanel } from "./PermissionAssignmentPanel";
 
 interface TabJenisAnggotaProps {
   accessToken: string;
+  idKoperasi: number;
   catalog: PermissionCatalogItem[];
   canManageJenisAnggota: boolean;
 }
 
 export function TabJenisAnggota({
   accessToken,
+  idKoperasi,
   catalog,
   canManageJenisAnggota,
 }: TabJenisAnggotaProps) {
@@ -38,7 +40,7 @@ export function TabJenisAnggota({
     let active = true;
     async function loadJenis() {
       setLoadingList(true);
-      const res = await fetchOpsiJenisAnggota(accessToken);
+      const res = await fetchOpsiJenisAnggota(accessToken, idKoperasi);
       if (!active) return;
       if (res.success && Array.isArray(res.data)) {
         setJenisList(res.data);
@@ -54,7 +56,7 @@ export function TabJenisAnggota({
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, idKoperasi]);
 
   const loadAssigned = useCallback(
     async (idJenis: number) => {

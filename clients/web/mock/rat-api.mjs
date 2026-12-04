@@ -53,7 +53,72 @@ function payloadJadwalValid(payload) {
   return Number.isInteger(Number(payload.tahun_buku)) && /^\d{4}-\d{2}-\d{2}$/.test(String(payload.tanggal ?? "")) && /^\d{2}:\d{2}$/.test(String(payload.waktu_mulai ?? "")) && modeValid && agendaValid && lokasiValid && tautanValid && !Number.isNaN(new Date(payload.batas_upload_dokumen).getTime());
 }
 
-export async function handleRatRequest({ req, res, url, payload, json, gagal }) {
+/**
+ * Parser `multipart/form-data` minimal untuk R5.
+ *
+ * Kontrak produksi hanya mengirim `jenis` dan `file`; MIME, ukuran, dan peran
+ * pengunggah diturunkan server, sehingga mock pun tidak boleh meminta metadata
+ * itu dari klien.
+ */
+function parseMultipart(raw, contentType) {
+  const batas = /boundary=(?:"([^"]+)"|([^;]+))/i.exec(contentType);
+  const boundary = batas ? (batas[1] ?? batas[2]).trim() : null;
+  if (!boundary) return { fields: {}, file: null };
+
+  const pembatas = Buffer.from(`--${boundary}`);
+  const fields = {};
+  let file = null;
+  let posisi = raw.indexOf(pembatas);
+
+  while (posisi !== -1) {
+    const mulai = posisi + pembatas.length;
+    // `--batas--` menandai akhir body.
+    if (raw.slice(mulai, mulai + 2).toString() === "--") break;
+    const akhirBagian = raw.indexOf(pembatas, mulai);
+    if (akhirBagian === -1) break;
+
+    const bagian = raw.slice(mulai, akhirBagian);
+    const pemisahHeader = bagian.indexOf("\r\n\r\n");
+    if (pemisahHeader !== -1) {
+      const header = bagian.slice(0, pemisahHeader).toString("utf8");
+      const isi = bagian.slice(pemisahHeader + 4, bagian.length - 2); // buang CRLF akhir
+      const nama = /name="([^"]*)"/i.exec(header)?.[1];
+      const namaFile = /filename="([^"]*)"/i.exec(header)?.[1];
+      if (nama) {
+        if (namaFile !== undefined) {
+          file = {
+            field: nama,
+            nama_file: namaFile,
+            mime: /content-type:\s*([^\r\n;]+)/i.exec(header)?.[1]?.trim() ?? "",
+            ukuran: isi.length,
+            isi,
+          };
+        } else {
+          fields[nama] = isi.toString("utf8");
+        }
+      }
+    }
+
+    posisi = akhirBagian;
+  }
+
+  return { fields, file };
+}
+
+/** Peran pengunggah diturunkan dari sesi, bukan dari body (kontrak §2 #6). */
+function peranDariSesi(req) {
+  const auth = String(req.headers.authorization ?? "");
+  if (auth === "Bearer pengawas-token") return "Pengawas";
+  if (auth === "Bearer pengelola-token") return "Pengelola";
+  return "Pengurus";
+}
+
+const PDF_CONTOH = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+  "utf8",
+);
+
+export async function handleRatRequest({ req, res, url, payload, json, gagal, cors = {} }) {
   const p = url.pathname;
   let m;
 
@@ -129,20 +194,75 @@ export async function handleRatRequest({ req, res, url, payload, json, gagal }) 
     const rat = cariRat(Number(m[1]), Number(m[2]));
     if (!rat) { gagal(res, "RAT_NOT_FOUND", "Jadwal RAT tidak ditemukan.", 404); return true; }
     if (["Selesai", "Dibatalkan"].includes(rat.status)) { gagal(res, "RAT_TERKUNCI", "Dokumen RAT sudah dikunci.", 409); return true; }
-    const jenis = String(payload.jenis ?? "");
-    const peran = String(payload.peran_pengunggah ?? "");
+
+    // Kontrak produksi: multipart/form-data dengan `jenis` + `file` saja.
+    if (!payload.__multipart) {
+      gagal(res, "DOKUMEN_TIDAK_VALID", "Unggahan harus berupa multipart/form-data berisi jenis dan file.", 422);
+      return true;
+    }
+    const { fields, file } = parseMultipart(payload.__multipart, payload.__contentType ?? "");
+    const jenis = String(fields.jenis ?? "");
+    const peran = peranDariSesi(req);
     const jenisValid = ["LPJ", "Rencana Anggaran", "LHP"].includes(jenis);
     const hakValid = (peran === "Pengurus" && ["LPJ", "Rencana Anggaran"].includes(jenis)) || (peran === "Pengawas" && jenis === "LHP");
-    const fileValid = payload.mime === "application/pdf" && String(payload.nama_file ?? "").toLowerCase().endsWith(".pdf") && Number(payload.ukuran) > 0 && Number(payload.ukuran) <= 10 * 1024 * 1024;
+    const fileValid = Boolean(file) && file.mime === "application/pdf" && file.nama_file.toLowerCase().endsWith(".pdf") && file.ukuran > 0 && file.ukuran <= 10 * 1024 * 1024 && file.isi.slice(0, 5).toString() === "%PDF-";
     if (!jenisValid || !hakValid || !fileValid) { gagal(res, "DOKUMEN_TIDAK_VALID", "Dokumen, ukuran, atau kewenangan pengunggah tidak valid.", 422); return true; }
     const mulaiRat = new Date(`${rat.tanggal}T${rat.waktu_mulai}:00+07:00`);
     if (jenis === "LHP" && (new Date() < mulaiRat || new Date() > new Date(rat.batas_upload_dokumen))) { gagal(res, "PERIODE_UNGGAH_BERAKHIR", "Periode unggah LHP belum dimulai atau telah berakhir.", 409); return true; }
     const versi = Math.max(0, ...rat.dokumen.filter((x) => x.jenis === jenis).map((x) => x.versi)) + 1;
-    const dokumen = { id_dokumen: state.nextDokumen++, jenis, nama_file: payload.nama_file, mime: "application/pdf", ukuran: Number(payload.ukuran), versi, diunggah_oleh: peran === "Pengawas" ? "Ratna Dewi" : "Budi Santoso", peran_pengunggah: peran, diunggah_pada: sekarang() };
+    const dokumen = { id_dokumen: state.nextDokumen++, jenis, nama_file: file.nama_file, mime: "application/pdf", ukuran: file.ukuran, versi, diunggah_oleh: peran === "Pengawas" ? "Ratna Dewi" : "Budi Santoso", peran_pengunggah: peran, diunggah_pada: sekarang() };
     rat.dokumen.push(dokumen);
     rat.diperbarui_pada = dokumen.diunggah_pada;
     tambahRiwayat(rat, "Dokumen Diunggah", `${jenis} versi ${versi} tersedia.`, dokumen.diunggah_oleh);
     json(res, { success: true, data: salinRat(rat), message: `${jenis} berhasil diunggah.` }, 201);
+    return true;
+  }
+
+  // R6 — baca/unduh dokumen. Mock mengembalikan PDF contoh (bukan berkas asli)
+  // supaya pratinjau tetap teruji tanpa penyimpanan objek.
+  if ((m = p.match(/^\/koperasi\/(\d+)\/rat\/(\d+)\/dokumen\/(\d+)$/)) && req.method === "GET") {
+    const rat = cariRat(Number(m[1]), Number(m[2]));
+    if (!rat) { gagal(res, "RAT_NOT_FOUND", "Jadwal RAT tidak ditemukan.", 404); return true; }
+    const dokumen = rat.dokumen.find((x) => x.id_dokumen === Number(m[3]));
+    if (!dokumen) { gagal(res, "RAT_NOT_FOUND", "Dokumen RAT tidak ditemukan.", 404); return true; }
+
+    if (url.searchParams.get("format") === "json") {
+      json(res, { success: true, data: {
+        id_dokumen: dokumen.id_dokumen,
+        nama_file: dokumen.nama_file,
+        mime: dokumen.mime,
+        ukuran: dokumen.ukuran,
+        versi: dokumen.versi,
+        url: `${url.origin}/mock/rat/${rat.id_rat}/dokumen/${dokumen.id_dokumen}`,
+        berlaku_sampai: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+      } });
+      return true;
+    }
+
+    res.writeHead(200, {
+      ...cors,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${dokumen.nama_file.replace(/["\r\n]/g, "")}"`,
+    });
+    res.end(PDF_CONTOH);
+    return true;
+  }
+
+  // R7 — daftar versi dokumen.
+  if ((m = p.match(/^\/koperasi\/(\d+)\/rat\/(\d+)\/dokumen$/)) && req.method === "GET") {
+    const rat = cariRat(Number(m[1]), Number(m[2]));
+    if (!rat) { gagal(res, "RAT_NOT_FOUND", "Jadwal RAT tidak ditemukan.", 404); return true; }
+    const jenis = url.searchParams.get("jenis");
+    if (jenis && !["LPJ", "Rencana Anggaran", "LHP"].includes(jenis)) {
+      gagal(res, "VALIDATION_ERROR", "jenis dokumen tidak valid.", 422);
+      return true;
+    }
+    const data = rat.dokumen
+      .filter((x) => !jenis || x.jenis === jenis)
+      .slice()
+      .sort((a, b) => a.jenis.localeCompare(b.jenis) || b.versi - a.versi)
+      .map((x) => ({ ...x }));
+    json(res, { success: true, data });
     return true;
   }
 

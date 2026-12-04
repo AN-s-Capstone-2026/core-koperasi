@@ -1,4 +1,5 @@
 import type { KontribusiAnggotaShu, PenghasilanUnitShu, RingkasanShu } from "../types/shu";
+import type { PerbandinganUnit } from "./shu-perbandingan";
 
 function aman(value: string | number | null): string {
   if (value === null) return "";
@@ -9,7 +10,32 @@ function aman(value: string | number | null): string {
 
 const baris = (...values: Array<string | number | null>) => values.map(aman).join(",");
 
-export function buatCsvShu({ ringkasan, unit, anggota }: { ringkasan: RingkasanShu; unit: PenghasilanUnitShu[]; anggota: KontribusiAnggotaShu[] }): string {
+function blokPerbandingan(perbandingan: PerbandinganUnit[]): string[] {
+  const keluaran: string[] = ["", baris("PERBANDINGAN AKTIVITAS ANGGOTA PER UNIT USAHA")];
+  for (const unit of perbandingan) {
+    keluaran.push(
+      baris("UNIT", unit.id_unit_usaha, unit.nama_unit),
+      baris("Metrik", "Nilai"),
+      baris("Total transaksi semua anggota", unit.total_transaksi),
+      baris("Total nominal semua anggota", unit.total_nominal),
+      baris("Jumlah anggota bertransaksi", unit.jumlah_anggota_aktif),
+      baris("Rata-rata nominal per anggota", unit.rata_rata_nominal),
+    );
+    if (unit.anggota.length === 0) {
+      keluaran.push(baris("Tidak ada anggota yang bertransaksi pada unit ini dalam periode."));
+      continue;
+    }
+    keluaran.push(
+      baris("Peringkat", "ID Anggota", "No Anggota", "Nama", "Jumlah Transaksi", "Porsi Transaksi (%)", "Total Nominal", "Porsi Nominal (%)", "Rasio vs Rata-rata (x)"),
+      ...unit.anggota.map((x) =>
+        baris(x.peringkat, x.id_anggota, x.no_anggota, x.nama, x.jumlah_transaksi, x.porsi_transaksi, x.total_nominal, x.porsi_nominal, x.rasio_rata_rata),
+      ),
+    );
+  }
+  return keluaran;
+}
+
+export function buatCsvShu({ ringkasan, unit, anggota, perbandingan }: { ringkasan: RingkasanShu; unit: PenghasilanUnitShu[]; anggota: KontribusiAnggotaShu[]; perbandingan?: PerbandinganUnit[] }): string {
   return [
     baris("INFORMASI DASAR SHU"),
     baris("Periode", ringkasan.periode.tanggal_mulai, ringkasan.periode.tanggal_selesai),
@@ -25,5 +51,6 @@ export function buatCsvShu({ ringkasan, unit, anggota }: { ringkasan: RingkasanS
     "", baris("KONTRIBUSI ANGGOTA"),
     baris("ID Anggota", "No Anggota", "Nama", "Jumlah Transaksi Toko", "Total Nominal Transaksi", "Transaksi Terakhir", "Jumlah Setoran Sukarela", "Total Setoran Sukarela", "Setoran Terakhir"),
     ...anggota.map((x) => baris(x.id_anggota, x.no_anggota, x.nama, x.transaksi_toko.jumlah_transaksi, x.transaksi_toko.total_nominal, x.transaksi_toko.transaksi_terakhir, x.simpanan_sukarela.jumlah_setoran, x.simpanan_sukarela.total_setoran, x.simpanan_sukarela.setoran_terakhir)),
+    ...(perbandingan ? blokPerbandingan(perbandingan) : []),
   ].join("\r\n");
 }

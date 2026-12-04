@@ -88,6 +88,10 @@ func (h *PengunduranDiriHandler) MeCancel(c fiber.Ctx) error {
 }
 
 func (h *PengunduranDiriHandler) List(c fiber.Ctx) error {
+	userID, ok := pengunduranUserID(c)
+	if !ok {
+		return response.Fail(c, 401, "UNAUTHORIZED", "user tidak terautentikasi")
+	}
 	var statusFilter, queryFilter *string
 	if raw := strings.TrimSpace(c.Query("status")); raw != "" {
 		statusFilter = &raw
@@ -96,7 +100,7 @@ func (h *PengunduranDiriHandler) List(c fiber.Ctx) error {
 		queryFilter = &raw
 	}
 
-	items, err := h.service.List(c.Context(), statusFilter, queryFilter)
+	items, err := h.service.List(c.Context(), userID, statusFilter, queryFilter)
 	if err != nil {
 		return handlePengunduranError(c, "list", err)
 	}

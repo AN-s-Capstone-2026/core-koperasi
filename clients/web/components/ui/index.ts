@@ -12,3 +12,4 @@ export { Card, InfoRow, ShortcutCard, StatCard } from "./Card";
 export { NavTabBar, SegmentedTabs } from "./Tabs";
 export type { NavTabOption, SegmentedTabOption } from "./Tabs";
 export * from "./icons";
+export { NotificationBell } from "./NotificationBell";

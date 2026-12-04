@@ -10,12 +10,14 @@ type AuditTabId = "audit-log" | "riwayat-anggota";
 
 interface AuditLogWorkspaceProps {
   accessToken: string;
+  idKoperasi: number;
   permissions?: readonly string[];
   anggotaHrefPrefix?: string;
 }
 
 export function AuditLogWorkspace({
   accessToken,
+  idKoperasi,
   permissions,
   anggotaHrefPrefix = "/dashboard/pengurus/anggota",
 }: AuditLogWorkspaceProps) {
@@ -63,6 +65,7 @@ export function AuditLogWorkspace({
       ) : canViewAnggota ? (
         <TabRiwayatAnggotaLookup
           accessToken={accessToken}
+          idKoperasi={idKoperasi}
           anggotaHrefPrefix={anggotaHrefPrefix}
         />
       ) : (

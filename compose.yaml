@@ -11,7 +11,18 @@ services:
       - PGTZ=Asia/Jakarta
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./scripts:/docker-entrypoint-initdb.d:z
+      # Explicit allowlist: an old/local bootstrap-admin.sql must never run
+      # automatically on a fresh volume.
+      - ./scripts/01-init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql:ro,z
+      - ./scripts/02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro,z
+      - ./scripts/04-pendaftaran-aktif-index.sql:/docker-entrypoint-initdb.d/04-pendaftaran-aktif-index.sql:ro,z
+      - ./scripts/05-anggota-unit-kerja.sql:/docker-entrypoint-initdb.d/05-anggota-unit-kerja.sql:ro,z
+      - ./scripts/06-pengunduran-diri.sql:/docker-entrypoint-initdb.d/06-pengunduran-diri.sql:ro,z
+      - ./scripts/07-pengurus-keanggotaan.sql:/docker-entrypoint-initdb.d/07-pengurus-keanggotaan.sql:ro,z
+      - ./scripts/08-simpanan-tagihan.sql:/docker-entrypoint-initdb.d/08-simpanan-tagihan.sql:ro,z
+      - ./scripts/09-permission-modul-baru.sql:/docker-entrypoint-initdb.d/09-permission-modul-baru.sql:ro,z
+      - ./scripts/10-unit-usaha-retail.sql:/docker-entrypoint-initdb.d/10-unit-usaha-retail.sql:ro,z
+      - ./scripts/11-rat.sql:/docker-entrypoint-initdb.d/11-rat.sql:ro,z
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${POSTGRES_USER}", "-d", "${POSTGRES_DB}"]
@@ -133,6 +144,10 @@ services:
       args:
         # Pakai /api agar otomatis mengikuti domain/IP/tunnel tempat web dibuka
         NEXT_PUBLIC_API_URL: "/api"
+        # Opsional: pisahkan origin auth bila API auth ada di host lain.
+        # Default /api menjaga perilaku sama dengan NEXT_PUBLIC_API_URL dan
+        # tidak pernah jatuh ke 127.0.0.1.
+        NEXT_PUBLIC_AUTH_API_URL: "${NEXT_PUBLIC_AUTH_API_URL:-/api}"
     container_name: koperasi-frontend
     restart: unless-stopped
     networks:

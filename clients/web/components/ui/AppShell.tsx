@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import {
-  IconBell,
   IconHelpCircle,
   IconLogOut,
   IconMenu,
   IconX,
   NavIcon,
 } from "./icons";
+import { NotificationBell } from "./NotificationBell";
 
 export interface AppShellNavItem {
   id: string;
@@ -44,6 +44,13 @@ export interface AppShellProps {
   roleSlot?: ReactNode;
   /** Slot tambahan di sidebar bawah (mis. pemilih koperasi di Area Pengurus). */
   sidebarExtraSlot?: ReactNode;
+  /**
+   * Konteks koperasi untuk panel notifikasi topbar.
+   *
+   * `undefined`/`null` berarti notifikasi lintas koperasi milik user; Area
+   * Pengurus mengirim koperasi aktif agar lonceng tidak mencampur tenant.
+   */
+  notifikasiKoperasiId?: number | null;
   /** Handler logout. */
   onLogout: () => void;
   isLoggingOut?: boolean;
@@ -137,6 +144,7 @@ export function AppShell({
   userInitial,
   roleSlot,
   sidebarExtraSlot,
+  notifikasiKoperasiId,
   onLogout,
   isLoggingOut = false,
   children,
@@ -313,14 +321,7 @@ export function AppShell({
 
           {/* Aksi Cepat Kanan */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              aria-label="Notifikasi"
-              title="Notifikasi"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200/80 bg-[#F8FAFC] text-slate-500 hover:bg-slate-100 hover:text-[#0B1120] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1120]"
-            >
-              <IconBell className="h-4 w-4" />
-            </button>
+            <NotificationBell idKoperasi={notifikasiKoperasiId} />
             <button
               type="button"
               aria-label="Pusat bantuan"

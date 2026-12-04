@@ -67,7 +67,10 @@ async function kirim<T extends { success: boolean }>(
       success: false,
       error: {
         code: respons.status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR",
-        message: "Gagal membaca respons server.",
+        message:
+          respons.status === 404
+            ? "Endpoint belum tersedia di server backend (HTTP 404)."
+            : `Respons server tidak valid (HTTP ${respons.status}).`,
       },
     } as unknown as T;
   }

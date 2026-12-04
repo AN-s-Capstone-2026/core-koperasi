@@ -19,6 +19,8 @@ export default function DashboardUmumDokumenPage() {
       activeId="dokumen"
       title="Dokumen & Berkas"
       subtitle="Kelola dokumen persyaratan pendaftaran keanggotaan koperasi"
+      izinkanGantiRole
+      activeRole="Umum"
     >
       <DokumenKelolaView user={session.user} />
     </DashboardShell>

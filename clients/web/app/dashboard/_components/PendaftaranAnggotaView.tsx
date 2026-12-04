@@ -18,6 +18,7 @@ import {
   batalkanPendaftaranSaya,
 } from "@/lib/pendaftaran";
 import { fetchDaftarDokumen, uploadDokumen } from "@/lib/dokumen";
+import { catatPendaftaranMenunggu } from "@/lib/banner-penerimaan.mjs";
 
 interface PendaftaranAnggotaViewProps {
   user: MeResponseData | null;
@@ -140,6 +141,7 @@ export default function PendaftaranAnggotaView({
     // 1. Ambil riwayat pendaftaran
     const resRiwayat = await fetchRiwayatPendaftaranSaya(token);
     if (resRiwayat.success && resRiwayat.data && resRiwayat.data.length > 0) {
+      catatPendaftaranMenunggu(localStorage, resRiwayat.data);
       // Ambil yang paling baru (pertama)
       const latest = resRiwayat.data[0];
       const resDetail = await fetchDetailPendaftaranSaya(

@@ -15,6 +15,7 @@ import type { MeResponseData } from "@/types/auth";
 import type { PendaftaranAnggotaItem } from "@/types/pendaftaran";
 import type { DokumenItem } from "@/types/dokumen";
 import { fetchRiwayatPendaftaranSaya } from "@/lib/pendaftaran";
+import { catatPendaftaranMenunggu } from "@/lib/banner-penerimaan.mjs";
 import { fetchDaftarDokumen } from "@/lib/dokumen";
 
 interface OverviewViewProps {
@@ -25,12 +26,13 @@ export default function OverviewView({ user }: OverviewViewProps) {
   const [pendaftaranAktif, setPendaftaranAktif] =
     useState<PendaftaranAnggotaItem | null>(null);
   const [dokumenList, setDokumenList] = useState<DokumenItem[]>([]);
-
   const token =
     typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      return;
+    }
 
     let active = true;
 
@@ -45,6 +47,7 @@ export default function OverviewView({ user }: OverviewViewProps) {
           resPendaftaran.data &&
           resPendaftaran.data.length > 0
         ) {
+          catatPendaftaranMenunggu(localStorage, resPendaftaran.data);
           setPendaftaranAktif(resPendaftaran.data[0]);
         }
         if (resDokumen.success && resDokumen.data) {
@@ -81,6 +84,35 @@ export default function OverviewView({ user }: OverviewViewProps) {
 
   return (
     <div className="space-y-6">
+      {(user?.is_pengurus || user?.is_anggota || pendaftaranAktif?.status === "Approved") && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-emerald-900">
+              {user?.is_pengurus
+                ? "Anda Terdaftar sebagai Pengurus & Anggota Koperasi"
+                 : "Anda Terdaftar sebagai Anggota Koperasi"}
+            </p>
+            <p className="text-xs text-emerald-800/90 leading-relaxed">
+              Anda sedang melihat tampilan Portal Pengguna Umum. Gunakan tombol
+              di samping atau menu Peran Aktif di sidebar untuk kembali ke
+              dashboard peran Anda.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(user?.is_anggota || pendaftaranAktif?.status === "Approved") && (
+              <ButtonLink href="/dashboard/anggota" variant="secondary" size="sm">
+                Dashboard Anggota →
+              </ButtonLink>
+            )}
+            {user?.is_pengurus && (
+              <ButtonLink href="/dashboard/pengurus" variant="primary" size="sm">
+                Dashboard Pengurus →
+              </ButtonLink>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* 1. Welcome Banner User Umum */}
       <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:p-7">
         <div className="space-y-2.5">

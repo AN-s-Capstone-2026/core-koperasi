@@ -16,12 +16,18 @@ import {
   ShortcutCard,
   StatCard,
 } from "@/components/ui";
+import { fetchRiwayatPendaftaranSaya } from "@/lib/pendaftaran";
+import {
+  perluBannerPenerimaan,
+  tutupBannerPenerimaan,
+} from "@/lib/banner-penerimaan.mjs";
 import {
   fetchDataDashboardAnggota,
   formatRupiah,
 } from "@/lib/tagihan-simpanan";
 import type { DataDashboardAnggota } from "@/lib/tagihan-simpanan";
 import type { MeResponseData } from "@/types/auth";
+import type { PendaftaranAnggotaItem } from "@/types/pendaftaran";
 
 interface OverviewAnggotaViewProps {
   user: MeResponseData | null;
@@ -40,6 +46,9 @@ export default function OverviewAnggotaView({
 }: OverviewAnggotaViewProps) {
   const [dataDashboard, setDataDashboard] =
     useState<DataDashboardAnggota | null>(null);
+  const [pendaftaranDisetujui, setPendaftaranDisetujui] =
+    useState<PendaftaranAnggotaItem | null>(null);
+  const [notifDitutup, setNotifDitutup] = useState(false);
   const [loadingDashboard, setLoadingDashboard] = useState(true);
   const [galatDashboard, setGalatDashboard] = useState<string | null>(null);
 
@@ -51,20 +60,38 @@ export default function OverviewAnggotaView({
       const idKoperasi = user?.id_koperasi;
       const idAnggota = user?.id_anggota;
 
-      const hasil =
-        token && idKoperasi != null && idAnggota != null
-          ? await fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
-          : null;
+      const [hasilDashboard, riwayatPendaftaran] =
+        await Promise.all([
+          token && idKoperasi != null && idAnggota != null
+            ? fetchDataDashboardAnggota(token, idKoperasi, idAnggota)
+            : Promise.resolve(null),
+          token ? fetchRiwayatPendaftaranSaya(token) : Promise.resolve(null),
+        ]);
 
       if (!batal) {
-        setDataDashboard(hasil?.success ? hasil.data : null);
+        setDataDashboard(hasilDashboard?.success ? hasilDashboard.data : null);
         setGalatDashboard(
-          hasil && !hasil.success
-            ? hasil.error.message
+          hasilDashboard && !hasilDashboard.success
+            ? hasilDashboard.error.message
             : token
               ? null
               : "Sesi berakhir. Silakan login ulang.",
         );
+        if (
+          riwayatPendaftaran?.success &&
+          Array.isArray(riwayatPendaftaran.data)
+        ) {
+          const approved = riwayatPendaftaran.data.find(
+            (item) => item.status === "Approved",
+          );
+          setPendaftaranDisetujui(approved ?? null);
+          setNotifDitutup(
+            !approved ||
+              !perluBannerPenerimaan(localStorage, approved.id_pendaftaran),
+          );
+        } else {
+          setNotifDitutup(true);
+        }
         setLoadingDashboard(false);
       }
     })();
@@ -74,11 +101,20 @@ export default function OverviewAnggotaView({
     };
   }, [user?.id_koperasi, user?.id_anggota, user?.anggota]);
 
+  const tutupNotifikasiPenerimaan = () => {
+    if (pendaftaranDisetujui) {
+      tutupBannerPenerimaan(localStorage, pendaftaranDisetujui.id_pendaftaran);
+    }
+    setNotifDitutup(true);
+  };
+
   const ringkasanTagihan = dataDashboard?.ringkasan;
   const simpananSukarela = dataDashboard?.simpanan_sukarela;
   const keanggotaan = user?.anggota;
   const statusKeanggotaan = keanggotaan?.status_keanggotaan ?? null;
   const anggotaAktif = statusKeanggotaan === "Aktif";
+  const tampilkanNotifDiterima =
+    !loadingDashboard && !notifDitutup && pendaftaranDisetujui !== null;
 
   let nilaiTagihan = "Tidak tersedia";
   let detailTagihan = "Data tagihan gagal dimuat";
@@ -107,6 +143,60 @@ export default function OverviewAnggotaView({
 
   return (
     <div className="space-y-6">
+      {tampilkanNotifDiterima && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+              <IconShieldCheck className="h-4 w-4" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-[13px] font-bold text-emerald-950">
+                Selamat! Pendaftaran Anggota Anda Telah Diterima
+              </p>
+              <p className="text-[12px] text-emerald-900/90 leading-relaxed">
+                Anda resmi terdaftar sebagai anggota koperasi
+                {keanggotaan?.no_anggota ? (
+                  <>
+                    {" "}
+                    dengan nomor anggota{" "}
+                    <span className="font-mono font-semibold">
+                      {keanggotaan.no_anggota}
+                    </span>
+                  </>
+                ) : null}
+                {pendaftaranDisetujui?.no_pendaftaran ? (
+                  <> (No. Pendaftaran {pendaftaranDisetujui.no_pendaftaran})</>
+                ) : null}
+                . Status keanggotaan:{" "}
+                <span className="font-semibold">
+                  {statusKeanggotaan ?? "Belum tersedia"}
+                </span>
+                {keanggotaan?.status_ratifikasi
+                  ? ` · Ratifikasi: ${keanggotaan.status_ratifikasi}`
+                  : ""}
+                .
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <ButtonLink
+              href="/dashboard/anggota/keanggotaan"
+              variant="primary"
+              size="sm"
+            >
+              Lihat KTA Digital
+            </ButtonLink>
+            <button
+              type="button"
+              onClick={tutupNotifikasiPenerimaan}
+              className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-[12px] font-medium text-emerald-900 hover:bg-emerald-100/70 transition-colors"
+            >
+              Tutup notifikasi
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 1. Welcome Banner Anggota */}
       <Card className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 sm:p-7">
         <div className="space-y-2.5">
@@ -220,7 +310,10 @@ export default function OverviewAnggotaView({
                 Pintasan menuju seluruh halaman pada dashboard anggota
               </p>
             </div>
-            <Badge variant="info" className="uppercase tracking-[0.08em] text-[10px]">
+            <Badge
+              variant="info"
+              className="uppercase tracking-[0.08em] text-[10px]"
+            >
               Area Anggota
             </Badge>
           </div>
@@ -283,7 +376,7 @@ export default function OverviewAnggotaView({
                 : "Menunggu identitas anggota"}
             </span>
             <Link
-              href="/dashboard"
+              href="/dashboard?umum=1"
               className="inline-flex items-center gap-1 font-semibold text-[#0B1120] hover:text-blue-600 transition-colors"
             >
               <span>Lihat Dashboard Umum</span>

@@ -3,6 +3,14 @@ git snapshot commit: fc376e2; recovery tag: wip-snapshot-2026-12-04
 frontend merge commit: 5211e4a; conflicted: OverviewView.tsx, OverviewAnggotaView.tsx
 selective UI integration commit: 5c77e52
 git merge --no-ff --no-commit origin/development: Already up to date.
+development local: git merge --no-ff --no-commit fold/frontend-2026-12-04: no conflicts
+development local merge commit: 9555405
+fresh isolated development worktree: go build/vet/test PASS
+fresh isolated development worktree: npm lint PASS, npm test PASS (128)
+fresh isolated development worktree: npx next typegen + npx tsc --noEmit PASS
+fresh isolated development worktree: npm run build PASS (67 routes)
+first tsc failed (missing generated LayoutProps); corrected with next typegen.
+first Next build failed (junction node_modules outside Turbopack root); corrected by pnpm install --offline --frozen-lockfile.
 services/api: go build ./... PASS
 services/api: go vet ./... PASS
 services/api: go test ./... PASS (all reported packages)

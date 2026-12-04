@@ -11,9 +11,17 @@
   Manajemen Pengguna dan tautan navigasi tersambung di `5c77e52`. Tidak
   mengambil backend lama. Belum ada uji alur login end-to-end dengan akun uji.
 - AC5 PASS: Go build/vet/test; web tsc/lint/test (128) serta build produksi.
-- AC6 PENDING: branch fold memuat `origin/development` terbaru, tetapi
-  `development` lokal belum menerima merge fold dan remote belum diubah.
-  Branch lama dan kedua stash tetap disimpan.
+- AC6 PARTIAL: `development` **lokal** sudah menerima merge fold di `9555405`
+  melalui worktree terpisah tanpa konflik, setelah seluruh gate lolos.
+  `origin/development` belum diubah; branch lama dan kedua stash tetap disimpan.
+  Push dan pembersihan branch menunggu persetujuan tersendiri.
 
 Artefak mentah ringkas: `raw/verification.txt`. Folder
 `.agent/tasks/review-remediation/` milik proses lain tidak disentuh.
+
+Pada worktree yang baru dibuat, `tsc` pertama gagal karena tipe global
+`LayoutProps` belum dihasilkan oleh Next; `npx next typegen` memperbaikinya.
+Build pertama pada worktree gagal karena junction `node_modules` menunjuk
+keluar root Turbopack; setelah junction dihapus dan dependensi dipasang
+secara offline di worktree, build produksi berhasil. Tidak ada perubahan
+kode aplikasi akibat dua kegagalan lingkungan itu.

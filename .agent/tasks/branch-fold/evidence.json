@@ -11,7 +11,7 @@
     "AC3": "PASS",
     "AC4": "PASS_WITH_LIMITATION",
     "AC5": "PASS",
-    "AC6": "PENDING"
+    "AC6": "PARTIAL_LOCAL_MERGE_ONLY"
   },
   "checks": {
     "go_build": "PASS",
@@ -20,10 +20,11 @@
     "web_tsc": "PASS",
     "web_lint": "PASS",
     "web_test": "PASS (128/128)",
-    "web_build": "PASS",
+    "web_build": "PASS (isolated development worktree after offline dependency install)",
     "browser_unauthenticated_redirect": "PASS",
     "browser_authenticated_flows": "NOT_RUN (no test credentials)"
   },
   "remote_development_changed": false,
+  "local_development_merge": "9555405",
   "stash_modified": false
 }

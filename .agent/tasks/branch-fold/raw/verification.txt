@@ -1,0 +1,14 @@
+2026-12-04 branch-fold, branch fold/frontend-2026-12-04
+git snapshot commit: fc376e2; recovery tag: wip-snapshot-2026-12-04
+frontend merge commit: 5211e4a; conflicted: OverviewView.tsx, OverviewAnggotaView.tsx
+selective UI integration commit: 5c77e52
+git merge --no-ff --no-commit origin/development: Already up to date.
+services/api: go build ./... PASS
+services/api: go vet ./... PASS
+services/api: go test ./... PASS (all reported packages)
+clients/web: npx tsc --noEmit PASS
+clients/web: npm run lint PASS
+clients/web: npm test PASS (128 tests, 0 fail)
+clients/web: npm run build PASS (67 routes including added /dashboard/pengurus/pengguna and /dashboard/anggota/tugas/simpanan)
+Chrome isolated context: visiting /dashboard/pengurus/simpanan without authentication redirects to /login; no console errors/warnings. Logged-in flows not verified without test credentials.
+Stashes remain untouched (2); origin/development not pushed.

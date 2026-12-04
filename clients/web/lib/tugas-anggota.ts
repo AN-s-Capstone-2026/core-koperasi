@@ -14,7 +14,9 @@ export interface TugasAnggotaModule {
     | "organisasi"
     | "hak-akses"
     | "audit-log"
-    | "koperasi";
+    | "koperasi"
+    | "simpanan"
+    | "pengguna";
   label: string;
   title: string;
   subtitle: string;
@@ -100,6 +102,24 @@ export const TUGAS_ANGGOTA_MODULES: readonly TugasAnggotaModule[] = [
       "Perbarui data identitas, legalitas, dan kontak resmi koperasi.",
     href: "/dashboard/anggota/tugas/koperasi",
     requiredPermissions: ["koperasi.update"],
+  },
+  {
+    id: "tugas-simpanan",
+    slug: "simpanan",
+    label: "Simpanan & Tagihan",
+    title: "Simpanan & Tagihan",
+    subtitle: "Kelola tagihan, transaksi, dan nominal sesuai wewenang Anda.",
+    href: "/dashboard/anggota/tugas/simpanan",
+    requiredPermissions: ["simpanan.view", "simpanan.record", "simpanan.config"],
+  },
+  {
+    id: "tugas-pengguna",
+    slug: "pengguna",
+    label: "Manajemen Pengguna",
+    title: "Manajemen Akun Pengguna",
+    subtitle: "Pantau dan kelola akun sesuai wewenang Anda.",
+    href: "/dashboard/anggota/tugas/pengguna",
+    requiredPermissions: ["user.view.all", "user.manage"],
   },
 ];
 

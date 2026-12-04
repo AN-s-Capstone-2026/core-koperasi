@@ -34,6 +34,7 @@ interface RingkasanTagihanProps {
   loading: boolean;
   /** Kedua nominal masih 0 → belum ada tagihan yang dibuat (bukan tagihan Rp 0). */
   nominalBelumDiatur: boolean;
+  pengaturanHref?: string | null;
 }
 
 const formatAngka = (nilai: number): string => nilai.toLocaleString("id-ID");
@@ -102,6 +103,7 @@ export default function RingkasanTagihan({
   ringkasan,
   loading,
   nominalBelumDiatur,
+  pengaturanHref = "/dashboard/pengurus/simpanan/pengaturan",
 }: RingkasanTagihanProps) {
   if (loading) return <KerangkaKartu />;
 
@@ -117,12 +119,14 @@ export default function RingkasanTagihan({
           berbeda dari tagihan bernilai Rp 0 — tidak ada tunggakan karena
           memang belum ada yang ditagihkan.
         </p>
-        <Link
-          href="/dashboard/pengurus/simpanan/pengaturan"
-          className="mt-4 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800"
-        >
-          Atur nominal simpanan
-        </Link>
+        {pengaturanHref && (
+          <Link
+            href={pengaturanHref}
+            className="mt-4 inline-flex items-center rounded-lg bg-slate-900 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-slate-800"
+          >
+            Atur nominal simpanan
+          </Link>
+        )}
       </section>
     );
   }

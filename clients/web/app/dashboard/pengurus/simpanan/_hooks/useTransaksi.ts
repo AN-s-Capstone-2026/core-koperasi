@@ -42,6 +42,8 @@ const PESAN_SESI_BERAKHIR = "Sesi berakhir. Silakan login ulang.";
 export interface OpsiTransaksi {
   /** Filter S10. `page`/`limit` dikelola pemanggil. */
   filter?: FilterTransaksi;
+  /** Jangan muat riwayat jika sesi tidak berizin simpanan.view. */
+  enabled?: boolean;
 }
 
 export interface UseTransaksi {
@@ -110,7 +112,7 @@ export function useTransaksi(
   const kunciFilter = JSON.stringify({ filter: opsi.filter ?? {} });
 
   useEffect(() => {
-    if (idKoperasi === null) return;
+    if (idKoperasi === null || opsi.enabled === false) return;
 
     const snapshot = JSON.parse(kunciFilter) as SnapshotOpsi;
     let batal = false;
@@ -146,7 +148,7 @@ export function useTransaksi(
     return () => {
       batal = true;
     };
-  }, [idKoperasi, kunciFilter, reloadKey]);
+  }, [idKoperasi, kunciFilter, reloadKey, opsi.enabled]);
 
   /** Muat ulang dari aksi pengguna. */
   const reload = useCallback(() => {

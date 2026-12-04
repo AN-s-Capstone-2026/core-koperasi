@@ -55,6 +55,12 @@ export const PENGURUS_NAV: PengurusNavItem[] = [
     badge: null,
   },
   {
+    id: "pengguna",
+    label: "Manajemen Pengguna",
+    href: "/dashboard/pengurus/pengguna",
+    badge: null,
+  },
+  {
     id: "hak-akses",
     label: "Hak Akses (RBAC)",
     href: "/dashboard/pengurus/hak-akses",

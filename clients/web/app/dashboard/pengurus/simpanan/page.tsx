@@ -7,6 +7,7 @@ import type { JenisTagihan, TagihanSimpanan } from "@/types/simpanan";
 import { usePengurusSession } from "../_hooks/usePengurusSession";
 import BukuArisanMatrix from "./_components/BukuArisanMatrix";
 import DetailTagihanDialog from "./_components/DetailTagihanDialog";
+import GenerateTagihanDialog from "./_components/GenerateTagihanDialog";
 import RingkasanTagihan from "./_components/RingkasanTagihan";
 import SimpananPageShell from "./_components/SimpananPageShell";
 import TagihanTable, {
@@ -64,6 +65,7 @@ const KUERI_MATRIKS_AWAL: KueriMatriks = {
 export default function TagihanSimpananPage() {
   const session = usePengurusSession();
   const idKoperasi = session.koperasiAktif?.id_koperasi ?? null;
+  const dapatGenerate = session.user?.permissions?.includes("simpanan.config") ?? false;
 
   const [kueri, setKueri] = useState<Kueri>(KUERI_AWAL);
   const [tampilan, setTampilan] = useState<Tampilan>("daftar");
@@ -77,6 +79,7 @@ export default function TagihanSimpananPage() {
   /** Nilai mentah kotak pencarian; `kueri.q` baru ikut setelah jeda. */
   const [qInput, setQInput] = useState("");
   const [dipilih, setDipilih] = useState<TagihanSimpanan | null>(null);
+  const [dialogGenerate, setDialogGenerate] = useState(false);
   /** Elemen yang membuka dialog; fokus dikembalikan ke sini saat ditutup. */
   const pemicuRef = useRef<HTMLElement | null>(null);
 
@@ -234,11 +237,21 @@ export default function TagihanSimpananPage() {
               ))}
             </div>
 
-            <p className="text-[11px] text-slate-500">
-              {tampilan === "daftar"
-                ? "Satu baris per tagihan, bisa difilter dan dicari."
-                : "Satu sel = satu anggota pada satu bulan."}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-[11px] text-slate-500">
+                {tampilan === "daftar"
+                  ? "Satu baris per tagihan, bisa difilter dan dicari."
+                  : "Satu sel = satu anggota pada satu bulan."}
+              </p>
+              {dapatGenerate && <button
+                type="button"
+                disabled={!idKoperasi || !ringkasan?.periode_berjalan || nominalBelumDiatur}
+                onClick={() => setDialogGenerate(true)}
+                className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                Generate Tagihan
+              </button>}
+            </div>
           </div>
 
           {tampilan === "daftar" ? (
@@ -290,6 +303,15 @@ export default function TagihanSimpananPage() {
           tagihan={dipilih}
           idKoperasi={idKoperasi}
           onTutup={tutupDetail}
+        />
+      )}
+      {dialogGenerate && dapatGenerate && idKoperasi && ringkasan?.periode_berjalan && (
+        <GenerateTagihanDialog
+          idKoperasi={idKoperasi}
+          bulanBerjalan={ringkasan.periode_berjalan}
+          nominalBelumDiatur={nominalBelumDiatur}
+          onTutup={() => setDialogGenerate(false)}
+          onSukses={reload}
         />
       )}
     </>

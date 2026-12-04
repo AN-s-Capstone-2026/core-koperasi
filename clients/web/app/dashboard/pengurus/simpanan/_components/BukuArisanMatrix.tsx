@@ -74,6 +74,10 @@ interface BukuArisanMatrixProps {
   onUbahTahun: (tahun: number) => void;
   onPindahHalaman: (halaman: number) => void;
   onMuatUlang: () => void;
+  pengaturanHref?: string | null;
+  anggotaHrefPrefix?: string | null;
+  transaksiBaseHref?: string;
+  canRecord?: boolean;
 }
 
 export default function BukuArisanMatrix({
@@ -89,6 +93,10 @@ export default function BukuArisanMatrix({
   onUbahTahun,
   onPindahHalaman,
   onMuatUlang,
+  pengaturanHref = "/dashboard/pengurus/simpanan/pengaturan",
+  anggotaHrefPrefix = "/dashboard/pengurus/anggota",
+  transaksiBaseHref = "/dashboard/pengurus/simpanan/transaksi",
+  canRecord = true,
 }: BukuArisanMatrixProps) {
   const totalHalaman = meta ? Math.max(1, Math.ceil(meta.total / meta.limit)) : 1;
   const totalAnggota = meta?.total ?? matriks?.baris.length ?? 0;
@@ -217,13 +225,18 @@ export default function BukuArisanMatrix({
             <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
               Nominal simpanan belum diatur, jadi belum ada tagihan yang
               dibuat. Semua sel akan tetap kosong sampai nominal pokok atau
-              wajib disimpan di{" "}
-              <Link
-                href="/dashboard/pengurus/simpanan/pengaturan"
-                className="font-medium underline underline-offset-2"
-              >
-                Pengaturan
-              </Link>
+              wajib disimpan
+              {pengaturanHref && (
+                <>
+                  {" "}di{" "}
+                  <Link
+                    href={pengaturanHref}
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Pengaturan
+                  </Link>
+                </>
+              )}
               .
             </p>
           )}
@@ -306,13 +319,19 @@ export default function BukuArisanMatrix({
                       scope="row"
                       className="sticky left-0 z-10 border-b border-slate-50 bg-white px-4 py-2 text-left group-hover:bg-slate-50"
                     >
-                      <Link
-                        href={`/dashboard/pengurus/anggota/${baris.id_anggota}`}
-                        className="block max-w-40 truncate text-xs font-medium text-slate-900 underline-offset-2 hover:underline"
-                        title={baris.nama}
-                      >
-                        {baris.nama}
-                      </Link>
+                      {anggotaHrefPrefix ? (
+                        <Link
+                          href={`${anggotaHrefPrefix}/${baris.id_anggota}`}
+                          className="block max-w-40 truncate text-xs font-medium text-slate-900 underline-offset-2 hover:underline"
+                          title={baris.nama}
+                        >
+                          {baris.nama}
+                        </Link>
+                      ) : (
+                        <span className="block max-w-40 truncate text-xs font-medium text-slate-900">
+                          {baris.nama}
+                        </span>
+                      )}
                       <span className="block font-mono text-[10px] text-slate-500">
                         {baris.no_anggota}
                       </span>
@@ -350,14 +369,20 @@ export default function BukuArisanMatrix({
                           key={sel.periode}
                           className="border-b border-slate-50 px-1.5 py-2 text-center"
                         >
-                          <Link
-                            href={`/dashboard/pengurus/simpanan/transaksi?id_anggota=${baris.id_anggota}&periode=${encodeURIComponent(sel.periode)}&jenis=${jenis}`}
-                            aria-label={`Catat bayar ${baris.nama}, ${keterangan}`}
-                            title={keterangan}
-                            className={`inline-flex h-8 w-full min-w-14 items-center justify-center rounded-md border px-1 text-[10px] font-medium tabular-nums transition focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${gaya.sel}`}
-                          >
-                            {sisa === 0 ? "Lunas" : formatNominalRingkas(sisa)}
-                          </Link>
+                          {canRecord ? (
+                            <Link
+                              href={`${transaksiBaseHref}?id_anggota=${baris.id_anggota}&periode=${encodeURIComponent(sel.periode)}&jenis=${jenis}`}
+                              aria-label={`Catat bayar ${baris.nama}, ${keterangan}`}
+                              title={keterangan}
+                              className={`inline-flex h-8 w-full min-w-14 items-center justify-center rounded-md border px-1 text-[10px] font-medium tabular-nums transition focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${gaya.sel}`}
+                            >
+                              {sisa === 0 ? "Lunas" : formatNominalRingkas(sisa)}
+                            </Link>
+                          ) : (
+                            <span title={keterangan} className={`inline-flex h-8 w-full min-w-14 items-center justify-center rounded-md border px-1 text-[10px] font-medium tabular-nums ${gaya.sel}`}>
+                              {sisa === 0 ? "Lunas" : formatNominalRingkas(sisa)}
+                            </span>
+                          )}
                         </td>
                       );
                     })}

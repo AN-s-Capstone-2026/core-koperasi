@@ -1,0 +1,28 @@
+2026-12-04 branch-fold, branch fold/frontend-2026-12-04
+git snapshot commit: fc376e2; recovery tag: wip-snapshot-2026-12-04
+frontend merge commit: 5211e4a; conflicted: OverviewView.tsx, OverviewAnggotaView.tsx
+selective UI integration commit: 5c77e52
+git merge --no-ff --no-commit origin/development: Already up to date.
+development local: git merge --no-ff --no-commit fold/frontend-2026-12-04: no conflicts
+development local merge commit: 9555405
+fresh isolated development worktree: go build/vet/test PASS
+fresh isolated development worktree: npm lint PASS, npm test PASS (128)
+fresh isolated development worktree: npx next typegen + npx tsc --noEmit PASS
+fresh isolated development worktree: npm run build PASS (67 routes)
+first tsc failed (missing generated LayoutProps); corrected with next typegen.
+first Next build failed (junction node_modules outside Turbopack root); corrected by pnpm install --offline --frozen-lockfile.
+git push origin development: d2d4ead..71a655d
+git ls-remote origin refs/heads/development: 71a655d31f4fff2f3689adba55ecbafe3b02ecb2
+git push origin archive/feat-simpanan-frontend-2026-12-04 archive/feat-login_documents-2026-12-04 wip-snapshot-2026-12-04: PASS
+git push --atomic origin --delete feat/frontend feat/simpanan-frontend feat/login_documents feat_login_documents feat/helper-audit-log feat/pengunduran-diri-backend: PASS
+git ls-remote --heads origin: only development and main remain
+git branch -d: 5 local branches removed, main and development retained
+services/api: go build ./... PASS
+services/api: go vet ./... PASS
+services/api: go test ./... PASS (all reported packages)
+clients/web: npx tsc --noEmit PASS
+clients/web: npm run lint PASS
+clients/web: npm test PASS (128 tests, 0 fail)
+clients/web: npm run build PASS (67 routes including added /dashboard/pengurus/pengguna and /dashboard/anggota/tugas/simpanan)
+Chrome isolated context: visiting /dashboard/pengurus/simpanan without authentication redirects to /login; no console errors/warnings. Logged-in flows not verified without test credentials.
+Stashes remain untouched (2); origin/development not pushed.

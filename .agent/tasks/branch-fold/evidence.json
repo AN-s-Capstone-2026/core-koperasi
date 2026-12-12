@@ -1,0 +1,37 @@
+{
+  "task": "branch-fold",
+  "branch": "fold/frontend-2026-12-04",
+  "snapshot": "fc376e2",
+  "recovery_tag": "wip-snapshot-2026-12-04",
+  "frontend_merge": "5211e4a",
+  "savings_integration": "5c77e52",
+  "criteria": {
+    "AC1": "PASS",
+    "AC2": "PASS",
+    "AC3": "PASS",
+    "AC4": "PASS",
+    "AC5": "PASS",
+    "AC6": "PASS"
+  },
+  "checks": {
+    "go_build": "PASS",
+    "go_vet": "PASS",
+    "go_test": "PASS",
+    "web_tsc": "PASS",
+    "web_lint": "PASS",
+    "web_test": "PASS (128/128)",
+    "web_build": "PASS (isolated development worktree after offline dependency install)",
+    "browser_unauthenticated_redirect": "PASS",
+    "browser_authenticated_flows": "NOT_RUN (no test credentials)"
+  },
+  "remote_development_changed": true,
+  "remote_development_head_after_push": "71a655d",
+  "local_development_merge": "9555405",
+  "archived_remote_branches": [
+    "archive/feat-simpanan-frontend-2026-12-04",
+    "archive/feat-login_documents-2026-12-04"
+  ],
+  "remote_feature_branches_deleted": 6,
+  "local_feature_branches_deleted": 5,
+  "stash_modified": false
+}

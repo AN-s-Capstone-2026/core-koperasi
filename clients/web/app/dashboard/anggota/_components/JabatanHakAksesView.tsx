@@ -102,6 +102,171 @@ const PERMISSION_METADATA: Record<
     modul: "Dokumen",
     desc: "Memvalidasi berkas identitas dan dokumen persyaratan",
   },
+  "anggota.update": {
+    label: "Perbarui Keanggotaan & Peran",
+    modul: "Keanggotaan",
+    desc: "Mengubah data keanggotaan, jabatan, dan peran anggota koperasi",
+  },
+  "simpanan.view": {
+    label: "Lihat Simpanan & Tagihan",
+    modul: "Simpanan",
+    desc: "Melihat konfigurasi nominal, tagihan, dan transaksi simpanan",
+  },
+  "simpanan.record": {
+    label: "Catat Transaksi Simpanan",
+    modul: "Simpanan",
+    desc: "Mencatat setoran simpanan pokok, wajib, dan sukarela anggota",
+  },
+  "simpanan.config": {
+    label: "Konfigurasi & Generator Tagihan",
+    modul: "Simpanan",
+    desc: "Mengubah nominal simpanan dan membuat tagihan bulanan anggota",
+  },
+  "shu.view": {
+    label: "Lihat Informasi Dasar SHU",
+    modul: "SHU",
+    desc: "Melihat ringkasan usaha, penghasilan unit, dan kontribusi anggota SHU",
+  },
+  "rat.view": {
+    label: "Lihat Rapat Anggota (RAT)",
+    modul: "RAT",
+    desc: "Melihat jadwal, agenda, dan dokumen Rapat Anggota Tahunan",
+  },
+  "rat.manage": {
+    label: "Kelola Jadwal & Status RAT",
+    modul: "RAT",
+    desc: "Membuat, mengubah, dan mengendalikan status pelaksanaan RAT",
+  },
+  "rat.document.manage": {
+    label: "Unggah Dokumen RAT (LPJ/RAB)",
+    modul: "RAT",
+    desc: "Mengunggah dan memperbarui dokumen LPJ serta Rencana Anggaran RAT",
+  },
+  "rat.lhp.upload": {
+    label: "Unggah LHP Pengawas",
+    modul: "RAT",
+    desc: "Mengunggah Laporan Hasil Pengawasan untuk Rapat Anggota Tahunan",
+  },
+  "rat.audit.view": {
+    label: "Lihat Audit Versi Dokumen RAT",
+    modul: "RAT",
+    desc: "Melihat seluruh riwayat versi dokumen RAT beserta status arsipnya",
+  },
+  "unit_usaha.view": {
+    label: "Lihat Unit Usaha",
+    modul: "Unit Usaha",
+    desc: "Melihat daftar unit usaha koperasi beserta ringkasan operasionalnya",
+  },
+  "unit_usaha.manage": {
+    label: "Kelola Unit Usaha",
+    modul: "Unit Usaha",
+    desc: "Membuat atau memperbarui unit usaha dan penugasan pengelola",
+  },
+  "unit_usaha.transaksi.view": {
+    label: "Lihat Transaksi Unit Usaha",
+    modul: "Unit Usaha",
+    desc: "Melihat buku transaksi operasional unit usaha",
+  },
+  "unit_usaha.transaksi.create": {
+    label: "Catat Transaksi Unit Usaha",
+    modul: "Unit Usaha",
+    desc: "Mencatat transaksi pemasukan atau pengeluaran unit usaha",
+  },
+  "unit_usaha.transaksi.reverse": {
+    label: "Reversal Transaksi Unit Usaha",
+    modul: "Unit Usaha",
+    desc: "Membalikkan catatan transaksi unit usaha secara terkendali",
+  },
+  "dana_koperasi.view": {
+    label: "Lihat Dana Koperasi",
+    modul: "Unit Usaha",
+    desc: "Melihat rekapitulasi total dana koperasi lintas unit usaha",
+  },
+  "unit_usaha.barang.view": {
+    label: "Lihat Master Barang & Stok",
+    modul: "Retail",
+    desc: "Melihat katalog barang dan posisi stok unit toko",
+  },
+  "unit_usaha.barang.manage": {
+    label: "Kelola Master Barang",
+    modul: "Retail",
+    desc: "Menambah atau memperbarui data barang dan harga jual unit toko",
+  },
+  "unit_usaha.pembelian.view": {
+    label: "Lihat Pembelian Stok",
+    modul: "Retail",
+    desc: "Melihat riwayat transaksi pembelian stok unit toko",
+  },
+  "unit_usaha.pembelian.create": {
+    label: "Catat Pembelian Stok",
+    modul: "Retail",
+    desc: "Mencatat pembelian stok barang dari pemasok",
+  },
+  "unit_usaha.pembelian.reverse": {
+    label: "Reversal Pembelian Stok",
+    modul: "Retail",
+    desc: "Membalikkan transaksi pembelian stok unit toko",
+  },
+  "unit_usaha.penjualan.view": {
+    label: "Lihat Penjualan Unit",
+    modul: "Retail",
+    desc: "Melihat riwayat penjualan barang di unit toko",
+  },
+  "unit_usaha.penjualan.create": {
+    label: "Catat Penjualan Unit",
+    modul: "Retail",
+    desc: "Mencatat transaksi penjualan barang di unit toko",
+  },
+  "unit_usaha.penjualan.reverse": {
+    label: "Reversal Penjualan Unit",
+    modul: "Retail",
+    desc: "Membalikkan transaksi penjualan unit toko",
+  },
+  "buku_kas.view": {
+    label: "Lihat Buku Kas",
+    modul: "Buku Kas",
+    desc: "Melihat catatan arus kas sesuai cakupan peran dan unit",
+  },
+  "buku_kas.export": {
+    label: "Ekspor Buku Kas",
+    modul: "Buku Kas",
+    desc: "Mengunduh laporan catatan Buku Kas koperasi",
+  },
+  "pemasok.manage": {
+    label: "Kelola Master Pemasok",
+    modul: "Retail",
+    desc: "Menambah dan memperbarui daftar pemasok barang unit usaha",
+  },
+  "access_template.view": {
+    label: "Lihat Template Akses Pengelola",
+    modul: "Keamanan",
+    desc: "Melihat daftar template hak akses pengelola unit usaha",
+  },
+  "access_template.create": {
+    label: "Buat Template Akses Pengelola",
+    modul: "Keamanan",
+    desc: "Membuat atau menduplikasi template hak akses pengelola",
+  },
+  "access_template.update": {
+    label: "Ubah Template Akses Pengelola",
+    modul: "Keamanan",
+    desc: "Mengubah rincian izin pada template hak akses kustom",
+  },
+  "access_template.delete": {
+    label: "Hapus Template Akses Pengelola",
+    modul: "Keamanan",
+    desc: "Menghapus template hak akses kustom yang tidak digunakan",
+  },
+  "unit.manager.assign": {
+    label: "Tetapkan Template Pengelola",
+    modul: "Keamanan",
+    desc: "Menetapkan template hak akses ke pengelola unit usaha",
+  },
+  "pengurus.dashboard.view": {
+    label: "Akses Dashboard Pengurus",
+    modul: "Organisasi",
+    desc: "Penanda akses ringkasan administrasi pengurus koperasi",
+  },
 };
 
 function formatTanggalIndo(iso?: string | null): string {

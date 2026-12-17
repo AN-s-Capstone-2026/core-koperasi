@@ -355,12 +355,12 @@ func (s *UserService) GetMeDetail(ctx context.Context, userID int) (*MeDetail, e
 				RTRW:         strPtrIfNotEmpty(ind.RTRW),
 				NoTelepon:    maskedTelepons,
 			}
+		}
 
-			// Jabatan aktif
-			if jabatan, err := s.jabatanRepo.ListActiveByIndividu(ctx, *u.IDIndividu); err == nil {
-				detail.Jabatan = jabatan
-				detail.IsPengurus, detail.IsPengawas = deriveUserRoles(affiliation, jabatan)
-			}
+		// Jabatan aktif tetap dimuat meski data opsional individu kosong/gagal dibaca.
+		if jabatan, err := s.jabatanRepo.ListActiveByIndividu(ctx, *u.IDIndividu); err == nil {
+			detail.Jabatan = jabatan
+			detail.IsPengurus, detail.IsPengawas = deriveUserRoles(affiliation, jabatan)
 		}
 	}
 

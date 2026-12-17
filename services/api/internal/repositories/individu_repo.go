@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
 	"github.com/jackc/pgx/v5"
@@ -28,9 +29,11 @@ const individuCols = `id_individu, nama_depan, nama_belakang, kota, kecamatan, d
 
 func scanIndividu(row pgx.Row) (*models.Individu, error) {
 	var i models.Individu
+	var kota, kecamatan, desa, rtrw, tempatLahir, jenisKelamin sql.NullString
+	var tanggalLahir sql.NullTime
 	err := row.Scan(
-		&i.ID, &i.NamaDepan, &i.NamaBelakang, &i.Kota, &i.Kecamatan, &i.Desa,
-		&i.RTRW, &i.NIK, &i.TempatLahir, &i.TanggalLahir, &i.JenisKelamin,
+		&i.ID, &i.NamaDepan, &i.NamaBelakang, &kota, &kecamatan, &desa,
+		&rtrw, &i.NIK, &tempatLahir, &tanggalLahir, &jenisKelamin,
 		&i.StatusHidup, &i.CreatedAt, &i.UpdatedAt,
 	)
 	if err != nil {
@@ -39,6 +42,15 @@ func scanIndividu(row pgx.Row) (*models.Individu, error) {
 		}
 		return nil, err
 	}
+	i.Kota = kota.String
+	i.Kecamatan = kecamatan.String
+	i.Desa = desa.String
+	i.RTRW = rtrw.String
+	i.TempatLahir = tempatLahir.String
+	if tanggalLahir.Valid {
+		i.TanggalLahir = tanggalLahir.Time
+	}
+	i.JenisKelamin = jenisKelamin.String
 	return &i, nil
 }
 

@@ -12,6 +12,7 @@ import {
   revokeHakUserIstimewa,
 } from "@/lib/hak-akses";
 import {
+  getCakupanPermissionInfo,
   kelompokkanPermissionByModul,
   LABEL_JENIS_ISTIMEWA,
   PERMISSION_LABEL_INDONESIA,
@@ -334,12 +335,15 @@ export function TabUserIstimewa({
                   <optgroup key={group.modul} label={group.label}>
                     {group.items.map((item) => {
                       const meta = PERMISSION_LABEL_INDONESIA[item.kode_permission];
+                      const cakupan = getCakupanPermissionInfo(
+                        item.kode_permission,
+                      );
                       return (
                         <option
                           key={item.kode_permission}
                           value={item.kode_permission}
                         >
-                          {item.kode_permission}
+                          [{cakupan.shortLabel}] {item.kode_permission}
                           {meta ? ` — ${meta.nama}` : ""}
                         </option>
                       );
@@ -349,6 +353,38 @@ export function TabUserIstimewa({
               </select>
             </div>
           </div>
+
+          {effectiveKodePermission ? (() => {
+            const info = getCakupanPermissionInfo(effectiveKodePermission);
+            const meta = PERMISSION_LABEL_INDONESIA[effectiveKodePermission];
+            const isAnggotaReady = info.cakupan === "anggota-tugas";
+            return (
+              <div
+                className={`rounded-lg border px-3.5 py-2.5 text-xs space-y-1 ${
+                  isAnggotaReady
+                    ? info.catatan
+                      ? "border-sky-200 bg-sky-50 text-sky-900"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-200 bg-amber-50 text-amber-950"
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${info.badgeClass}`}
+                  >
+                    {info.label}
+                  </span>
+                  <span className="font-semibold">
+                    {meta?.nama ?? effectiveKodePermission}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-relaxed">
+                  {info.catatan ??
+                    "Dapat langsung dimanfaatkan oleh anggota aktif penerima delegasi melalui menu Tugas & Wewenang di Dashboard Anggota."}
+                </p>
+              </div>
+            );
+          })() : null}
 
           <div className="space-y-1.5">
             <span className="block text-xs font-medium text-slate-700">
@@ -555,6 +591,18 @@ export function TabUserIstimewa({
                       <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-800">
                         {item.kode_permission}
                       </code>
+                      {(() => {
+                        const info = getCakupanPermissionInfo(
+                          item.kode_permission,
+                        );
+                        return (
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${info.badgeClass}`}
+                          >
+                            {info.shortLabel}
+                          </span>
+                        );
+                      })()}
                       <span className="text-slate-500">
                         Berlaku: {item.tanggal_mulai.slice(0, 10)} s.d.{" "}
                         {item.tanggal_selesai

@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"koperasi-api/internal/repositories"
 )
 
 // ErrScopeForbidden — pemanggil tidak berwenang pada koperasi/unit.
@@ -191,48 +193,15 @@ func (s *ScopeService) UserMayReadKoperasi(ctx context.Context, userID, koperasi
 	return false, nil
 }
 
-// HasCooperativePermission memeriksa bahwa user memegang jabatan aktif pada
-// koperasi DAN memiliki kode permission tersebut melalui hak akses jabatan
-// (koperasi-wide) atau hak akses pengelola (scope unit).
+// HasCooperativePermission memeriksa bahwa user memiliki kode permission pada
+// koperasi (via jabatan aktif, jenis anggota aktif, hak/template pengelola,
+// atau delegasi hak_user_istimewa yang terikat afiliasi aktif koperasi).
 func (s *ScopeService) HasCooperativePermission(
 	ctx context.Context, actor Actor, permission string,
 ) (bool, error) {
-	var allowed bool
-	err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM users u
-			JOIN anggota a ON a.id_individu = u.id_individu
-			JOIN jabatan_anggota ja ON ja.id_anggota = a.id_anggota
-			JOIN struktural st
-			  ON st.id_koperasi = a.id_koperasi
-			 AND st.id_jabatan = ja.id_jabatan
-			 AND st.status = 'Aktif'
-			JOIN hak_akses_jabatan haj
-			  ON haj.id_koperasi = a.id_koperasi
-			 AND haj.id_jabatan = ja.id_jabatan
-			 AND haj.kode_permission = $3
-			WHERE u.id_user = $1 AND a.id_koperasi = $2
-			  AND ja.status = 'Aktif'
-			  AND ja.periode_mulai <= $4::date
-			  AND (ja.periode_selesai IS NULL OR ja.periode_selesai >= $4::date)
-			UNION ALL
-			SELECT 1
-			FROM pengelola p
-			JOIN users u ON u.id_individu = p.id_individu
-			JOIN hak_akses_pengelola hap ON hap.id_karyawan = p.id_karyawan
-			WHERE u.id_user = $1 AND p.id_koperasi = $2 AND p.status = 'Aktif'
-			  AND hap.kode_permission = $3
-			UNION ALL
-			SELECT 1
-			FROM pengelola p
-			JOIN users u ON u.id_individu = p.id_individu
-			JOIN access_template_permission atp ON atp.id_template = p.id_template
-			WHERE u.id_user = $1 AND p.id_koperasi = $2 AND p.status = 'Aktif'
-			  AND atp.kode_permission = $3
-		)
-	`, actor.UserID, actor.KoperasiID, permission, jakartaTodayString()).Scan(&allowed)
-	return allowed, err
+	return repositories.HasCooperativePermission(
+		ctx, s.pool, actor.UserID, actor.KoperasiID, permission, jakartaTodayString(),
+	)
 }
 
 // RequirePermission memaksa pemanggil memiliki permission pada koperasi.

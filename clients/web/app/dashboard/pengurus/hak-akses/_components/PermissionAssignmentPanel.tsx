@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { InlineSpinner } from "@/app/dashboard/pengurus/_components/PengurusStates";
 import {
+  getCakupanPermissionInfo,
   kelompokkanPermissionByModul,
   PERMISSION_LABEL_INDONESIA,
+  type CakupanPermission,
 } from "@/lib/hak-akses-helpers";
 import type { PermissionCatalogItem } from "@/types/hak-akses";
 
@@ -22,6 +24,7 @@ interface PermissionAssignmentPanelProps {
 }
 
 type StatusFilter = "semua" | "aktif" | "belum";
+type CakupanFilter = "semua" | CakupanPermission;
 
 export function PermissionAssignmentPanel({
   targetTitle,
@@ -37,6 +40,7 @@ export function PermissionAssignmentPanel({
 }: PermissionAssignmentPanelProps) {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<StatusFilter>("semua");
+  const [filterCakupan, setFilterCakupan] = useState<CakupanFilter>("semua");
 
   const filteredCatalog = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -44,6 +48,11 @@ export function PermissionAssignmentPanel({
       const isActive = assignedCodes.has(item.kode_permission);
       if (filterStatus === "aktif" && !isActive) return false;
       if (filterStatus === "belum" && isActive) return false;
+
+      if (filterCakupan !== "semua") {
+        const info = getCakupanPermissionInfo(item.kode_permission);
+        if (info.cakupan !== filterCakupan) return false;
+      }
 
       if (!q) return true;
       const meta = PERMISSION_LABEL_INDONESIA[item.kode_permission];
@@ -54,7 +63,7 @@ export function PermissionAssignmentPanel({
         (meta?.nama.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [catalog, assignedCodes, filterStatus, search]);
+  }, [catalog, assignedCodes, filterStatus, filterCakupan, search]);
 
   const grouped = useMemo(
     () => kelompokkanPermissionByModul(filteredCatalog),
@@ -102,6 +111,18 @@ export function PermissionAssignmentPanel({
             placeholder="Cari kode permission, modul, atau deskripsi..."
             className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           />
+          <select
+            aria-label="Filter cakupan permission"
+            value={filterCakupan}
+            onChange={(e) => setFilterCakupan(e.target.value as CakupanFilter)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
+          >
+            <option value="semua">Semua Cakupan</option>
+            <option value="anggota-tugas">Tersedia di Tugas Anggota</option>
+            <option value="pengelola-unit">Khusus Pengelola Unit / Pengurus</option>
+            <option value="pengurus-only">Khusus Pengurus</option>
+            <option value="pengawas-only">Khusus Pengawas</option>
+          </select>
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs">
             {(
               [
@@ -164,6 +185,7 @@ export function PermissionAssignmentPanel({
                     const isAssigned = assignedCodes.has(item.kode_permission);
                     const isBusy = busyCode === item.kode_permission;
                     const meta = PERMISSION_LABEL_INDONESIA[item.kode_permission];
+                    const cakupanInfo = getCakupanPermissionInfo(item.kode_permission);
                     const tanggalDitetapkan = assignedDates?.get(
                       item.kode_permission,
                     );
@@ -184,10 +206,20 @@ export function PermissionAssignmentPanel({
                             <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
                               {item.aksi}
                             </span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cakupanInfo.badgeClass}`}
+                            >
+                              {cakupanInfo.shortLabel}
+                            </span>
                           </div>
                           <p className="text-xs text-slate-500">
                             {item.deskripsi || meta?.ringkasan || "—"}
                           </p>
+                          {cakupanInfo.catatan ? (
+                            <p className="text-[11px] text-amber-800/90">
+                              {cakupanInfo.catatan}
+                            </p>
+                          ) : null}
                           {isAssigned && tanggalDitetapkan ? (
                             <p className="text-[11px] text-emerald-700">
                               Ditetapkan: {tanggalDitetapkan.slice(0, 10)}

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"koperasi-api/internal/repositories"
 )
 
 // Harness integrasi cakupan kewenangan (ScopeService).
@@ -240,6 +242,11 @@ func cleanupScopeTenant(pool *pgxpool.Pool, tenant scopeTestTenant) {
 	// default saat koperasi di-insert, sehingga semuanya harus dibersihkan
 	// sebelum baris koperasi bisa dihapus.
 	queries := []string{
+		fmt.Sprintf(`DELETE FROM hak_user_istimewa WHERE id_user IN (%d, %d, %d, %d) OR id_penerima IN (%d, %d, %d, %d) OR id_pemberi IN (%d, %d, %d, %d)`,
+			userIDs[0], userIDs[1], userIDs[2], userIDs[3],
+			userIDs[0], userIDs[1], userIDs[2], userIDs[3],
+			userIDs[0], userIDs[1], userIDs[2], userIDs[3]),
+		fmt.Sprintf(`DELETE FROM jenis_anggota_permission WHERE id_jenis_anggota = %d`, tenant.JenisA),
 		fmt.Sprintf(`DELETE FROM hak_akses_pengelola WHERE id_karyawan = %d`, tenant.KaryawanA),
 		fmt.Sprintf(`DELETE FROM pengelola WHERE id_koperasi IN (%d, %d)`, koperasiIDs[0], koperasiIDs[1]),
 		fmt.Sprintf(`DELETE FROM hak_akses_jabatan WHERE id_koperasi IN (%d, %d)`, koperasiIDs[0], koperasiIDs[1]),
@@ -462,5 +469,114 @@ func TestScopePermissionSourcesUnion(t *testing.T) {
 
 	if err := scope.RequirePermission(ctx, pengelolaA, "shu.view"); err != nil {
 		t.Fatalf("permission dari access template harus diakui: %v", err)
+	}
+}
+
+// TestScopeDelegationAndRepoConsistency: delegasi hak_user_istimewa dan
+// jenis_anggota_permission diakui konsisten oleh ScopeService, SimpananRepository,
+// PengurusRepository, PengurusService, dan PermissionRepository tanpa bocor lintas tenant.
+func TestScopeDelegationAndRepoConsistency(t *testing.T) {
+	pool := scopeTestPool(t)
+	tenant, cleanup := seedScopeTenant(t, pool)
+	defer cleanup()
+
+	ctx := context.Background()
+	today := time.Now().In(time.FixedZone("Asia/Jakarta", 7*3600))
+	todayStr := today.Format("2006-01-02")
+
+	scope := NewScopeService(pool)
+	simpananRepo := repositories.NewSimpananRepository(pool)
+	pengurusRepo := repositories.NewPengurusRepository(pool)
+	permRepo := repositories.NewPermissionRepository(pool)
+	pengurusSvc := NewPengurusService(pool, pengurusRepo, NewPermissionService(permRepo, nil), NewAuditService(pool))
+
+	// Sebelum delegasi: anggota biasa A ditolak pada seluruh jalur.
+	if ok, err := scope.UserHasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "simpanan.config"); err != nil || ok {
+		t.Fatalf("sebelum delegasi ScopeService(simpanan.config) = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := simpananRepo.HasCooperativePermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "simpanan.config", today); err != nil || ok {
+		t.Fatalf("sebelum delegasi SimpananRepo(simpanan.config) = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := pengurusRepo.HasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "anggota.update", todayStr); err != nil || ok {
+		t.Fatalf("sebelum delegasi PengurusRepo(anggota.update) = (%v, %v), want (false, nil)", ok, err)
+	}
+
+	// Beri delegasi aktif `simpanan.config` dan `anggota.update` ke AnggotaBiasaA.
+	for _, kode := range []string{"simpanan.config", "anggota.update"} {
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO hak_user_istimewa
+				(id_user, kode_permission, tanggal_mulai, tanggal_selesai, jenis, alasan, id_penerima, id_pemberi, status)
+			VALUES ($1::int, $2, CURRENT_DATE - 1, CURRENT_DATE + 7, 'delegasi', 'Delegasi operasional sementara', $1::int, $3::int, 'Aktif')
+		`, tenant.AnggotaBiasaA, kode, tenant.PengurusA); err != nil {
+			t.Fatalf("seed hak_user_istimewa %s: %v", kode, err)
+		}
+	}
+
+	if ok, err := scope.UserHasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "simpanan.config"); err != nil || !ok {
+		t.Fatalf("delegasi aktif ScopeService(simpanan.config) = (%v, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := simpananRepo.HasCooperativePermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "simpanan.config", today); err != nil || !ok {
+		t.Fatalf("delegasi aktif SimpananRepo(simpanan.config) = (%v, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := pengurusRepo.HasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "anggota.update", todayStr); err != nil || !ok {
+		t.Fatalf("delegasi aktif PengurusRepo(anggota.update) = (%v, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := permRepo.UserHasPermission(ctx, tenant.AnggotaBiasaA, "simpanan.config"); err != nil || !ok {
+		t.Fatalf("delegasi aktif PermRepo(simpanan.config) = (%v, %v), want (true, nil)", ok, err)
+	}
+	if _, err := pengurusSvc.JenisAnggotaOptions(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA); err != nil {
+		t.Fatalf("delegasi aktif JenisAnggotaOptions harus diizinkan: %v", err)
+	}
+
+	// Isolasi lintas tenant: delegasi di KoperasiA TIDAK boleh berlaku di KoperasiB.
+	if ok, err := scope.UserHasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiB, "simpanan.config"); err != nil || ok {
+		t.Fatalf("lintas tenant ScopeService = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := simpananRepo.HasCooperativePermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiB, "simpanan.config", today); err != nil || ok {
+		t.Fatalf("lintas tenant SimpananRepo = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := pengurusRepo.HasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiB, "anggota.update", todayStr); err != nil || ok {
+		t.Fatalf("lintas tenant PengurusRepo = (%v, %v), want (false, nil)", ok, err)
+	}
+	if _, err := pengurusSvc.JenisAnggotaOptions(ctx, tenant.AnggotaBiasaA, tenant.KoperasiB); !errors.Is(err, ErrPengurusNoActiveRole) {
+		t.Fatalf("lintas tenant JenisAnggotaOptions = %v, want ErrPengurusNoActiveRole", err)
+	}
+
+	// Cabut salah satu & kadaluarsakan yang lain -> akses harus hilang.
+	if _, err := pool.Exec(ctx, `
+		UPDATE hak_user_istimewa SET status = 'Dicabut'
+		WHERE id_user = $1::int AND kode_permission = 'simpanan.config'
+	`, tenant.AnggotaBiasaA); err != nil {
+		t.Fatalf("cabut hak_user_istimewa: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		UPDATE hak_user_istimewa SET tanggal_selesai = CURRENT_DATE - 1
+		WHERE id_user = $1::int AND kode_permission = 'anggota.update'
+	`, tenant.AnggotaBiasaA); err != nil {
+		t.Fatalf("kadaluarsakan hak_user_istimewa: %v", err)
+	}
+
+	if ok, err := scope.UserHasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "simpanan.config"); err != nil || ok {
+		t.Fatalf("setelah dicabut ScopeService = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := simpananRepo.HasCooperativePermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "simpanan.config", today); err != nil || ok {
+		t.Fatalf("setelah dicabut SimpananRepo = (%v, %v), want (false, nil)", ok, err)
+	}
+	if ok, err := pengurusRepo.HasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "anggota.update", todayStr); err != nil || ok {
+		t.Fatalf("setelah kadaluarsa PengurusRepo = (%v, %v), want (false, nil)", ok, err)
+	}
+
+	// jenis_anggota_permission berlaku untuk anggota aktif di koperasi pemiliknya.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO jenis_anggota_permission (id_jenis_anggota, kode_permission, ditetapkan_oleh, tanggal_ditetapkan)
+		VALUES ($1::int, 'shu.view', $2::int, CURRENT_DATE)
+	`, tenant.JenisA, tenant.PengurusA); err != nil {
+		t.Fatalf("seed jenis_anggota_permission: %v", err)
+	}
+	if ok, err := scope.UserHasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiA, "shu.view"); err != nil || !ok {
+		t.Fatalf("jenis_anggota_permission di KoperasiA = (%v, %v), want (true, nil)", ok, err)
+	}
+	if ok, err := scope.UserHasKoperasiPermission(ctx, tenant.AnggotaBiasaA, tenant.KoperasiB, "shu.view"); err != nil || ok {
+		t.Fatalf("jenis_anggota_permission lintas tenant = (%v, %v), want (false, nil)", ok, err)
 	}
 }

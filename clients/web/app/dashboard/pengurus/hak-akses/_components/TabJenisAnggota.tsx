@@ -169,7 +169,11 @@ export function TabJenisAnggota({
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Permission bawaan pada jenis anggota berlaku bagi setiap anggota
-            aktif dengan kategori keanggotaan tersebut.
+            aktif dengan kategori keanggotaan tersebut. Hanya permission bertanda{" "}
+            <strong className="text-emerald-700">Tugas Anggota</strong> yang
+            membuka menu tambahan di Dashboard Anggota; izin bertanda{" "}
+            <strong className="text-amber-700">Pengelola Unit</strong> hanya
+            berlaku bagi akun yang didaftarkan sebagai Pengelola Unit Usaha.
           </p>
         </div>
 

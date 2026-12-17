@@ -32,39 +32,13 @@ func (r *PengurusRepository) WithTx(tx pgx.Tx) *PengurusRepository {
 // Otorisasi berbasis jabatan struktural
 // ----------------------------------------------------------------------------
 
-// HasKoperasiPermission menyatakan user memegang jabatan aktif pada koperasi
-// yang memiliki kode permission tertentu (scope koperasi-wide).
-//
-// Dipakai sebagai gerbang seluruh endpoint ber-scope koperasi di modul pengurus:
-// kewenangan diturunkan dari DB (jabatan -> hak_akses_jabatan), bukan dari path
-// atau body request.
+// HasKoperasiPermission menyatakan user memiliki kode permission pada koperasi
+// tertentu melalui jabatan aktif, jenis anggota aktif, hak/template pengelola,
+// atau delegasi hak_user_istimewa yang masih berlaku.
 func (r *PengurusRepository) HasKoperasiPermission(
 	ctx context.Context, userID, koperasiID int, permission, today string,
 ) (bool, error) {
-	var allowed bool
-	err := r.db.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM users u
-			JOIN anggota a ON a.id_individu = u.id_individu
-			JOIN jabatan_anggota ja ON ja.id_anggota = a.id_anggota
-			JOIN struktural st
-			  ON st.id_koperasi = a.id_koperasi
-			 AND st.id_jabatan = ja.id_jabatan
-			 AND st.status = 'Aktif'
-			JOIN hak_akses_jabatan haj
-			  ON haj.id_koperasi = a.id_koperasi
-			 AND haj.id_jabatan = ja.id_jabatan
-			 AND haj.kode_permission = $3
-			 AND haj.id_unit_kerja IS NULL
-			WHERE u.id_user = $1
-			  AND a.id_koperasi = $2
-			  AND ja.status = 'Aktif'
-			  AND ja.periode_mulai <= $4::date
-			  AND (ja.periode_selesai IS NULL OR ja.periode_selesai >= $4::date)
-		)
-	`, userID, koperasiID, permission, today).Scan(&allowed)
-	return allowed, err
+	return HasCooperativePermission(ctx, r.db, userID, koperasiID, permission, today)
 }
 
 // HasCooperativeRole menyatakan user punya jabatan aktif (apa pun) di koperasi.

@@ -1,4 +1,4 @@
-﻿package repositories
+package repositories
 
 import (
 	"context"
@@ -31,31 +31,7 @@ func (r *SimpananRepository) HasCooperativePermission(
 	permission string,
 	today time.Time,
 ) (bool, error) {
-	var allowed bool
-	err := r.db.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1
-			FROM users u
-			JOIN anggota a ON a.id_individu = u.id_individu
-			JOIN jabatan_anggota ja ON ja.id_anggota = a.id_anggota
-			JOIN struktural st
-			  ON st.id_koperasi = a.id_koperasi
-			 AND st.id_jabatan = ja.id_jabatan
-			 AND st.status = 'Aktif'
-			JOIN hak_akses_jabatan haj
-			  ON haj.id_koperasi = a.id_koperasi
-			 AND haj.id_jabatan = ja.id_jabatan
-			 AND haj.kode_permission = $3
-			 AND haj.id_unit_kerja IS NULL
-			WHERE u.id_user = $1
-			  AND a.id_koperasi = $2
-			  AND ja.status = 'Aktif'
-			  AND ja.periode_mulai <= $4::date
-			  AND (ja.periode_selesai IS NULL OR ja.periode_selesai >= $4::date)
-		)`,
-		userID, koperasiID, permission, today.Format("2006-01-02"),
-	).Scan(&allowed)
-	return allowed, err
+	return HasCooperativePermission(ctx, r.db, userID, koperasiID, permission, today.Format("2006-01-02"))
 }
 
 func (r *SimpananRepository) LockCooperative(ctx context.Context, koperasiID int) error {

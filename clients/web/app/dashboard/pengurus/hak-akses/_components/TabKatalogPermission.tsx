@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 import {
+  getCakupanPermissionInfo,
   kelompokkanPermissionByModul,
   PERMISSION_LABEL_INDONESIA,
+  type CakupanPermission,
 } from "@/lib/hak-akses-helpers";
 import type { PermissionCatalogItem } from "@/types/hak-akses";
 
@@ -14,6 +16,9 @@ interface TabKatalogPermissionProps {
 export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
   const [search, setSearch] = useState("");
   const [selectedModul, setSelectedModul] = useState<string>("semua");
+  const [selectedCakupan, setSelectedCakupan] = useState<
+    "semua" | CakupanPermission
+  >("semua");
 
   const modulOptions = useMemo(() => {
     const grouped = kelompokkanPermissionByModul(catalog);
@@ -29,6 +34,10 @@ export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
       ) {
         return false;
       }
+      if (selectedCakupan !== "semua") {
+        const info = getCakupanPermissionInfo(item.kode_permission);
+        if (info.cakupan !== selectedCakupan) return false;
+      }
       if (!q) return true;
       const meta = PERMISSION_LABEL_INDONESIA[item.kode_permission];
       return (
@@ -39,7 +48,7 @@ export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
         (meta?.nama.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [catalog, search, selectedModul]);
+  }, [catalog, search, selectedModul, selectedCakupan]);
 
   const grouped = useMemo(
     () => kelompokkanPermissionByModul(filtered),
@@ -84,6 +93,20 @@ export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filter cakupan permission katalog"
+            value={selectedCakupan}
+            onChange={(e) =>
+              setSelectedCakupan(e.target.value as "semua" | CakupanPermission)
+            }
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none md:min-w-[210px]"
+          >
+            <option value="semua">Semua Cakupan</option>
+            <option value="anggota-tugas">Tersedia di Tugas Anggota</option>
+            <option value="pengelola-unit">Khusus Pengelola Unit / Pengurus</option>
+            <option value="pengurus-only">Khusus Pengurus</option>
+            <option value="pengawas-only">Khusus Pengawas</option>
+          </select>
         </div>
       </div>
 
@@ -118,6 +141,7 @@ export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
                     <tr>
                       <th className="px-5 py-2.5">Kode Permission</th>
                       <th className="px-5 py-2.5">Nama</th>
+                      <th className="px-5 py-2.5">Cakupan</th>
                       <th className="px-5 py-2.5">Aksi</th>
                       <th className="px-5 py-2.5">Deskripsi</th>
                     </tr>
@@ -125,6 +149,9 @@ export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
                   <tbody className="divide-y divide-slate-100">
                     {group.items.map((item) => {
                       const meta = PERMISSION_LABEL_INDONESIA[item.kode_permission];
+                      const cakupanInfo = getCakupanPermissionInfo(
+                        item.kode_permission,
+                      );
                       return (
                         <tr
                           key={item.kode_permission}
@@ -137,12 +164,24 @@ export function TabKatalogPermission({ catalog }: TabKatalogPermissionProps) {
                             {meta?.nama ?? item.kode_permission}
                           </td>
                           <td className="px-5 py-3 whitespace-nowrap">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${cakupanInfo.badgeClass}`}
+                            >
+                              {cakupanInfo.shortLabel}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 whitespace-nowrap">
                             <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600">
                               {item.aksi}
                             </span>
                           </td>
-                          <td className="px-5 py-3 text-slate-600">
-                            {item.deskripsi || meta?.ringkasan || "—"}
+                          <td className="px-5 py-3 text-slate-600 space-y-1">
+                            <div>{item.deskripsi || meta?.ringkasan || "—"}</div>
+                            {cakupanInfo.catatan ? (
+                              <div className="text-[11px] text-amber-800/90">
+                                {cakupanInfo.catatan}
+                              </div>
+                            ) : null}
                           </td>
                         </tr>
                       );

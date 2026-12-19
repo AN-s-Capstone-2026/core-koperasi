@@ -16,7 +16,9 @@ export interface TugasAnggotaModule {
     | "audit-log"
     | "koperasi"
     | "simpanan"
-    | "pengguna";
+    | "pengguna"
+    | "shu"
+    | "rat";
   label: string;
   title: string;
   subtitle: string;
@@ -56,6 +58,7 @@ export const TUGAS_ANGGOTA_MODULES: readonly TugasAnggotaModule[] = [
     requiredPermissions: [
       "anggota.view.all",
       "anggota.manage",
+      "anggota.update",
       "anggota.keluarkan",
     ],
   },
@@ -120,6 +123,26 @@ export const TUGAS_ANGGOTA_MODULES: readonly TugasAnggotaModule[] = [
     subtitle: "Pantau dan kelola akun sesuai wewenang Anda.",
     href: "/dashboard/anggota/tugas/pengguna",
     requiredPermissions: ["user.view.all", "user.manage"],
+  },
+  {
+    id: "tugas-shu",
+    slug: "shu",
+    label: "Informasi SHU",
+    title: "Informasi Dasar SHU",
+    subtitle:
+      "Pantau ringkasan usaha dan kontribusi anggota sebagai bahan rekonsiliasi SHU.",
+    href: "/dashboard/anggota/tugas/shu",
+    requiredPermissions: ["shu.view"],
+  },
+  {
+    id: "tugas-rat",
+    slug: "rat",
+    label: "Kelola Rapat Anggota",
+    title: "Pengelolaan Rapat Anggota Tahunan (RAT)",
+    subtitle:
+      "Kelola jadwal, status rapat, dan dokumen RAT sesuai wewenang yang diberikan.",
+    href: "/dashboard/anggota/tugas/rat",
+    requiredPermissions: ["rat.manage", "rat.document.manage", "rat.audit.view"],
   },
 ];
 

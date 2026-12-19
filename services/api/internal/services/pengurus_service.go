@@ -460,12 +460,18 @@ func (s *PengurusService) BerkasForDownload(
 // ----------------------------------------------------------------------------
 
 // requireStructureRole memastikan pemanggil memegang jabatan aktif pada
-// koperasi, cukup untuk endpoint baca (dropdown).
+// koperasi atau memiliki izin delegasi `anggota.update`, cukup untuk endpoint baca (dropdown).
 func (s *PengurusService) requireStructureRole(ctx context.Context, userID, koperasiID int) error {
-	allowed, err := s.repo.HasCooperativeRole(ctx, userID, koperasiID,
-		time.Now().In(time.FixedZone("Asia/Jakarta", 7*3600)).Format("2006-01-02"))
+	today := time.Now().In(time.FixedZone("Asia/Jakarta", 7*3600)).Format("2006-01-02")
+	allowed, err := s.repo.HasCooperativeRole(ctx, userID, koperasiID, today)
 	if err != nil {
 		return err
+	}
+	if !allowed {
+		allowed, err = s.repo.HasKoperasiPermission(ctx, userID, koperasiID, "anggota.update", today)
+		if err != nil {
+			return err
+		}
 	}
 	if !allowed {
 		return ErrPengurusNoActiveRole

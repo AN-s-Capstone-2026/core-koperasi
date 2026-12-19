@@ -79,3 +79,26 @@ test("delegasi simpanan dan manajemen pengguna membuka modul yang tepat tanpa bo
     "/dashboard/anggota/tugas/pengguna",
   );
 });
+
+test("delegasi anggota.update, shu.view, dan rat membuka modul tugas yang tepat", () => {
+  assert.deepEqual(
+    getUnlockedTugasModules(["anggota.update"]).map((m) => m.slug),
+    ["anggota"],
+  );
+  assert.deepEqual(
+    getUnlockedTugasModules(["shu.view"]).map((m) => m.slug),
+    ["shu"],
+  );
+  assert.deepEqual(
+    getUnlockedTugasModules(["rat.document.manage"]).map((m) => m.slug),
+    ["rat"],
+  );
+  assert.equal(
+    getTugasActionForPermission("shu.view")?.href,
+    "/dashboard/anggota/tugas/shu",
+  );
+  assert.equal(
+    getTugasActionForPermission("rat.manage")?.href,
+    "/dashboard/anggota/tugas/rat",
+  );
+});

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  getCakupanPermissionInfo,
   kelompokkanPermissionByModul,
   namaModulIndonesia,
   terjemahkanErrorHakAkses,
@@ -112,4 +113,24 @@ test("validasiFormUserIstimewa memvalidasi tanggal, jenis system, dan panjang al
     }),
     null,
   );
+});
+
+test("getCakupanPermissionInfo membedakan izin Tugas Anggota, Pengelola Unit, Pengurus, dan Pengawas", () => {
+  const shu = getCakupanPermissionInfo("shu.view");
+  assert.equal(shu.cakupan, "anggota-tugas");
+  assert.equal(shu.shortLabel, "Tugas Anggota");
+
+  const anggotaView = getCakupanPermissionInfo("anggota.view.all");
+  assert.equal(anggotaView.cakupan, "anggota-tugas");
+  assert.match(anggotaView.catatan ?? "", /anggota\.update/);
+
+  const barang = getCakupanPermissionInfo("unit_usaha.barang.manage");
+  assert.equal(barang.cakupan, "pengelola-unit");
+  assert.match(barang.catatan ?? "", /Dashboard Pengelola/);
+
+  const unitManage = getCakupanPermissionInfo("unit_usaha.manage");
+  assert.equal(unitManage.cakupan, "pengurus-only");
+
+  const lhp = getCakupanPermissionInfo("rat.lhp.upload");
+  assert.equal(lhp.cakupan, "pengawas-only");
 });

@@ -60,6 +60,11 @@ backups/
 !scripts/04-pendaftaran-aktif-index.sql
 !scripts/05-anggota-unit-kerja.sql
 !scripts/06-pengunduran-diri.sql
+!scripts/07-pengurus-keanggotaan.sql
+!scripts/08-simpanan-tagihan.sql
+!scripts/09-permission-modul-baru.sql
+!scripts/10-unit-usaha-retail.sql
+!scripts/11-rat.sql
 # ============================================
 # SSL / Certificates
 # ============================================

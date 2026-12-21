@@ -59,14 +59,13 @@ export default function RatDocuments({
   }, [tampilkanSemuaVersi, idKoperasi, rat.id_rat]);
 
   // Daftar acuan: riwayat lengkap bila tersedia, jika tidak pakai payload list.
-  const dokumenAcuan = versiLengkap ?? rat.dokumen;
   const perJenis = useMemo(
     () =>
-      kelompokkanVersiDokumen(dokumenAcuan) as Map<
+      kelompokkanVersiDokumen(versiLengkap ?? rat.dokumen ?? []) as Map<
         JenisDokumenRat,
         DokumenRat[]
       >,
-    [dokumenAcuan],
+    [versiLengkap, rat.dokumen],
   );
 
   // Status dialog diatur oleh aksi pengguna, bukan oleh effect, supaya tidak

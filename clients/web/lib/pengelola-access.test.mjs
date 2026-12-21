@@ -7,6 +7,7 @@ import {
   buildPengelolaNavigation,
   diffPermissions,
   hasPermission,
+  normalisasiKatalogPermissionPengelola,
   validateTemplateInput,
 } from "./pengelola-access-helpers.ts";
 
@@ -68,4 +69,72 @@ test("validateTemplateInput rejects invalid templates", () => {
     validateTemplateInput({ name: "Kasir khusus", permissions: ["unit_usaha.view", "unit_usaha.view"] }).permissions,
     "Hak akses tidak boleh duplikat.",
   );
+});
+
+test("normalisasiKatalogPermissionPengelola flattens grouped backend modules", () => {
+  const groupedPayload = [
+    {
+      modul: "unit_usaha",
+      label: "Unit Usaha",
+      permissions: [
+        {
+          code: "unit_usaha.view",
+          modul: "unit_usaha",
+          aksi: "view",
+          resource: "unit_usaha",
+          action: "view",
+          label: "Lihat Unit Usaha",
+          group: "Unit",
+          description: "Melihat ringkasan unit",
+        },
+        {
+          code: "unit_usaha.manage",
+          modul: "unit_usaha",
+          aksi: "manage",
+          label: "Kelola Unit Usaha",
+        },
+      ],
+    },
+    {
+      modul: "buku_kas",
+      label: "Buku Kas",
+      permissions: [
+        {
+          code: "buku_kas.view",
+          modul: "buku_kas",
+          aksi: "view",
+          label: "Lihat Buku Kas",
+          group: "Buku Kas",
+        },
+        {
+          code: "buku_kas.view",
+          modul: "buku_kas",
+          aksi: "view",
+          label: "Duplikat harus diabaikan",
+        },
+      ],
+    },
+  ];
+
+  const normalized = normalisasiKatalogPermissionPengelola(groupedPayload);
+  assert.deepEqual(
+    normalized.map((item) => ({ code: item.code, group: item.group, label: item.label })),
+    [
+      { code: "unit_usaha.view", group: "Unit", label: "Lihat Unit Usaha" },
+      { code: "unit_usaha.manage", group: "Unit Usaha", label: "Kelola Unit Usaha" },
+      { code: "buku_kas.view", group: "Buku Kas", label: "Lihat Buku Kas" },
+    ],
+  );
+});
+
+test("normalisasiKatalogPermissionPengelola preserves already-flat arrays and ignores invalid entries", () => {
+  const flatPayload = [
+    { code: "pemasok.manage", label: "Kelola Pemasok", group: "Pemasok", resource: "pemasok", action: "manage", description: "" },
+    { label: "Tanpa kode" },
+    { code: "unknown.code", label: "Tidak dikenal" },
+  ];
+
+  const normalized = normalisasiKatalogPermissionPengelola(flatPayload);
+  assert.deepEqual(normalized.map((item) => item.code), ["pemasok.manage"]);
+  assert.deepEqual(normalisasiKatalogPermissionPengelola(null), []);
 });

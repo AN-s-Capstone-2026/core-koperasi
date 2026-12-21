@@ -29,6 +29,93 @@ export function isPermissionCode(value: string): value is PermissionCode {
   return KNOWN.has(value);
 }
 
+export interface NormalizedPermissionDefinition {
+  code: PermissionCode;
+  resource: string;
+  action: string;
+  label: string;
+  description: string;
+  group: string;
+}
+
+interface RawPermissionItem {
+  code?: unknown;
+  modul?: unknown;
+  aksi?: unknown;
+  resource?: unknown;
+  action?: unknown;
+  label?: unknown;
+  group?: unknown;
+  description?: unknown;
+}
+
+interface RawPermissionModule {
+  modul?: unknown;
+  label?: unknown;
+  permissions?: unknown;
+}
+
+function asNonEmptyString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * Menormalkan payload `GET /permissions/pengelola` ke daftar datar `PermissionDefinition[]`.
+ * Backend mengembalikan katalog terkelompok per modul (`AccessPermissionModule[]`),
+ * sementara komponen form template mengharapkan daftar datar ber-`code` unik.
+ */
+export function normalisasiKatalogPermissionPengelola(
+  raw: unknown,
+): NormalizedPermissionDefinition[] {
+  if (!Array.isArray(raw)) return [];
+
+  const seen = new Set<string>();
+  const result: NormalizedPermissionDefinition[] = [];
+
+  const pushItem = (
+    item: RawPermissionItem,
+    fallbackModule = "",
+    fallbackGroup = "",
+  ) => {
+    const code = asNonEmptyString(item.code);
+    if (!code || !isPermissionCode(code) || seen.has(code)) return;
+    seen.add(code);
+
+    const resource =
+      asNonEmptyString(item.resource) ||
+      asNonEmptyString(item.modul) ||
+      fallbackModule;
+    const action = asNonEmptyString(item.action) || asNonEmptyString(item.aksi);
+    const label = asNonEmptyString(item.label) || code;
+    const description = asNonEmptyString(item.description);
+    const group =
+      asNonEmptyString(item.group) ||
+      fallbackGroup ||
+      fallbackModule ||
+      "Lainnya";
+
+    result.push({ code, resource, action, label, description, group });
+  };
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const mod = entry as RawPermissionModule;
+    if (Array.isArray(mod.permissions)) {
+      const modName = asNonEmptyString(mod.modul);
+      const modLabel = asNonEmptyString(mod.label) || modName;
+      for (const perm of mod.permissions) {
+        if (perm && typeof perm === "object") {
+          pushItem(perm as RawPermissionItem, modName, modLabel);
+        }
+      }
+      continue;
+    }
+    pushItem(entry as RawPermissionItem);
+  }
+
+  return result;
+}
+
 export function hasPermission(permissions: readonly string[], required: string): boolean {
   return isPermissionCode(required) && permissions.includes(required);
 }

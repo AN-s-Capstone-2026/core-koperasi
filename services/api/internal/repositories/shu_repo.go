@@ -188,7 +188,7 @@ func shuOrderClause(urut, arah string) string {
 		column = "trx_terakhir"
 	}
 	// id_anggota sebagai tie-breaker agar urutan deterministik antar halaman.
-	return fmt.Sprintf("ORDER BY %s %s NULLS LAST, a.id_anggota ASC", column, direction)
+	return fmt.Sprintf("ORDER BY %s %s NULLS LAST, b.id_anggota ASC", column, direction)
 }
 
 const shuKontribusiBase = `

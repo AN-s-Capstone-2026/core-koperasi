@@ -94,6 +94,114 @@ export function formatRingkasJson(value: unknown): string {
   }
 }
 
+export interface DetailFieldItem {
+  key: string;
+  label: string;
+  value: string;
+}
+
+const DETAIL_KEY_LABELS: Record<string, string> = {
+  dasar: "Dasar Keputusan",
+  status: "Status",
+  catatan: "Catatan",
+  alasan: "Alasan",
+  keterangan: "Keterangan",
+  id_jabatan: "ID Jabatan",
+  nama_jabatan: "Jabatan",
+  no_sk: "Nomor SK",
+  nomor_sk: "Nomor SK",
+  tanggal_sk: "Tanggal SK",
+  periode_mulai: "Periode Mulai",
+  periode_selesai: "Periode Selesai",
+  status_keanggotaan: "Status Keanggotaan",
+  no_anggota: "No. Anggota",
+  tanggal_keluar: "Tanggal Keluar",
+  tanggal_bergabung: "Tanggal Bergabung",
+  id_peran: "ID Peran",
+  nama_peran: "Peran",
+  id_unit_kerja: "ID Unit Kerja",
+  nama_unit: "Unit Usaha",
+  id_jenis_anggota: "ID Jenis Anggota",
+  nama_jenis: "Jenis Anggota",
+};
+
+const DETAIL_VALUE_LABELS: Record<string, string> = {
+  sementara: "Sementara",
+  definitif: "Definitif",
+  final: "Final",
+  disetujui: "Disetujui",
+  ditolak: "Ditolak",
+  bootstrap: "Bootstrap (Pengurus Pertama)",
+  rat: "Rapat Anggota Tahunan (RAT)",
+};
+
+function labelDariKey(key: string): string {
+  const lower = key.trim().toLowerCase();
+  if (DETAIL_KEY_LABELS[lower]) return DETAIL_KEY_LABELS[lower];
+  return lower
+    .split("_")
+    .filter(Boolean)
+    .map((part) => (part === "id" ? "ID" : part === "sk" ? "SK" : part.charAt(0).toUpperCase() + part.slice(1)))
+    .join(" ");
+}
+
+function formatNilaiDetail(key: string, value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "boolean") return value ? "Ya" : "Tidak";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return "—";
+    const lowerKey = key.trim().toLowerCase();
+    if (lowerKey === "status" || lowerKey === "dasar") {
+      return DETAIL_VALUE_LABELS[trimmed.toLowerCase()] ?? trimmed;
+    }
+    return trimmed;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "—";
+    return value
+      .map((item) =>
+        item && typeof item === "object" ? JSON.stringify(item) : String(item),
+      )
+      .join(", ");
+  }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * Mengubah objek atau string JSON (`data_lama` / `data_baru`) menjadi daftar
+ * pasangan label–nilai berbahasa Indonesia agar dapat ditampilkan sebagai UI
+ * terstruktur, bukan blok JSON mentah.
+ */
+export function ekstrakPasanganDetail(value: unknown): DetailFieldItem[] {
+  if (value === null || value === undefined) return [];
+  let parsed: unknown = value;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed || trimmed === "null") return [];
+    try {
+      parsed = JSON.parse(trimmed) as unknown;
+    } catch {
+      return [{ key: "nilai", label: "Keterangan", value: trimmed }];
+    }
+  }
+  if (parsed === null || parsed === undefined) return [];
+  if (typeof parsed !== "object" || Array.isArray(parsed)) {
+    return [{ key: "nilai", label: "Detail", value: formatNilaiDetail("nilai", parsed) }];
+  }
+  const entries = Object.entries(parsed as Record<string, unknown>);
+  return entries.map(([key, val]) => ({
+    key,
+    label: labelDariKey(key),
+    value: formatNilaiDetail(key, val),
+  }));
+}
+
 export function filterRiwayatAnggota(
   items: readonly AnggotaHistoryItem[],
   tipe: "semua" | "audit" | "keputusan",

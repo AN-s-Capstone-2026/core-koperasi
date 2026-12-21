@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "./auth";
+import { normalisasiBarisStok } from "./retail-helpers";
 import { buatQueryBarang } from "./retail-helpers";
 import type {
   AktorRetailListApiResponse,
@@ -290,13 +291,18 @@ export async function fetchStok(
   idUnit: number,
   filter: { q?: string; status?: string; page?: number; limit?: number } = {},
 ): Promise<BarangListApiResponse> {
-  return safeJson<BarangListApiResponse>(
+  const result = await safeJson<BarangListApiResponse>(
     await request(
       `${API_BASE_URL}/koperasi/${idKoperasi}/unit-usaha/${idUnit}/stok${queryString(filter)}`,
       token,
       { method: "GET" },
     ),
   );
+  if (!result.success) return result;
+  return {
+    ...result,
+    data: normalisasiBarisStok(result.data, idUnit),
+  };
 }
 
 export async function fetchMutasiStok(

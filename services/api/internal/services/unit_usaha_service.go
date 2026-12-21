@@ -32,6 +32,7 @@ var (
 	ErrUnitUsahaKategoriMismatch  = errors.New("kategori jenis mismatch")
 	ErrUnitUsahaAlasanRequired    = errors.New("alasan pembalikan required")
 	ErrUnitUsahaForbidden         = errors.New("forbidden for this unit usaha")
+	ErrUnitUsahaSaldoTidakCukup   = errors.New("saldo unit usaha tidak cukup")
 )
 
 // UnitUsahaTransaksiResult — hasil satu request tulis ber-idempotency.
@@ -852,6 +853,14 @@ func (s *UnitUsahaService) CreateTransaksi(
 	return s.completeIdempotency(ctx, koperasiID, key, 201, detail)
 }
 
+// validasiSaldoPengeluaran memastikan saldo/modal unit mencukupi pengeluaran baru.
+func validasiSaldoPengeluaran(saldo, nominal int64) error {
+	if saldo < nominal {
+		return ErrUnitUsahaSaldoTidakCukup
+	}
+	return nil
+}
+
 // persistTransaksiTx menulis satu transaksi unit beserta satu baris buku kas.
 // Semua penulisan terjadi di transaksi DB pemanggil.
 func (s *UnitUsahaService) persistTransaksiTx(
@@ -868,6 +877,16 @@ func (s *UnitUsahaService) persistTransaksiTx(
 	// secara auditabel (kontrak 07 #14 tidak membatasi status unit).
 	if requireActive && status != "Aktif" {
 		return nil, ErrUnitUsahaInactive
+	}
+	// Pengeluaran baru tidak boleh melebihi saldo/modal unit berjalan.
+	if requireActive && in.Jenis == "Pengeluaran" {
+		saldo, err := repo.SaldoUnit(ctx, actor.KoperasiID, unitID)
+		if err != nil {
+			return nil, err
+		}
+		if err := validasiSaldoPengeluaran(saldo, in.Nominal); err != nil {
+			return nil, err
+		}
 	}
 
 	prefix := unitUsahaReferensiPrefix(in.TanggalTransaksi)

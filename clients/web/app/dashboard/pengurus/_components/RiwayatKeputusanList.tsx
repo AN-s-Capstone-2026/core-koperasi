@@ -6,9 +6,9 @@ import {
   InlineSpinner,
 } from "@/app/dashboard/pengurus/_components/PengurusStates";
 import {
+  ekstrakPasanganDetail,
   filterRiwayatAnggota,
   formatLabelAksi,
-  formatRingkasJson,
 } from "@/lib/audit-keputusan-helpers";
 import type { AnggotaHistoryItem } from "@/types/audit-keputusan";
 
@@ -33,6 +33,59 @@ function formatWaktuLengkap(iso: string): string {
   } catch {
     return iso;
   }
+}
+
+export function DetailDataTerstruktur({
+  judul,
+  data,
+  hideValue,
+}: {
+  judul: string;
+  data: unknown;
+  hideValue?: string | null;
+}) {
+  const fields = ekstrakPasanganDetail(data).filter((field) => {
+    if (
+      hideValue &&
+      field.key === "catatan" &&
+      field.value.trim() === hideValue.trim()
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  if (fields.length === 0) return null;
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+        {judul}
+      </p>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+        {fields.map((field) => {
+          const isLong = field.value.length > 48 || field.key === "catatan" || field.key === "alasan" || field.key === "keterangan";
+          const isStatus = field.key.toLowerCase() === "status";
+          return (
+            <div key={field.key} className={isLong ? "sm:col-span-2" : ""}>
+              <dt className="text-[11px] font-medium text-slate-500">
+                {field.label}
+              </dt>
+              <dd className="mt-0.5 text-slate-800 break-words">
+                {isStatus ? (
+                  <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {field.value}
+                  </span>
+                ) : (
+                  <span className="font-medium">{field.value}</span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
+  );
 }
 
 export function RiwayatKeputusanList({
@@ -104,8 +157,8 @@ export function RiwayatKeputusanList({
         <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white overflow-hidden">
           {filtered.map((item, idx) => {
             const isKeputusan = item.tipe.toLowerCase() === "keputusan";
-            const lamaText = formatRingkasJson(item.data_lama);
-            const baruText = formatRingkasJson(item.data_baru);
+            const hasLama = ekstrakPasanganDetail(item.data_lama).length > 0;
+            const hasBaru = ekstrakPasanganDetail(item.data_baru).length > 0;
 
             return (
               <article
@@ -140,27 +193,20 @@ export function RiwayatKeputusanList({
                   <p className="text-xs text-slate-700">{item.keterangan}</p>
                 ) : null}
 
-                {lamaText !== "—" || baruText !== "—" ? (
+                {hasLama || hasBaru ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-                    {lamaText !== "—" ? (
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                          Data Sebelumnya
-                        </p>
-                        <pre className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words">
-                          {lamaText}
-                        </pre>
-                      </div>
+                    {hasLama ? (
+                      <DetailDataTerstruktur
+                        judul="Data Sebelumnya"
+                        data={item.data_lama}
+                      />
                     ) : null}
-                    {baruText !== "—" ? (
-                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                          Data Baru / Detail Keputusan
-                        </p>
-                        <pre className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words">
-                          {baruText}
-                        </pre>
-                      </div>
+                    {hasBaru ? (
+                      <DetailDataTerstruktur
+                        judul={isKeputusan ? "Detail Keputusan" : "Data Baru"}
+                        data={item.data_baru}
+                        hideValue={isKeputusan ? item.keterangan : null}
+                      />
                     ) : null}
                   </div>
                 ) : null}

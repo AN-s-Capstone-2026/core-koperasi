@@ -9,11 +9,11 @@ import {
   fetchAuditLogDetail,
   fetchAuditLogList,
 } from "@/lib/audit-keputusan";
+import { DetailDataTerstruktur } from "@/app/dashboard/pengurus/_components/RiwayatKeputusanList";
 import {
   ENTITAS_AUDIT_LABELS,
   formatLabelAksi,
   formatLabelEntitas,
-  formatRingkasJson,
 } from "@/lib/audit-keputusan-helpers";
 import type {
   AuditLogDetailItem,
@@ -445,22 +445,14 @@ export function TabAuditLogSistem({ accessToken }: TabAuditLogSistemProps) {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Data Sebelumnya (`data_lama`)
-                </p>
-                <pre className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words">
-                  {formatRingkasJson(selectedDetail.data_lama)}
-                </pre>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Data Baru (`data_baru`)
-                </p>
-                <pre className="text-[11px] font-mono text-slate-700 whitespace-pre-wrap break-words">
-                  {formatRingkasJson(selectedDetail.data_baru)}
-                </pre>
-              </div>
+              <DetailDataTerstruktur
+                judul="Data Sebelumnya"
+                data={selectedDetail.data_lama}
+              />
+              <DetailDataTerstruktur
+                judul="Data Baru"
+                data={selectedDetail.data_baru}
+              />
             </div>
           </div>
         </div>

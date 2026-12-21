@@ -1,4 +1,4 @@
-import type { KontribusiAnggotaShu, PenghasilanUnitShu, RingkasanShu } from "../types/shu";
+import type { KontribusiAnggotaShu, PenghasilanUnitShu, PeriodeShu, RingkasanShu } from "../types/shu";
 import type { PerbandinganUnit } from "./shu-perbandingan";
 
 function aman(value: string | number | null): string {
@@ -35,10 +35,19 @@ function blokPerbandingan(perbandingan: PerbandinganUnit[]): string[] {
   return keluaran;
 }
 
-export function buatCsvShu({ ringkasan, unit, anggota, perbandingan }: { ringkasan: RingkasanShu; unit: PenghasilanUnitShu[]; anggota: KontribusiAnggotaShu[]; perbandingan?: PerbandinganUnit[] }): string {
+function ambilPeriode(ringkasan: RingkasanShu, fallback?: PeriodeShu): PeriodeShu {
+  const flat = ringkasan as RingkasanShu & Partial<PeriodeShu>;
+  return {
+    tanggal_mulai: ringkasan.periode?.tanggal_mulai ?? flat.tanggal_mulai ?? fallback?.tanggal_mulai ?? "",
+    tanggal_selesai: ringkasan.periode?.tanggal_selesai ?? flat.tanggal_selesai ?? fallback?.tanggal_selesai ?? "",
+  };
+}
+
+export function buatCsvShu({ ringkasan, periode, unit, anggota, perbandingan }: { ringkasan: RingkasanShu; periode?: PeriodeShu; unit: PenghasilanUnitShu[]; anggota: KontribusiAnggotaShu[]; perbandingan?: PerbandinganUnit[] }): string {
+  const rentang = ambilPeriode(ringkasan, periode);
   return [
     baris("INFORMASI DASAR SHU"),
-    baris("Periode", ringkasan.periode.tanggal_mulai, ringkasan.periode.tanggal_selesai),
+    baris("Periode", rentang.tanggal_mulai, rentang.tanggal_selesai),
     baris("Zona waktu", ringkasan.zona_waktu),
     baris("Dihitung pada", ringkasan.dihitung_pada),
     baris("Versi perhitungan", ringkasan.versi_perhitungan),

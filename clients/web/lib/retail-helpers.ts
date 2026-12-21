@@ -171,3 +171,92 @@ export function aksesRetail(input: {
       input.mode === "pengurus" && has("buku_kas.export"),
   };
 }
+
+export interface NormalizedStokBarang {
+  id_barang: number;
+  id_unit_usaha: number;
+  kode_barang: string;
+  nama_barang: string;
+  kategori: string | null;
+  merek: string | null;
+  jenis: string | null;
+  varian: string | null;
+  ukuran: string | null;
+  satuan: string;
+  harga_jual_aktif: number | null;
+  stok_saat_ini: number;
+  status: "Aktif" | "Nonaktif";
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawStokBarangRef {
+  id_barang?: unknown;
+  kode_barang?: unknown;
+  nama_barang?: unknown;
+}
+
+interface RawStokRow {
+  id_barang?: unknown;
+  id_unit_usaha?: unknown;
+  kode_barang?: unknown;
+  nama_barang?: unknown;
+  kategori?: unknown;
+  merek?: unknown;
+  jenis?: unknown;
+  varian?: unknown;
+  ukuran?: unknown;
+  satuan?: unknown;
+  harga_jual_aktif?: unknown;
+  stok_saat_ini?: unknown;
+  status?: unknown;
+  created_at?: unknown;
+  updated_at?: unknown;
+  barang?: RawStokBarangRef | null;
+}
+
+/**
+ * Menormalkan payload `GET /koperasi/:id/unit-usaha/:idUnit/stok`.
+ * Backend mengembalikan `RetailStokRow` dengan objek bersarang `barang`,
+ * sementara `StokTable` mengharapkan daftar datar `Barang`.
+ */
+export function normalisasiBarisStok(
+  raw: unknown,
+  fallbackUnitId = 0,
+): NormalizedStokBarang[] {
+  if (!Array.isArray(raw)) return [];
+
+  const result: NormalizedStokBarang[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const row = entry as RawStokRow;
+    const ref = row.barang && typeof row.barang === "object" ? row.barang : null;
+
+    const idBarang = Number(ref?.id_barang ?? row.id_barang);
+    if (!Number.isInteger(idBarang) || idBarang <= 0) continue;
+
+    const hargaRaw = row.harga_jual_aktif;
+    const hargaJualAktif =
+      hargaRaw === null || hargaRaw === undefined ? null : Number(hargaRaw);
+    const stokSaatIni = Number(row.stok_saat_ini ?? 0);
+
+    result.push({
+      id_barang: idBarang,
+      id_unit_usaha: Number(row.id_unit_usaha ?? fallbackUnitId) || fallbackUnitId,
+      kode_barang: String(ref?.kode_barang ?? row.kode_barang ?? "").trim(),
+      nama_barang: String(ref?.nama_barang ?? row.nama_barang ?? "").trim(),
+      kategori: typeof row.kategori === "string" ? row.kategori : null,
+      merek: typeof row.merek === "string" ? row.merek : null,
+      jenis: typeof row.jenis === "string" ? row.jenis : null,
+      varian: typeof row.varian === "string" ? row.varian : null,
+      ukuran: typeof row.ukuran === "string" ? row.ukuran : null,
+      satuan: String(row.satuan ?? "").trim(),
+      harga_jual_aktif: Number.isFinite(hargaJualAktif) ? hargaJualAktif : null,
+      stok_saat_ini: Number.isFinite(stokSaatIni) ? stokSaatIni : 0,
+      status: row.status === "Nonaktif" ? "Nonaktif" : "Aktif",
+      created_at: typeof row.created_at === "string" ? row.created_at : "",
+      updated_at: typeof row.updated_at === "string" ? row.updated_at : "",
+    });
+  }
+  return result;
+}

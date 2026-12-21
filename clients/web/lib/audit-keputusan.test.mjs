@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  ekstrakPasanganDetail,
   filterRiwayatAnggota,
   formatLabelAksi,
   formatLabelEntitas,
@@ -53,4 +54,30 @@ test("filterRiwayatAnggota menyaring tipe keputusan dan audit secara tepat", () 
     filterRiwayatAnggota(sample, "audit").map((i) => i.aksi),
     ["UPDATE"],
   );
+});
+
+test("ekstrakPasanganDetail memetakan JSON keputusan & audit menjadi pasangan label-nilai rapi", () => {
+  assert.deepEqual(ekstrakPasanganDetail(null), []);
+  assert.deepEqual(ekstrakPasanganDetail("null"), []);
+  assert.deepEqual(
+    ekstrakPasanganDetail({
+      dasar: "bootstrap",
+      status: "sementara",
+      catatan: "Pengurus pertama - menunggu ratifikasi",
+      nama_jabatan: "Ketua",
+    }),
+    [
+      { key: "dasar", label: "Dasar Keputusan", value: "Bootstrap (Pengurus Pertama)" },
+      { key: "status", label: "Status", value: "Sementara" },
+      { key: "catatan", label: "Catatan", value: "Pengurus pertama - menunggu ratifikasi" },
+      { key: "nama_jabatan", label: "Jabatan", value: "Ketua" },
+    ],
+  );
+  assert.deepEqual(ekstrakPasanganDetail('{"id_unit_kerja":2,"aktif":true}'), [
+    { key: "id_unit_kerja", label: "ID Unit Kerja", value: "2" },
+    { key: "aktif", label: "Aktif", value: "Ya" },
+  ]);
+  assert.deepEqual(ekstrakPasanganDetail("Teks biasa"), [
+    { key: "nilai", label: "Keterangan", value: "Teks biasa" },
+  ]);
 });

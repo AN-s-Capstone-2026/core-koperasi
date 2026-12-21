@@ -3,6 +3,7 @@
 import { FormEvent, useRef, useState } from "react";
 import PemilihAnggota, { type AnggotaPilihan } from "@/app/dashboard/pengurus/simpanan/_components/PemilihAnggota";
 import { hitungPratinjauPenjualan, pelangganPenjualan } from "@/lib/retail-helpers";
+import { bangunHtmlNotaPenjualan, cetakNotaHtml, namaFileNota, unduhNotaHtml } from "@/lib/nota-transaksi";
 import type { Barang, BuatPenjualanInput, JenisPelanggan, Penjualan } from "@/types/retail";
 import PenjualanConfirmation from "./PenjualanConfirmation";
 
@@ -54,7 +55,7 @@ export default function PenjualanForm({ idKoperasi, products, acting, onCreate }
   };
 
   return <>
-    {success && <div role="status" aria-live="polite" className="border-l-4 border-emerald-700 bg-emerald-50 p-4 text-sm"><p className="font-semibold">Penjualan {success.no_referensi} berhasil dicatat.</p><p>Total {rupiah.format(success.total_penjualan)} · {success.pelanggan.jenis === "Anggota" ? `${success.pelanggan.nama} (${success.pelanggan.no_anggota})` : "Pelanggan umum"}</p></div>}
+    {success && <div role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-emerald-700 bg-emerald-50 p-4 text-sm"><div><p className="font-semibold">Penjualan {success.no_referensi} berhasil dicatat.</p><p>Total {rupiah.format(success.total_penjualan)} · {success.pelanggan.jenis === "Anggota" ? `${success.pelanggan.nama} (${success.pelanggan.no_anggota})` : "Pelanggan umum"}</p></div><div className="flex gap-2"><button type="button" onClick={() => unduhNotaHtml(bangunHtmlNotaPenjualan(success), namaFileNota("nota-penjualan", success.no_referensi))} className="border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">Simpan Nota</button><button type="button" onClick={() => cetakNotaHtml(bangunHtmlNotaPenjualan(success))} className="bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Cetak Nota</button></div></div>}
     {error && <p role="alert" className="border-l-4 border-red-700 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     <form onSubmit={prepare} className="space-y-5">
       <section className="grid gap-4 border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">

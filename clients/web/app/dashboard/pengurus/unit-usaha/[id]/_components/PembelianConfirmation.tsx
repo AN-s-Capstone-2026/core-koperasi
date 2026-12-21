@@ -21,7 +21,8 @@ export default function PembelianConfirmation({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    dialog.current?.showModal();
+    const el = dialog.current;
+    if (el && !el.open) el.showModal();
   }, []);
 
   return (

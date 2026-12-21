@@ -88,7 +88,7 @@ func (r *RatRepository) ListRAT(
 					WHERE dx.id_rat = r.id_rat
 					ORDER BY dx.jenis, dx.versi DESC
 				) d
-			), '[]'::jsonb)
+			), '[]'::json)
 		FROM rat r
 		LEFT JOIN users buat_user ON buat_user.id_user = r.dibuat_oleh
 		LEFT JOIN individu buat ON buat.id_individu = buat_user.id_individu

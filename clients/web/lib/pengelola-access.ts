@@ -1,7 +1,9 @@
 import { API_BASE_URL } from "./auth";
+import { normalisasiKatalogPermissionPengelola } from "./pengelola-access-helpers";
 import type {
   AccessTemplateApiResponse, AccessTemplateListApiResponse, CreateAccessTemplateInput,
-  ManagerContextApiResponse, PermissionCatalogApiResponse, UpdateAccessTemplateInput,
+  ManagerContextApiResponse, PermissionCatalogApiResponse, PermissionDefinition,
+  UpdateAccessTemplateInput,
 } from "@/types/pengelola-access";
 
 async function call<T>(path: string, token: string, init?: RequestInit): Promise<T> {
@@ -21,8 +23,14 @@ const json = (body: unknown, idempotencyKey?: string): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-export const fetchPermissionCatalog = (token: string) =>
-  call<PermissionCatalogApiResponse>("/permissions/pengelola", token);
+export async function fetchPermissionCatalog(token: string): Promise<PermissionCatalogApiResponse> {
+  const result = await call<PermissionCatalogApiResponse>("/permissions/pengelola", token);
+  if (!result.success) return result;
+  return {
+    ...result,
+    data: normalisasiKatalogPermissionPengelola(result.data) as PermissionDefinition[],
+  };
+}
 export const fetchAccessTemplates = (token: string, idKoperasi: number) =>
   call<AccessTemplateListApiResponse>(`/koperasi/${idKoperasi}/access-templates`, token);
 export const fetchAccessTemplate = (token: string, idKoperasi: number, idTemplate: string) =>

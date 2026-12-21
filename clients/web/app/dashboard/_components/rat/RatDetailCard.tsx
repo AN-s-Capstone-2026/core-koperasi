@@ -75,7 +75,7 @@ export default function RatDetailCard({ rat }: { rat: Rat }) {
         <div>
           <h3 className="text-sm font-bold text-slate-900">Agenda rapat</h3>
           <ol className="mt-3 space-y-2">
-            {rat.agenda.map((item, index) => (
+            {(rat.agenda ?? []).map((item, index) => (
               <li
                 key={`${index}-${item}`}
                 className="flex items-start gap-3 rounded-[12px] border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-700"

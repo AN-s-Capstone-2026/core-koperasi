@@ -75,7 +75,7 @@ export default function TemplateManager({
             description: template.description ?? "",
             permissions: [...template.permissions],
           }
-        : empty,
+        : { ...empty, permissions: [] },
     );
     setFormError(null);
     dialog.current?.showModal();
@@ -108,13 +108,15 @@ export default function TemplateManager({
     close();
   };
 
-  const toggle = (code: PermissionCode) =>
+  const toggle = (code: PermissionCode) => {
+    if (!code) return;
     setForm((value) => ({
       ...value,
       permissions: value.permissions.includes(code)
         ? value.permissions.filter((item) => item !== code)
         : [...value.permissions, code],
     }));
+  };
 
   const remove = async (template: AccessTemplate) => {
     if (!window.confirm(`Hapus template “${template.name}”?`)) return;

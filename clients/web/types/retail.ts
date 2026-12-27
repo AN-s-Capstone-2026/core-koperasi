@@ -159,8 +159,9 @@ export interface Pembelian {
   nomor_faktur: string | null;
   total_pembelian: number;
   status: StatusTransaksiRetail;
-  items: PembelianItem[];
-  baris_buku_kas: BarisBukuKasRingkas;
+  jumlah_item?: number;
+  items?: PembelianItem[];
+  baris_buku_kas?: BarisBukuKasRingkas;
   dicatat_oleh: AktorRetail;
   pembalikan?: ReferensiPembalikan | null;
   created_at: string;

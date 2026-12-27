@@ -865,6 +865,7 @@ func TestUnitUsahaAC24DanaRingkasanReconciliation(t *testing.T) {
 		nom   int64
 	}{
 		{tenant.UnitA, "Pemasukan", 900_000},
+		{unitDua.IDUnitUsaha, "Pemasukan", 200_000},
 		{unitDua.IDUnitUsaha, "Pengeluaran", 150_000},
 	} {
 		key := fmt.Sprintf("uu-acc24-unit-%d", i)
@@ -907,9 +908,9 @@ func TestUnitUsahaAC24DanaRingkasanReconciliation(t *testing.T) {
 		t.Fatalf("total simpanan = %d, want 1000000", dana.TotalSimpananAnggota.Total)
 	}
 
-	// Dana operasional unit dihitung per unit dari buku kas: 900000 - 150000.
-	if dana.DanaOperasionalUnit.Total != 750_000 {
-		t.Fatalf("total dana unit = %d, want 750000", dana.DanaOperasionalUnit.Total)
+	// Dana operasional unit dihitung per unit dari buku kas: 900000 + (200000 - 150000).
+	if dana.DanaOperasionalUnit.Total != 950_000 {
+		t.Fatalf("total dana unit = %d, want 950000", dana.DanaOperasionalUnit.Total)
 	}
 	var jumlahPerUnit int64
 	saldoUnitA := int64(-1)
@@ -932,8 +933,8 @@ func TestUnitUsahaAC24DanaRingkasanReconciliation(t *testing.T) {
 	if dana.TotalDanaKoperasi != harapan {
 		t.Fatalf("rekonsiliasi gagal: total=%d want=%d", dana.TotalDanaKoperasi, harapan)
 	}
-	if dana.TotalDanaKoperasi != 1_750_000 {
-		t.Fatalf("total dana koperasi = %d, want 1750000", dana.TotalDanaKoperasi)
+	if dana.TotalDanaKoperasi != 1_950_000 {
+		t.Fatalf("total dana koperasi = %d, want 1950000", dana.TotalDanaKoperasi)
 	}
 
 	// Tidak ada penghitungan ganda: perpindahan internal tidak pernah tercatat

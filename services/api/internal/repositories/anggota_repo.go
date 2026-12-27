@@ -370,15 +370,15 @@ func (r *AnggotaRepository) History(ctx context.Context, id int) ([]models.Anggo
 		UNION ALL
 		SELECT 'keputusan'::text, jenis, created_at, NULL::jsonb,
 		       jsonb_build_object('status', status, 'dasar', dasar, 'catatan', catatan), catatan
-		FROM keputusan WHERE entitas='anggota' AND id_entitas=$1
+		FROM keputusan WHERE entitas='anggota' AND id_entitas=$2
 		UNION ALL
 		SELECT 'audit'::text, aksi, timestamp, data_lama, data_baru, keterangan
 		FROM audit_log WHERE entitas='jabatan_anggota' AND id_entitas=$1
 		UNION ALL
 		SELECT 'keputusan'::text, jenis, created_at, NULL::jsonb,
 		       jsonb_build_object('status', status, 'dasar', dasar, 'catatan', catatan), catatan
-		FROM keputusan WHERE entitas='jabatan_anggota' AND id_entitas=$1
-		ORDER BY 3 DESC`, fmt.Sprint(id))
+		FROM keputusan WHERE entitas='jabatan_anggota' AND id_entitas=$2
+		ORDER BY 3 DESC`, fmt.Sprint(id), id)
 	if err != nil {
 		return nil, err
 	}

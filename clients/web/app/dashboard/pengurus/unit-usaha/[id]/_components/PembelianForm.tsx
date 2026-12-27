@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useRef, useState } from "react";
 
 import { hitungPratinjauPembelian } from "@/lib/retail";
+import { bangunHtmlNotaPembelian, cetakNotaHtml, namaFileNota, unduhNotaHtml } from "@/lib/nota-transaksi";
 import type { Barang, BuatPembelianInput, Pemasok, Pembelian } from "@/types/retail";
 import PembelianConfirmation from "./PembelianConfirmation";
 import PembelianItemRow, { type PembelianItemDraft } from "./PembelianItemRow";
@@ -78,7 +79,7 @@ export default function PembelianForm({
 
   return (
     <>
-      {success && <div role="status" className="border-l-4 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><p className="font-semibold">Pembelian {success.no_referensi} berhasil dicatat.</p><p>Total server: {rupiah.format(success.total_pembelian)} · saldo setelah transaksi: {rupiah.format(success.baris_buku_kas.saldo_setelah)}</p></div>}
+      {success && <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-l-4 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><div><p className="font-semibold">Pembelian {success.no_referensi} berhasil dicatat.</p><p>Total server: {rupiah.format(success.total_pembelian)}{success.baris_buku_kas ? ` · saldo setelah transaksi: ${rupiah.format(success.baris_buku_kas.saldo_setelah)}` : ""}</p></div><div className="flex gap-2"><button type="button" onClick={() => unduhNotaHtml(bangunHtmlNotaPembelian(success), namaFileNota("nota-pembelian", success.no_referensi))} className="border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">Simpan Nota</button><button type="button" onClick={() => cetakNotaHtml(bangunHtmlNotaPembelian(success))} className="bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white">Cetak Nota</button></div></div>}
       {error && <div role="alert" className="border-l-4 border-red-700 bg-red-50 px-4 py-3 text-sm text-red-900">{error}</div>}
       <form onSubmit={prepare} className="space-y-5">
         <section className="grid gap-4 border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">

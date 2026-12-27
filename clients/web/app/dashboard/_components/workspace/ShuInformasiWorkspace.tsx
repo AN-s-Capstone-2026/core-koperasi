@@ -135,6 +135,7 @@ export default function ShuInformasiWorkspace({
 
     const csv = buatCsvShu({
       ringkasan: data.ringkasan,
+      periode,
       unit: data.unit,
       anggota: all,
       perbandingan: bangunPerbandinganUnit(data.unit, detail),

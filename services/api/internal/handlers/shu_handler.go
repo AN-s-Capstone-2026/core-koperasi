@@ -41,7 +41,7 @@ func (h *ShuHandler) Ringkasan(c fiber.Ctx) error {
 		return shuServiceError(c, "shu ringkasan", err)
 	}
 	h.logView(c, userID, koperasiID, "shu_ringkasan", "",
-		map[string]any{"periode": result.ShuPeriode, "versi": result.VersiPerhitungan})
+		map[string]any{"periode": result.Periode, "versi": result.VersiPerhitungan})
 	return response.OK(c, result)
 }
 

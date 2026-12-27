@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { bangunHtmlNotaPenjualan, cetakNotaHtml, namaFileNota, unduhNotaHtml } from "@/lib/nota-transaksi";
 import type { Penjualan } from "@/types/retail";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
@@ -75,7 +76,8 @@ export function PenjualanPengawasDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    dialog.current?.showModal();
+    const el = dialog.current;
+    if (el && !el.open) el.showModal();
   }, []);
 
   return (
@@ -103,7 +105,7 @@ export function PenjualanPengawasDialog({
         <div className="mt-4 overflow-x-auto border border-slate-200">
           <table className="w-full min-w-[600px] text-left text-sm">
             <tbody>
-              {item.items.map((detail) => (
+              {(item.items ?? []).map((detail) => (
                 <tr key={detail.id_detail} className="border-b border-slate-100">
                   <td className="px-3 py-3">{detail.barang.nama_barang} × {detail.jumlah}</td>
                   <td className="px-3 py-3 text-right font-mono">Pendapatan {rupiah.format(detail.subtotal)}</td>
@@ -119,7 +121,21 @@ export function PenjualanPengawasDialog({
             Dibalik: {item.pembalikan.alasan}
           </p>
         )}
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => unduhNotaHtml(bangunHtmlNotaPenjualan(item), namaFileNota("nota-penjualan", item.no_referensi))}
+            className="border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Simpan Nota
+          </button>
+          <button
+            type="button"
+            onClick={() => cetakNotaHtml(bangunHtmlNotaPenjualan(item))}
+            className="border border-slate-900 px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100"
+          >
+            Cetak Nota
+          </button>
           <button type="button" onClick={() => dialog.current?.close()} className="bg-slate-950 px-4 py-2 text-xs font-semibold text-white">
             Tutup
           </button>

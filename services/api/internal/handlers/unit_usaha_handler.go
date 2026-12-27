@@ -536,6 +536,8 @@ func (h *UnitUsahaHandler) fail(c fiber.Ctx, operation string, err error) error 
 		return response.Fail(c, 409, "UNIT_USAHA_EXISTS", "nama unit usaha sudah digunakan")
 	case errors.Is(err, services.ErrUnitUsahaInactive):
 		return response.Fail(c, 409, "UNIT_USAHA_NONAKTIF", "unit usaha nonaktif tidak dapat menerima transaksi baru")
+	case errors.Is(err, services.ErrUnitUsahaSaldoTidakCukup):
+		return response.Fail(c, 409, "SALDO_BUKU_KAS_TIDAK_CUKUP", "Saldo / modal unit tidak cukup untuk pengeluaran ini.")
 	case errors.Is(err, services.ErrUnitUsahaJenisUnknown):
 		return response.Fail(c, 400, "VALIDATION_ERROR", "jenis_utama tidak ada pada katalog jenis unit usaha")
 	case errors.Is(err, services.ErrUnitUsahaKategoriUnknown):

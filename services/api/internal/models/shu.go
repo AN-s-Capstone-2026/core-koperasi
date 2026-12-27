@@ -28,8 +28,8 @@ type ShuMetadata struct {
 
 // ShuRingkasan — ringkasan lintas seluruh Toko pada satu periode.
 type ShuRingkasan struct {
-	ShuPeriode
-	ZonaWaktu string `json:"zona_waktu"`
+	Periode   ShuPeriode `json:"periode"`
+	ZonaWaktu string     `json:"zona_waktu"`
 	ShuMetadata
 	JumlahUnitToko    int   `json:"jumlah_unit_toko"`
 	TotalPendapatan   int64 `json:"total_pendapatan"`

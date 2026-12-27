@@ -124,3 +124,20 @@ test("buatCsvShu appends the per-unit comparison block with all four metrics", (
   const berbahaya = bangunPerbandinganUnit([unit(4, "Unit Toko")], [detail(9, "A-9", "=SUM(A1:A2)", [{ id_unit_usaha: 4, nama_unit: "Unit Toko", jumlah_transaksi: 1, total_nominal: 10, transaksi_terakhir: null }])]);
   assert.match(buatCsvShu({ ringkasan: { periode: { tanggal_mulai: "2026-01-01", tanggal_selesai: "2026-12-31" }, zona_waktu: "Asia/Jakarta", dihitung_pada: "2026-12-31T12:00:00Z", versi_perhitungan: "v1", jumlah_unit_toko: 1, total_pendapatan: 0, total_hpp: 0, total_beban: 0, penghasilan_bersih: 0 }, unit: [unit(4, "Unit Toko")], anggota: [], perbandingan: berbahaya }), /'\=SUM\(A1:A2\)/);
 });
+
+test("buatCsvShu handles flat ringkasan dates and optional periode fallback", () => {
+  const flatCsv = buatCsvShu({
+    ringkasan: { tanggal_mulai: "2026-02-01", tanggal_selesai: "2026-02-28", zona_waktu: "Asia/Jakarta", dihitung_pada: "2026-03-01T00:00:00Z", versi_perhitungan: "v1", jumlah_unit_toko: 0, total_pendapatan: 0, total_hpp: 0, total_beban: 0, penghasilan_bersih: 0 },
+    unit: [],
+    anggota: [],
+  });
+  assert.match(flatCsv, /^Periode,2026-02-01,2026-02-28$/m);
+
+  const fallbackCsv = buatCsvShu({
+    ringkasan: { zona_waktu: "Asia/Jakarta", dihitung_pada: "2026-03-01T00:00:00Z", versi_perhitungan: "v1", jumlah_unit_toko: 0, total_pendapatan: 0, total_hpp: 0, total_beban: 0, penghasilan_bersih: 0 },
+    periode: { tanggal_mulai: "2026-01-01", tanggal_selesai: "2026-12-31" },
+    unit: [],
+    anggota: [],
+  });
+  assert.match(fallbackCsv, /^Periode,2026-01-01,2026-12-31$/m);
+});

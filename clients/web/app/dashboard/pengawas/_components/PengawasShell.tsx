@@ -18,5 +18,5 @@ export default function PengawasShell({
   subtitle?: string;
   children: ReactNode;
 }) {
-  return <DashboardShell session={session} activeId={activeId} title={title} subtitle={subtitle} navItems={PENGAWAS_NAV} portalLabel="Area Pengawas" navHeaderLabel="Menu Pengawas" activeRole="Pengawas">{children}</DashboardShell>;
+  return <DashboardShell session={session} activeId={activeId} title={title} subtitle={subtitle} navItems={PENGAWAS_NAV} portalLabel="Area Pengawas" navHeaderLabel="Menu Pengawas" activeRole="Pengawas" izinkanGantiRole>{children}</DashboardShell>;
 }

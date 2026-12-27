@@ -6,6 +6,7 @@ import {
   buatQueryBarang,
   hitungPratinjauPenjualan,
   hitungPratinjauPembelian,
+  normalisasiBarisStok,
   pelangganPenjualan,
   normalisasiKunciFaktur,
 } from "./retail-helpers.ts";
@@ -174,5 +175,37 @@ test("aksesRetail keeps Pengawas read-only without cashbook export", () => {
       canReverse: false,
       canExportCashbook: false,
     },
+  );
+});
+
+test("normalisasiBarisStok flattens nested RetailStokRow payloads and preserves flat rows", () => {
+  const rows = normalisasiBarisStok(
+    [
+      {
+        barang: { id_barang: 12, kode_barang: "BRG-012", nama_barang: "Beras 5kg" },
+        satuan: "karung",
+        stok_saat_ini: 25,
+        harga_jual_aktif: 68_000,
+        status: "Tersedia",
+      },
+      {
+        id_barang: 15,
+        kode_barang: "BRG-015",
+        nama_barang: "Minyak 1L",
+        satuan: "botol",
+        stok_saat_ini: 0,
+        harga_jual_aktif: null,
+        status: "Nonaktif",
+      },
+      { satuan: "pcs" },
+    ],
+    4,
+  );
+  assert.deepEqual(
+    rows.map((r) => ({ id_barang: r.id_barang, kode_barang: r.kode_barang, nama_barang: r.nama_barang, stok_saat_ini: r.stok_saat_ini })),
+    [
+      { id_barang: 12, kode_barang: "BRG-012", nama_barang: "Beras 5kg", stok_saat_ini: 25 },
+      { id_barang: 15, kode_barang: "BRG-015", nama_barang: "Minyak 1L", stok_saat_ini: 0 },
+    ],
   );
 });

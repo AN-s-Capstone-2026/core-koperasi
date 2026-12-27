@@ -268,7 +268,7 @@ func (s *ShuService) Ringkasan(
 	komponen := RingkasKomponen(units)
 
 	return &models.ShuRingkasan{
-		ShuPeriode:        periode,
+		Periode:           periode,
 		ZonaWaktu:         ShuZonaWaktu,
 		ShuMetadata:       shuMetadataSekarang(),
 		JumlahUnitToko:    len(units),

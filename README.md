@@ -66,3 +66,8 @@ Jaga `.env` dan semua kredensial tetap privat. Untuk upgrade instalasi yang suda
 | Tunnel restart berulang / HTTPS port 443 gagal | Jangan jalankan layanan tunnel tanpa konfigurasi. Nginx saat ini hanya melayani HTTP; siapkan TLS secara terpisah sebelum mengekspos aplikasi. |
 
 Untuk diagnosis lebih lanjut, jalankan `docker compose logs --tail=100 <nama-layanan>` (misalnya `api`, `redis`, atau `postgres`) tanpa membagikan log yang memuat data sensitif.
+
+## 6. Flowchart (Google Drive)
+Berikut link Google Drive untuk flowchart alur pengguna sistem (akun, keanggotaan, simpanan, dan unit usaha):
+
+https://drive.google.com/drive/folders/1aFEoLBjIx3eKmf-WECoQfkKOTGTTSUPv?usp=sharing
